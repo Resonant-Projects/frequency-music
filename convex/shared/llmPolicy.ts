@@ -7,10 +7,6 @@ export const ANTHROPIC_MODELS = {
 
 export type ReasoningEffort = "medium" | "high";
 
-export function isAnthropicModel(model: string): boolean {
-  return model.startsWith("anthropic/") || model.startsWith("claude-");
-}
-
 export function anthropicModelId(model: string): string {
   return model
     .replace(/^anthropic\//, "")

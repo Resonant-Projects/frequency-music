@@ -72,10 +72,6 @@ export function normalizeSectorId(raw: string): DisplaySectorId {
   return sectorAliases[normalized] ?? "music";
 }
 
-export function getDefaultDomainsForSector(sectorId: string): string[] {
-  return fallbackSectorDomainMap[normalizeSectorId(sectorId)];
-}
-
 export function getSeedConceptDomainEntries(): ConceptDomainRegistryEntry[] {
   return seedConceptDomainEntries.map((entry) => ({ ...entry }));
 }

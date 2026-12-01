@@ -4,7 +4,6 @@ import { basename, join } from "node:path";
 import type { SandboxMode, Usage } from "@openai/codex-sdk";
 import { traceable } from "langsmith/traceable";
 import {
-  __resetCodexClientForTests,
   CodexError,
   classifyCodexError,
   getCodexClient,
@@ -59,11 +58,6 @@ export interface RunCodexTaskResult<T = unknown> {
   threadId: string | null;
   usage: Usage | null;
   workdir: string;
-}
-
-/** Reset the shared client (tests only). */
-export function __resetCodexWorkerClientForTests(): void {
-  __resetCodexClientForTests();
 }
 
 function safeContextFileName(name: string): string {
