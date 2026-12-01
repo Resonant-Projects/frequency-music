@@ -254,11 +254,6 @@ export function getCodexClient(): Codex {
   return sharedClient;
 }
 
-/** Reset the shared client (tests only). */
-export function __resetCodexClientForTests(): void {
-  sharedClient = undefined;
-}
-
 export class CodexSdkChatModel extends BaseChatModel<CodexSdkCallOptions> {
   readonly model?: string;
   readonly sandboxMode: SandboxMode;
