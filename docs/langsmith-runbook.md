@@ -67,3 +67,39 @@ Run the relevant `eval-*.ts` against the candidate prompt version. Ship when it 
 ## Cost guardrail
 
 If LangSmith spend grows, enable sampling via `LANGSMITH_SAMPLING_RATE=0.1` (one in ten traces). Set on both Convex and `agent/.env`.
+
+## Verify an existing trace without starting a run
+
+Use the project, trace, and run UUIDs from an existing LangSmith URL of the form
+`/projects/p/<project>/trace/<trace>/run/<run>`. If you have only the project
+name, resolve it using [LangSmith's project lookup](https://docs.langchain.com/langsmith/smithdb-sdk-migration#endpoints).
+The project UUID is not a workspace UUID. When using an organization-scoped
+service key, set `LANGSMITH_WORKSPACE_ID` to the workspace UUID; LangSmith
+requires it in the `X-Tenant-Id` header.
+
+Run in Bash with the existing read-only access and these variables already set:
+
+```bash
+(
+  set -euo pipefail
+  : "${LANGSMITH_ENDPOINT:?}" "${LANGSMITH_API_KEY:?}" "${PROJECT_ID:?}" "${TRACE_ID:?}" "${RUN_ID:?}"
+  headers=(-H "x-api-key: $LANGSMITH_API_KEY")
+  if [[ -n "${LANGSMITH_WORKSPACE_ID:-}" ]]; then
+    headers+=(-H "X-Tenant-Id: $LANGSMITH_WORKSPACE_ID")
+  fi
+  curl --fail-with-body --silent --show-error --get "${headers[@]}" \
+    --data-urlencode "project_id=$PROJECT_ID" \
+    --data-urlencode "selects=ID" \
+    --data-urlencode "selects=PROJECT_ID" \
+    --data-urlencode "selects=TRACE_ID" \
+    --data-urlencode "selects=STATUS" \
+    "${LANGSMITH_ENDPOINT%/}/api/v2/runs/$RUN_ID" |
+    jq -e --arg run "$RUN_ID" --arg project "$PROJECT_ID" --arg trace "$TRACE_ID" \
+      'select(.id == $run and .project_id == $project and .trace_id == $trace)
+       | select(.status == "SUCCESS") | {id, project_id, trace_id, status}'
+)
+```
+
+This verifies the existing run and its project and trace identifiers. It does
+not check the project name or the URL's organization segment, verify browser
+sign-in, or create any traces.

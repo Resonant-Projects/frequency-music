@@ -74,14 +74,7 @@ curl -sS -o out.json -w '%{http_code}\n' -X POST https://convex.resonantprojects
 
 The two runs since 2026-11-24 that carry a `traceUrl` (correspondence-miner 2026-11-24 05:00, source-scout 2026-11-25 16:00) use the #261 form: `https://smith.langchain.com/o/<org>/projects/p/<project>/trace/<trace>/run/<run>`. The URLs from 2026-11-18 and earlier use the old `/r/<id>?trace_id=…` form, so the worker picked up #261 between those dates.
 
-I checked both new-form URLs against the LangSmith REST API:
-
-```sh
-# run with LANGSMITH_API_KEY and LANGSMITH_ENDPOINT from `vpx varlock run --`
-curl -sS -o run.json -w "%{http_code}\n" -H "x-api-key: $LANGSMITH_API_KEY" "$LANGSMITH_ENDPOINT/api/v1/runs/$RUN_ID"
-curl -sS -o session.json -w "%{http_code}\n" -H "x-api-key: $LANGSMITH_API_KEY" "$LANGSMITH_ENDPOINT/api/v1/sessions/$PROJECT_ID"
-```
- The key came from `op://Homelab Runtime/langsmith-api-key/credential` through `vpx varlock run` at the repo root, and was never printed. `agent/.env.schema` failed to resolve unrelated items, so it couldn't be used.
+I checked both new-form URLs against the legacy LangSmith REST API on November 26. The table below preserves that historical evidence; use the [v2 runbook procedure](../langsmith-runbook.md#verify-an-existing-trace-without-starting-a-run) to repeat only the run, project-ID, trace-ID, and status checks. That procedure does not repeat the project-name or organization-segment checks.
 
 | Check | HTTP | Matches URL |
 |---|---|---|
