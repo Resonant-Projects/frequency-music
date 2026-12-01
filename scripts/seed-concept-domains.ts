@@ -1,5 +1,4 @@
 /** Seed the mission concept-domain registry. Dry-run by default. */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { api } from "../convex/_generated/api";
 import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";

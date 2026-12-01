@@ -1,6 +1,5 @@
 /* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 /** Verify the six named feeds once, then archive-disable confirmed failures. */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { api } from "../convex/_generated/api";
 import { parseRSSXML } from "../convex/ingest";

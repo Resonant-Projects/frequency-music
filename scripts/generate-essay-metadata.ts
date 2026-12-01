@@ -10,7 +10,6 @@
  *   bun scripts/generate-essay-metadata.ts --force   # regenerate all
  */
 
-// oxlint-disable-next-line import/no-unassigned-import -- varlock populates process.env as a side effect.
 import "varlock/auto-load";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";

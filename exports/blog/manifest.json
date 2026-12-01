@@ -1,11 +1,18 @@
 {
   "version": "frequency_essays_v1",
-  "generatedAt": "2026-09-11T03:11:03.551Z",
+  "generatedAt": "2026-12-01T18:22:36.824Z",
   "items": [
     {
       "slug": "representation-debt",
       "path": "essays/representation-debt.md",
       "title": "Representation Debt",
+      "publishDate": "2026-09-11",
+      "category": "interdisciplinary"
+    },
+    {
+      "slug": "the-recognition-margin",
+      "path": "essays/the-recognition-margin.md",
+      "title": "The Recognition Margin",
       "publishDate": "2026-09-11",
       "category": "interdisciplinary"
     },

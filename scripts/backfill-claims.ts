@@ -6,7 +6,6 @@
  * Apply:
  *   vpx tsx scripts/backfill-claims.ts --apply
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
