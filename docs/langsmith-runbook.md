@@ -101,4 +101,5 @@ Run in Bash with the existing read-only access and these variables already set:
 ```
 
 This verifies the existing run and its project and trace identifiers. It does
-not verify browser sign-in or create any traces.
+not check the project name or the URL's organization segment, verify browser
+sign-in, or create any traces.
