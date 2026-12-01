@@ -23,7 +23,6 @@
  * identity (AUTH_BYPASS_SECRET through Varlock). Export reads pages of 20 from
  * sources.operatorExtractionPage; --park-unextractable and import write.
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import {
   existsSync,

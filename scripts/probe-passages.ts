@@ -9,7 +9,6 @@
  * Operator-gated: this contacts the deployed Convex backend and makes one paid
  * text-embedding-3-large call for the query when the index is populated.
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { api } from "../convex/_generated/api";
 import {

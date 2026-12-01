@@ -10,7 +10,6 @@
  * the background and logs a "graph backfill page" line per page. Refuses any
  * target but the pinned self-hosted URL, and asks before sending the secret.
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
