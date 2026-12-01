@@ -38,7 +38,10 @@ export default defineConfig({
       ],
       "typescript/no-namespace": "error",
       "typescript/no-require-imports": "error",
-      "import/no-unassigned-import": "warn",
+      // Scripts load .env.local only through this side-effect import (AGENTS.md).
+      "import/no-unassigned-import": ["warn", { allow: ["varlock/auto-load"] }],
+      // Bans @ts-ignore/@ts-nocheck; @ts-expect-error must say why.
+      "typescript/ban-ts-comment": "error",
       "require-await": "warn",
       "no-else-return": "warn",
       "no-await-in-loop": "off",
@@ -99,6 +102,7 @@ export default defineConfig({
     options: {
       typeAware: true,
       typeCheck: true,
+      reportUnusedDisableDirectives: "error",
     },
     jsPlugins: [
       {

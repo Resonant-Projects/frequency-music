@@ -4,7 +4,6 @@
 // queries. With no arguments it rewrites all three; `--dataset <name>`
 // (repeatable) queries and rewrites only the named files and leaves the others'
 // bytes untouched.
-// oxlint-disable-next-line import/no-unassigned-import -- Loads .env.local before Convex URL resolution.
 import "varlock/auto-load";
 import { randomUUID } from "node:crypto";
 import { open, rename, rm } from "node:fs/promises";

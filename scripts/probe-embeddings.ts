@@ -7,7 +7,6 @@
  * Operator-gated: this contacts the deployed Convex backend and may call the
  * OpenAI embeddings API when no current stored claim embedding can be reused.
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";

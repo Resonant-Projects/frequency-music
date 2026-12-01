@@ -1,5 +1,4 @@
 /** Cursor-paginated concept classification backfill. Dry-run defaults to 30 concepts. */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import type { Id } from "../convex/_generated/dataModel";
 import { api } from "../convex/_generated/api";

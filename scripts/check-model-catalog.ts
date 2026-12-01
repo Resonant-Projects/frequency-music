@@ -1,4 +1,3 @@
-// oxlint-disable-next-line import/no-unassigned-import -- varlock loads env values as a side effect.
 import "varlock/auto-load";
 
 import { MODELS } from "../convex/llm.ts";

@@ -11,7 +11,6 @@
  * has no convex/tsconfig.json). Credentials resolve through Varlock and
  * 1Password and reach only the CLI child process.
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

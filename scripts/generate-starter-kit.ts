@@ -1,4 +1,3 @@
-// oxlint-disable-next-line import/no-unassigned-import -- Loads env-backed values before client resolution.
 import "varlock/auto-load";
 import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";

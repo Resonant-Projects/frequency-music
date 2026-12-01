@@ -6,7 +6,6 @@
  *   bun run scripts/migrate-dedupe-keys.ts           # dry run
  *   bun run scripts/migrate-dedupe-keys.ts --apply   # execute
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";

@@ -9,7 +9,6 @@
  * Operator-gated: both modes contact the deployed Convex backend. Apply also
  * requires OPENAI_API_KEY in the Convex deployment environment.
  */
-// oxlint-disable-next-line import/no-unassigned-import -- Varlock must load before env access.
 import "varlock/auto-load";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../convex/_generated/api";
