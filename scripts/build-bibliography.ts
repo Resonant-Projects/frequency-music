@@ -10,7 +10,7 @@ import "varlock/auto-load";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { SourceStatus } from "../convex/shared/statuses";
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { getDevBypassSecret } from "./lib/convexClient";
 
 const CONVEX_URL =

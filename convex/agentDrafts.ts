@@ -1,7 +1,6 @@
 import { nextRevision } from "./shared/decisionIntents";
 import { requireDecisionUser } from "./decisionIdentity";
 import { markDocketStale } from "./docket";
-import type { MutationCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
@@ -10,6 +9,7 @@ import {
   internalMutation,
   mutation,
   query,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { requireAuth } from "./auth";

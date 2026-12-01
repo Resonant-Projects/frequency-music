@@ -47,7 +47,10 @@ test("the full pipeline disables extraction retries and continues independent wo
   try {
     const handler = (
       fullPipelineWorkflow as unknown as {
-        handler: (ctx: WorkflowCtx, args: {}) => Promise<void>;
+        handler: (
+          ctx: WorkflowCtx,
+          args: Record<string, never>,
+        ) => Promise<void>;
       }
     ).handler;
     await handler({ runQuery, runAction } as unknown as WorkflowCtx, {});
