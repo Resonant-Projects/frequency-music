@@ -51,6 +51,11 @@ export default defineConfig({
       "vitest/no-conditional-expect": "off",
       "vitest/require-mock-type-parameters": "off",
       "vitest/require-to-throw-message": "off",
+      "typescript/only-throw-error": "error",
+      "typescript/no-empty-object-type": "error",
+      "import/no-duplicates": "error",
+      "unicorn/prefer-node-protocol": "error",
+      "vitest/no-duplicate-hooks": "error",
     },
     overrides: [
       {

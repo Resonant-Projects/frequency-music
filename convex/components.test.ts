@@ -54,9 +54,11 @@ test("the installed aggregate preserves synchronous counts and sums", async () =
 
 test("the installed workflow retries an opted-in action at most three times", async () => {
   vi.useFakeTimers();
-  const actionRef = makeFunctionReference<"action", {}, null>(
-    "dependencySmoke:fail",
-  );
+  const actionRef = makeFunctionReference<
+    "action",
+    Record<string, never>,
+    null
+  >("dependencySmoke:fail");
   let attempts = 0;
   const fail = internalAction({
     args: {},
