@@ -52,7 +52,7 @@
     "@hono/node-server": "2.1.11",
     "postcss": "8.5.34",
     "ws": "^8.21.0",
-    "extract-zip": "npm:@electron-internal/extract-zip@1.0.8"
+    "extract-zip": "npm:@electron-internal/extract-zip@1.0.10"
   },
   "patchedDependencies": {
     "braces@3.0.3": "patches/braces@3.0.3.patch"
