@@ -37,15 +37,15 @@
     "@types/node": "^26.6.5",
     "@types/three": "^0.186.0",
     "typescript": "^7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plugin-solid": "^2.11.14",
-    "vite-plus": "1.7.0",
+    "vite-plus": "1.8.0",
     "@effect/tsgo": "0.74.1"
   },
   "overrides": {
     "hono": "4.13.23",
     "ws": "^8.23.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "@park-ui/panda-preset": {
       "effect": "4.0.6"
     },
