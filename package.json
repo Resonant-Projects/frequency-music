@@ -72,7 +72,7 @@
   },
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
-    "ws": "^8.21.0"
+    "ws": "^8.23.0"
   },
   "devEngines": {
     "packageManager": {
