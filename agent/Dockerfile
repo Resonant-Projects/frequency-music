@@ -60,8 +60,8 @@ FROM ${RUNTIME_NODE_IMAGE} AS runtime
 WORKDIR /app/agent
 
 # Keep the patched minimum while Alpine rotates security releases.
-RUN apk add --no-cache --update-cache 'libcrypto3>=3.5.8-r0' 'libssl3>=3.5.8-r0' \
-    'libexpat>=2.10.0-r0'
+RUN apk add --no-cache --update-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+    'busybox>=1.37.0-r31' 'ssl_client>=1.37.0-r31' 'libexpat>=2.10.0-r0'
 
 ARG CODEX_CLI_VERSION=0.146.0
 SHELL ["/bin/ash", "-o", "pipefail", "-c"]
