@@ -52,6 +52,6 @@ def postgres_recovery(since):
     try:
         logs = subprocess.run(["docker", "logs", "--since", since, "app-postgres-1"], stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, timeout=30, check=True).stdout
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - any docker/subprocess error maps to log_read_failed
         raise Rejected("log_read_failed") from None
     return parse_postgres_recovery(logs.decode("utf-8", "replace").splitlines())

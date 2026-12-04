@@ -48,8 +48,8 @@ import urllib.request
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from guest_receipt_metadata import Rejected, cron_schedule, inspect, js_number, metadata_hash  # noqa: E402,F401
-from guest_receipt_postgres import parse_postgres_recovery, postgres_recovery  # noqa: E402,F401
+from guest_receipt_metadata import Rejected, cron_schedule, inspect, js_number, metadata_hash  # noqa: E402,F401 - sibling module on sys.path; re-exported for tests
+from guest_receipt_postgres import parse_postgres_recovery, postgres_recovery  # noqa: E402,F401 - sibling module on sys.path; re-exported for tests
 
 ORIGIN = os.environ.get("RESTORE_BACKEND_ORIGIN", "http://127.0.0.1:3210")
 KEY_FILE = os.environ.get("RESTORE_ADMIN_KEY_FILE", "/root/.restore-admin-key")
@@ -338,7 +338,7 @@ def blob_check(base, path, meta):
                 if length > BLOB_CAP:
                     return "blob_over_cap"
                 digest.update(chunk)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - any read/transport error maps to blob_unreadable
         return "blob_unreadable"
     if length != int(size):
         return "size_mismatch"
@@ -383,13 +383,13 @@ def collect():
             result[name] = read()
         except Rejected as error:
             result[name] = {"complete": False, "classification": str(error)}
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - any section read failure is classified without detail
             result[name] = {"complete": False, "classification": "read_failed"}
     try:
         result["counts"], result["audioBlobSample"] = counts_and_sample(base, key)
     except Rejected as error:
         result["counts"] = {"complete": False, "classification": str(error)}
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - any count/sample failure is classified without detail
         result["counts"] = {"complete": False, "classification": "read_failed"}
     del key
     result["checks"], result["allChecksPassed"] = evaluate(result)
@@ -416,7 +416,7 @@ def main():
             outcome.update(collect())
         except Rejected as error:
             outcome.update(ok=False, classification=str(error))
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - any uncaught worker failure is classified without detail
             outcome.update(ok=False, classification="read_failed")
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
