@@ -76,7 +76,10 @@ const allRequired = COVERAGE_GROUPS.flatMap((group) => group.functions);
 const allRoutes = COVERAGE_GROUPS.flatMap((group) => group.httpRoutes);
 const allCrons = COVERAGE_GROUPS.flatMap((group) => group.crons);
 const allComponents = COVERAGE_GROUPS.flatMap((group) => group.components);
-const signerRoutes = ["POST /discord/interactions", "POST /telegram/webhook/*"];
+const signerRoutes = new Set([
+  "POST /discord/interactions",
+  "POST /telegram/webhook/*",
+]);
 
 describe("wave 2 deployment coverage", () => {
   test("every required function is an export of the current source", () => {
@@ -88,7 +91,7 @@ describe("wave 2 deployment coverage", () => {
     const http = convexSource("http");
     expect(http).toContain('path: "/discord/interactions"');
     expect(http).toContain('pathPrefix: "/telegram/webhook/"');
-    for (const route of allRoutes.filter((r) => !signerRoutes.includes(r))) {
+    for (const route of allRoutes.filter((r) => !signerRoutes.has(r))) {
       const tool = route.match(/^POST \/agent-tools\/(\w+)$/)?.[1];
       expect(AGENT_TOOL_NAMES).toContain(tool);
     }
@@ -158,7 +161,7 @@ describe("wave 2 deployment coverage", () => {
       inspection(
         allRequired,
         [
-          ...allRoutes.filter((route) => !signerRoutes.includes(route)),
+          ...allRoutes.filter((route) => !signerRoutes.has(route)),
           "POST /discord/interactions-test",
           "POST /telegram/webhook/one-token",
         ],
@@ -310,14 +313,14 @@ describe("wave 2 deployment coverage", () => {
     expect(report.webCalls.missing).toEqual(
       expect.arrayContaining(viewerCalls),
     );
-    const candidateCalls = [
+    const candidateCalls = new Set([
       ...studioCalls,
       ...pdfCalls,
       ...domainSectorCalls,
       ...viewerCalls,
-    ];
+    ]);
     expect(
-      report.webCalls.missing.filter((call) => !candidateCalls.includes(call)),
+      report.webCalls.missing.filter((call) => !candidateCalls.has(call)),
     ).toEqual(recorded.webCalls.missing);
     expect(recorded.webCalls.missing).toHaveLength(10);
     expect(report.webCalls.missing).toEqual(

@@ -32,7 +32,7 @@ function respondWith(
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url: String(url), init });
+      calls.push({ url, init });
       const next = queue.shift();
       if (!next) throw new Error("unexpected fetch");
       if (next instanceof Error) throw next;
@@ -182,7 +182,7 @@ describe("capturePdf: uploads", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init: RequestInit) => {
-        calls.push({ url: String(url), init });
+        calls.push({ url, init });
         const body = new ReadableStream({
           start(controller) {
             controller.enqueue(new TextEncoder().encode('{"success":tr'));

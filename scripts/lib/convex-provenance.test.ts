@@ -353,7 +353,7 @@ describe("Convex artifact evidence", () => {
     const manifest = manifestFromPushRequest(request);
     expect(
       compareDeployedModules(manifest, {
-        moduleHashes: [...manifest.modules].reverse(),
+        moduleHashes: manifest.modules.toReversed(),
       }),
     ).toEqual({ rootModuleArtifactMatches: true, moduleCount: 2 });
     const first = manifest.modules[0]!;

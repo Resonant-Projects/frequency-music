@@ -16,7 +16,7 @@ export type DbReader = {
     table: T,
     id: Id<T>,
   ) => Promise<DataModelMap[T] | null>;
-  query: <T extends keyof DataModelMap>(table: T) => any;
+  query: (table: keyof DataModelMap) => any;
 };
 
 export type DataModelMap = {

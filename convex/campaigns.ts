@@ -211,8 +211,8 @@ async function loadScope(
 function distinctById<T extends { _id: string }>(rows: T[]): T[] {
   const seen = new Set<string>();
   return rows.filter((row) => {
-    if (seen.has(String(row._id))) return false;
-    seen.add(String(row._id));
+    if (seen.has(row._id)) return false;
+    seen.add(row._id);
     return true;
   });
 }

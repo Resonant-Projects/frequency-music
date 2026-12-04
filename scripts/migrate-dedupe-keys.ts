@@ -94,7 +94,7 @@ async function main() {
     console.log(`${p.id}\n  from: ${p.from}\n  to:   ${p.to}\n  ${marker}\n`);
   }
 
-  console.log(`${apply ? "APPLIED" : "DRY RUN (use --apply to execute)"}`);
+  console.log(apply ? "APPLIED" : "DRY RUN (use --apply to execute)");
   console.log(
     `processed=${totals.processed} rekeyed=${totals.changed} archived=${totals.collisionsArchived} skipped=${totals.skipped} plannedShown=${planned.length}`,
   );
