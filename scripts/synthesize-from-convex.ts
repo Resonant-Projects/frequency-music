@@ -2197,7 +2197,7 @@ async function main() {
   await fullMode(client, options);
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(`❌ ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });

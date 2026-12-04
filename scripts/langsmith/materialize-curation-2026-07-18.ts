@@ -263,7 +263,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)) {
 if (import.meta.main) {
   main()
     .then((code) => process.exit(code))
-    .catch((error) => {
+    .catch((error: unknown) => {
       console.error(error);
       process.exit(1);
     });

@@ -284,6 +284,13 @@ function recorder() {
 }
 
 describe("completeMeans / readMeansForExperiment", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   test("returns means only when every key has one score per example", () => {
     expect(
       completeMeans({ why_this_matters: { avg: 0, n: 4 } }, completed),
@@ -303,13 +310,6 @@ describe("completeMeans / readMeansForExperiment", () => {
   const wait = { timeoutMs: 10, initialDelayMs: 1, maxDelayMs: 4 };
   const partial = { feedback_stats: { why_this_matters: { avg: 0.9, n: 2 } } };
   const full = { feedback_stats: { why_this_matters: { avg: 0.75, n: 4 } } };
-
-  beforeEach(() => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
 
   test("defaults to a 15-minute budget backing off from 2.5 s to 60 s", () => {
     expect(DEFAULT_STATS_WAIT).toEqual({

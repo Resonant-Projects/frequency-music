@@ -164,7 +164,8 @@ type Client = Pick<
 const settle = (call: Promise<unknown>) =>
   call.then(
     () => "ok",
-    (error) => /FORBIDDEN|UNAUTHORIZED/.exec(String(error))?.[0] ?? error,
+    (error: unknown) =>
+      /FORBIDDEN|UNAUTHORIZED/.exec(String(error))?.[0] ?? error,
   );
 
 /** Runs one query, one mutation and one action that each call requireAuth. */

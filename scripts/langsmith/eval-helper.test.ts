@@ -187,7 +187,7 @@ describe("generateModelText", () => {
       throw error;
     };
     const failure = await generateModelText(call, generate).catch(
-      (error: Error) => error,
+      (error: unknown) => error,
     );
     expect(failure).toBeInstanceOf(Error);
     const text = `${(failure as Error).message} ${JSON.stringify(failure)}`;
@@ -734,7 +734,7 @@ describe("usage log (EVAL_USAGE_LOG)", () => {
     const path = join(dir, "missing-dir", "usage.jsonl");
     const { generate } = respondWith("{}");
     const failure = await generateModelText(call, generate, path).catch(
-      (error: Error) => error,
+      (error: unknown) => error,
     );
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toMatch(/^usage log write failed: /);

@@ -749,9 +749,9 @@ export async function main(argv: string[] = process.argv.slice(2)) {
 
 if (import.meta.main) {
   main()
-    .then((code) => process.exit(code))
-    .catch((error) => {
-      console.error(error);
+    .then((c) => process.exit(c))
+    .catch((e: unknown) => {
+      console.error(e);
       process.exit(1);
     });
 }

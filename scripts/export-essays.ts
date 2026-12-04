@@ -202,7 +202,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error("Export failed:", error);
   process.exit(1);
 });

@@ -56,9 +56,13 @@ export default defineConfig({
       "vitest/require-to-throw-message": "off",
       "typescript/only-throw-error": "error",
       "typescript/no-empty-object-type": "error",
+      "typescript/no-import-type-side-effects": "error",
+      "typescript/use-unknown-in-catch-callback-variable": "error",
       "import/no-duplicates": "error",
+      "promise/no-return-in-finally": "error",
       "unicorn/prefer-node-protocol": "error",
       "vitest/no-duplicate-hooks": "error",
+      "vitest/prefer-hooks-on-top": "error",
     },
     overrides: [
       {
