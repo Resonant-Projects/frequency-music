@@ -1058,11 +1058,9 @@ function buildTriageEntry(
   };
 }
 
-function buildKnownTargets<T extends { _id: string; name: string }>(
-  entries: T[],
-) {
+function buildKnownTargets(entries: Array<{ _id: string; name: string }>) {
   return entries
-    .map((entry) => ({ _id: String(entry._id), name: entry.name }))
+    .map((entry) => ({ _id: entry._id, name: entry.name }))
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 

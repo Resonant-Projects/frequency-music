@@ -48,7 +48,7 @@ function makeDb(data: {
 
   return {
     get: async (table: keyof typeof tables, id: string) =>
-      tables[table].find((row) => String(row._id) === String(id)) ?? null,
+      tables[table].find((row) => String(row._id) === id) ?? null,
     query: (table: keyof typeof tables) => ({
       collect: async () => tables[table],
       withIndex: (index: string, builder: (q: any) => { value: string }) => {
@@ -60,9 +60,7 @@ function makeDb(data: {
         if (table === "hypotheses" && index === "by_thesisId_updatedAt") {
           return createQueryResult(
             sortRows(
-              tables.hypotheses.filter(
-                (row) => String(row.thesisId) === String(value),
-              ),
+              tables.hypotheses.filter((row) => String(row.thesisId) === value),
             ),
           );
         }
@@ -74,7 +72,7 @@ function makeDb(data: {
           return createQueryResult(
             sortRows(
               tables.compositions.filter(
-                (row) => String(row.revisionParentId) === String(value),
+                (row) => String(row.revisionParentId) === value,
               ),
             ),
           );
@@ -84,7 +82,7 @@ function makeDb(data: {
           return createQueryResult(
             sortRows(
               tables.recipes.filter(
-                (row) => String(row.hypothesisId) === String(value),
+                (row) => String(row.hypothesisId) === value,
               ),
             ),
           );
@@ -94,7 +92,7 @@ function makeDb(data: {
           return createQueryResult(
             sortRows(
               tables.compositions.filter(
-                (row) => String(row.recipeId) === String(value),
+                (row) => String(row.recipeId) === value,
               ),
             ),
           );
@@ -107,7 +105,7 @@ function makeDb(data: {
           return createQueryResult(
             sortRows(
               tables.listeningSessions.filter(
-                (row) => String(row.compositionId) === String(value),
+                (row) => String(row.compositionId) === value,
               ),
             ),
           );

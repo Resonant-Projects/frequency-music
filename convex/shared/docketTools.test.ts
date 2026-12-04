@@ -66,11 +66,11 @@ describe("bounded docket excerpts", () => {
   );
   test("rejects aggregate results that bypass projection even when individual fields fit", () => {
     const { _id, ...rest } = row;
-    const cards = Array(10).fill({
+    const cards = Array.from({ length: 10 }, () => ({
       ...rest,
       cardId: _id,
       blurbMd: "a".repeat(30000),
-    });
+    }));
     expect(docketListResultZ.safeParse(cards).success).toBe(false);
   });
 });

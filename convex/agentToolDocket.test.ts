@@ -103,9 +103,7 @@ describe("Wave 2 tool bindings", () => {
       },
     ]);
     await agentToolByName.getDocketCard.run(ctx, { cardId: "card" });
-    expect(getFunctionName(runQuery.mock.calls[1]![0] as never)).toBe(
-      "docket:card",
-    );
+    expect(getFunctionName(runQuery.mock.calls[1]![0])).toBe("docket:card");
     runMutation.mockResolvedValue({
       _id: "intent",
       code: "D-1",

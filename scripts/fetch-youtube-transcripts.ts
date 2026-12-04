@@ -123,9 +123,7 @@ async function main() {
     } else {
       console.log(`   ❌ ${String(result.error)}`);
       if (result.statusError !== undefined) {
-        console.log(
-          `   Could not record failure: ${String(result.statusError)}`,
-        );
+        console.log(`   Could not record failure: ${result.statusError}`);
       }
       failed++;
     }
