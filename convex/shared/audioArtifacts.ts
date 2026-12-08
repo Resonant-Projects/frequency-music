@@ -117,6 +117,3 @@ export const blindGroupPurposeValidator = zodToConvex(
   z.enum(BLIND_GROUP_PURPOSES),
 );
 export const audioArtifactInputValidator = zodToConvex(audioArtifactInputZ);
-export const audioEncodingValidator = zodToConvex(audioEncodingZ);
-export const audioAnalysisValidator = zodToConvex(audioAnalysisZ);
-export const audioRefsValidator = zodToConvex(audioRefsZ);
