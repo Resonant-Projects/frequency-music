@@ -57,14 +57,18 @@ export default defineConfig({
       "typescript/only-throw-error": "error",
       "typescript/no-empty-object-type": "error",
       "typescript/no-import-type-side-effects": "error",
+      "typescript/switch-exhaustiveness-check": "error",
       "typescript/use-unknown-in-catch-callback-variable": "error",
+      "import/no-cycle": "error",
       "import/no-duplicates": "error",
       "promise/no-return-in-finally": "error",
+      "promise/param-names": "error",
       "unicorn/prefer-node-protocol": "error",
       // Require every eslint-disable / oxlint-disable directive to name a specific rule.
       "unicorn/no-abusive-eslint-disable": "error",
       "vitest/no-duplicate-hooks": "error",
       "vitest/prefer-hooks-on-top": "error",
+      "vitest/prefer-to-be": "error",
     },
     overrides: [
       {

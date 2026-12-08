@@ -56,7 +56,7 @@ describe("auth failure contract", () => {
   test("an absent bypass secret is not a bypass attempt", () => {
     expect(
       classifyBypassRejection({ provided: undefined, enabled: true }),
-    ).toBe(null);
+    ).toBeNull();
     expect(classifyBypassRejection({ provided: "", enabled: true })).toBe(
       "missing_secret",
     );

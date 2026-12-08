@@ -139,9 +139,8 @@ export function parseArgs(argv: string[]): CliArgs {
     help: false,
   };
   for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i];
     const next = argv[i + 1];
-    switch (flag) {
+    switch (argv[i] ?? "") {
       case "--help":
       case "-h":
         args.help = true;

@@ -1,4 +1,19 @@
-import { assertWhyThisMatters } from "./hypotheses";
+import { ConvexError } from "convex/values";
+
+export function assertWhyThisMatters(
+  value: string,
+  field = "whyThisMatters",
+): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new ConvexError({
+      code: "INVALID_ARGUMENT",
+      message: `${field} is required`,
+      field,
+    });
+  }
+  return trimmed;
+}
 
 export interface GeneratedHypothesisPayload {
   title: string;
