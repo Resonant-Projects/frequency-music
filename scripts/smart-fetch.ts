@@ -2,9 +2,9 @@
  * Smart text fetcher — tries Jina Reader, direct HTML, then Kernel.sh.
  *
  * Usage:
- *   bun run scripts/smart-fetch.ts <url>
- *   bun run scripts/smart-fetch.ts <url> --update <sourceId>
- *   bun run scripts/smart-fetch.ts --batch-update
+ *   vpx tsx scripts/smart-fetch.ts <url>
+ *   vpx tsx scripts/smart-fetch.ts <url> --update <sourceId>
+ *   vpx tsx scripts/smart-fetch.ts --batch-update
  *   Add --dry-run to print the selected operation without network/backend access.
  */
 import "varlock/auto-load";

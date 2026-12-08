@@ -42,6 +42,9 @@ export default defineConfig({
       "import/no-unassigned-import": ["warn", { allow: ["varlock/auto-load"] }],
       // Bans @ts-ignore/@ts-nocheck; @ts-expect-error must say why.
       "typescript/ban-ts-comment": "error",
+      "typescript/ban-tslint-comment": "error",
+      // Track deferred work in GitHub issues instead of untracked TODO/FIXME comments.
+      "no-warning-comments": "error",
       "require-await": "warn",
       "no-else-return": "warn",
       "no-await-in-loop": "off",

@@ -2,7 +2,7 @@
 /**
  * Fetch YouTube transcripts using Fabric CLI and push to Convex.
  *
- * Usage: bun run scripts/fetch-youtube-transcripts.ts [--limit N] [--dry-run]
+ * Usage: vpx tsx scripts/fetch-youtube-transcripts.ts [--limit N] [--dry-run]
  */
 import "varlock/auto-load";
 import { spawn } from "node:child_process";

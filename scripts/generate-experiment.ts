@@ -3,8 +3,8 @@
  * Generate a full experiment (hypothesis + recipe) from an extraction
  *
  * Usage:
- *   bun scripts/generate-experiment.ts <extractionId>
- *   bun scripts/generate-experiment.ts --auto       # Pick best extraction automatically
+ *   vpx tsx scripts/generate-experiment.ts <extractionId>
+ *   vpx tsx scripts/generate-experiment.ts --auto       # Pick best extraction automatically
  */
 
 import "varlock/auto-load";

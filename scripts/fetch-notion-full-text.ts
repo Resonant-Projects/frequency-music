@@ -2,7 +2,7 @@
 /**
  * Fetch full text for Notion sources that have URLs.
  *
- * Usage: bun scripts/fetch-notion-full-text.ts [--limit N] [--dry-run]
+ * Usage: vpx tsx scripts/fetch-notion-full-text.ts [--limit N] [--dry-run]
  */
 import { createSourceIngestor } from "./lib/ingest";
 

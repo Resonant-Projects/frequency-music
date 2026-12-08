@@ -7,8 +7,8 @@
  * the remote Convex server instead of the runner workspace.
  *
  * Usage:
- *   bun scripts/export-editorial.ts
- *   bun scripts/export-editorial.ts --output-dir exports/public-editorial/v1
+ *   vpx tsx scripts/export-editorial.ts
+ *   vpx tsx scripts/export-editorial.ts --output-dir exports/public-editorial/v1
  */
 
 import "varlock/auto-load";

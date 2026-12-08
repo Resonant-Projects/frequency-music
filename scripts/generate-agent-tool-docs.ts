@@ -1,5 +1,5 @@
 // Render the agent-tool tables from the shared manifest.
-// Usage: bun scripts/generate-agent-tool-docs.ts [--check]
+// Usage: vpx tsx scripts/generate-agent-tool-docs.ts [--check]
 import { readFileSync, writeFileSync } from "node:fs";
 import { renderAgentToolDocs } from "./lib/agentToolDocs";
 

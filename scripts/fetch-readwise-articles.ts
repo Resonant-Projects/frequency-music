@@ -2,7 +2,7 @@
 /**
  * Fetch articles from Readwise Reader and ingest into Convex.
  *
- * Usage: bun run scripts/fetch-readwise-articles.ts [options]
+ * Usage: vpx tsx scripts/fetch-readwise-articles.ts [options]
  *   --search <terms>    Search for specific topics (comma separated)
  *   --location <loc>    Filter by location (new, later, archive)
  *   --limit <n>         Max articles to process

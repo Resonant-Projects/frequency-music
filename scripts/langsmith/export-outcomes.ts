@@ -14,7 +14,7 @@
  * is skipped and the table is still printed.
  *
  * Usage:
- *   CONVEX_URL=... LANGSMITH_API_KEY=... bun scripts/langsmith/export-outcomes.ts [--limit N] [--dry-run]
+ *   CONVEX_URL=... LANGSMITH_API_KEY=... vpx tsx scripts/langsmith/export-outcomes.ts [--limit N] [--dry-run]
  */
 import "varlock/auto-load";
 import { Client } from "langsmith";
