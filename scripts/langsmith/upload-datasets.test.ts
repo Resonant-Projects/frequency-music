@@ -18,12 +18,10 @@ vi.mock("varlock/auto-load", () => {
   return {};
 });
 vi.mock("langsmith", () => ({
-  Client: class {
-    constructor() {
-      events.push("client");
-      Object.assign(this, client);
-    }
-  },
+  Client: vi.fn(function Client(this: Record<string, unknown>) {
+    events.push("client");
+    Object.assign(this, client);
+  }),
 }));
 vi.mock("node:fs/promises", () => ({
   readFile: vi.fn(async () => {

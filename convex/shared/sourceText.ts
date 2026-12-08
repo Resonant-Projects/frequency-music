@@ -35,10 +35,10 @@ export function unextractableTextReason(
   // Markers and word counts read the prose: link text without its URL.
   const prose = trimmed
     // HTML tags are markup, not prose (feed descriptions can be bare HTML).
-    .replace(/<[^>]*>/g, " ")
+    .replaceAll(/<[^>]*>/g, " ")
     // A link destination may hold balanced parentheses and a quoted title.
-    .replace(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
-    .replace(/https?:\/\/\S+/g, " ")
+    .replaceAll(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
+    .replaceAll(/https?:\/\/\S+/g, " ")
     .trim();
   const words = prose.split(/\s+/).filter(Boolean).length;
   if (words < MIN_EXTRACTABLE_WORDS) {

@@ -27,7 +27,7 @@ export type TournamentSeed = {
  * The core and the durable submission boundary share this one rule. */
 export function citedClaims(rationale: string): string[] | undefined {
   const ids: string[] = [];
-  const prose = rationale.replace(
+  const prose = rationale.replaceAll(
     /\[claim:([A-Za-z0-9_-]+)\]/g,
     (_, id: string) => {
       ids.push(id);

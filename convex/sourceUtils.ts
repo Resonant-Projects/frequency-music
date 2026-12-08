@@ -39,7 +39,7 @@ export function generateDedupeKey(
       const doi = trustedDoiForUrl(identifiers.canonicalUrl || "");
       return doi
         ? // DOI names are case-insensitive for ASCII letters only.
-          `doi:${doi.replace(/[A-Z]/g, (letter) => letter.toLowerCase())}`
+          `doi:${doi.replaceAll(/[A-Z]/g, (letter) => letter.toLowerCase())}`
         : `url:${normalizeUrl(identifiers.canonicalUrl || "")}`;
     }
     case "youtube":
