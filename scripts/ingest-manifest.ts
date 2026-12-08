@@ -3,7 +3,7 @@
  * Ingest a JSON manifest of sources. New source batches are data, not code.
  *
  * Dry-run by default; pass --apply to ingest the manifest.
- * Usage: bun run scripts/ingest-manifest.ts data/<batch>.json [--apply]
+ * Usage: vpx tsx scripts/ingest-manifest.ts data/<batch>.json [--apply]
  */
 import { readFileSync } from "node:fs";
 import { type SourceManifestItem, createSourceIngestor } from "./lib/ingest";

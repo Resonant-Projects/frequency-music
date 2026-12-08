@@ -6,7 +6,7 @@
  * the canonical data/eval/*-golden.jsonl datasets (plan 05, task 1).
  *
  * Usage:
- *   CONVEX_URL=... AUTH_BYPASS_SECRET=... bun scripts/langsmith/export-edit-captures.ts
+ *   CONVEX_URL=... AUTH_BYPASS_SECRET=... vpx tsx scripts/langsmith/export-edit-captures.ts
  */
 import "varlock/auto-load";
 import { appendFile, mkdir } from "node:fs/promises";

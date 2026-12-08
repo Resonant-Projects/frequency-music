@@ -2,7 +2,7 @@
 /**
  * Fetch full article text for short rss/url sources via Jina Reader.
  *
- * Usage: bun run scripts/fetch-full-articles.ts [--limit N] [--min-length N] [--re-extract] [--dry-run]
+ * Usage: vpx tsx scripts/fetch-full-articles.ts [--limit N] [--min-length N] [--re-extract] [--dry-run]
  */
 import { createSourceIngestor } from "./lib/ingest";
 

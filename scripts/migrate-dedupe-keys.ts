@@ -3,8 +3,8 @@
  *
  * Dry-run by default: prints planned changes and collisions, writes nothing.
  * Usage:
- *   bun run scripts/migrate-dedupe-keys.ts           # dry run
- *   bun run scripts/migrate-dedupe-keys.ts --apply   # execute
+ *   vpx tsx scripts/migrate-dedupe-keys.ts           # dry run
+ *   vpx tsx scripts/migrate-dedupe-keys.ts --apply   # execute
  */
 import "varlock/auto-load";
 import { ConvexHttpClient } from "convex/browser";

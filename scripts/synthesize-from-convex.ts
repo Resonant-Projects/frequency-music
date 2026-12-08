@@ -6,9 +6,9 @@
  * This script intentionally does NOT call Convex AI generation actions.
  *
  * Usage:
- *   bun scripts/synthesize-from-convex.ts collect --target 6 --fetch 120 --min-claims 2 --min-params 1 --out data/generated/synthesis
- *   bun scripts/synthesize-from-convex.ts publish --input data/generated/synthesis/<timestamp>/final-output.json
- *   bun scripts/synthesize-from-convex.ts full --target 8 --fetch 180 --min-claims 2 --min-params 1 --out data/generated/synthesis
+ *   vpx tsx scripts/synthesize-from-convex.ts collect --target 6 --fetch 120 --min-claims 2 --min-params 1 --out data/generated/synthesis
+ *   vpx tsx scripts/synthesize-from-convex.ts publish --input data/generated/synthesis/<timestamp>/final-output.json
+ *   vpx tsx scripts/synthesize-from-convex.ts full --target 8 --fetch 180 --min-claims 2 --min-params 1 --out data/generated/synthesis
  */
 
 import "varlock/auto-load";

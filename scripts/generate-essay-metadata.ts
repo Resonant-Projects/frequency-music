@@ -6,8 +6,8 @@
  * or whose content hash has changed.
  *
  * Usage:
- *   bun scripts/generate-essay-metadata.ts
- *   bun scripts/generate-essay-metadata.ts --force   # regenerate all
+ *   vpx tsx scripts/generate-essay-metadata.ts
+ *   vpx tsx scripts/generate-essay-metadata.ts --force   # regenerate all
  */
 
 import "varlock/auto-load";
