@@ -8,9 +8,11 @@ import { requireAuth } from "./auth";
 import { creatorOf } from "./creatorIdentity";
 import { recordEditCapture } from "./editCaptures";
 import {
+  assertWhyThisMatters,
   type GeneratedHypothesisPayload,
   projectGeneratedHypothesis,
 } from "./hypothesisPayload";
+export { assertWhyThisMatters };
 import { linkedExtractionIds } from "./hypothesisLinks";
 import { modelForTask, extractJsonObject } from "./llm";
 import { hypothesisStatusValidator } from "./schema";
@@ -93,21 +95,6 @@ async function loadThesisOrThrow(
     });
   }
   return thesis;
-}
-
-export function assertWhyThisMatters(
-  value: string,
-  field = "whyThisMatters",
-): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new ConvexError({
-      code: "INVALID_ARGUMENT",
-      message: `${field} is required`,
-      field,
-    });
-  }
-  return trimmed;
 }
 
 // ============================================================================
