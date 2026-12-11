@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 // Plan 11 step 3: a human studio render rated blind against the machine
 // litmus render of the same plan. A signed-in person uploads one MP3 studio
 // delivery for one machine baseline; once the bytes pass inspection, one

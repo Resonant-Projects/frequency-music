@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { type DisplaySectorId, resolveDomainSector } from "./domainMappings";

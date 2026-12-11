@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document and vector ids use underscore names. */
 import { makeFunctionReference } from "convex/server";
 import { zodToConvex } from "convex-helpers/server/zod4";
 import { v } from "convex/values";
