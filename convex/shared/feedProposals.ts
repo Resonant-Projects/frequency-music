@@ -14,5 +14,3 @@ export const feedProposalZ = z.object({
   rationale: z.string(),
   sampleItems: z.array(feedProposalSampleItemZ).max(10),
 });
-
-export type FeedProposal = z.infer<typeof feedProposalZ>;

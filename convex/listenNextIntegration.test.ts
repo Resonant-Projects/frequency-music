@@ -21,10 +21,7 @@ import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import type { TournamentCandidate } from "./shared/hypothesisTournament";
 import { seedUser } from "./testHelpers";
-import {
-  type ClaimedMediaJob,
-  RENDERER_VERSION_FOR_JOBS,
-} from "./shared/mediaJobs";
+import { RENDERER_VERSION_FOR_JOBS } from "./shared/mediaJobs";
 
 type T = ReturnType<typeof convexTest>;
 const human = (t: T) => t.withIdentity({ subject: "human" });
@@ -100,11 +97,11 @@ describe("rendered audio in general feedback", () => {
    * and its delivery per member, upload, and complete under the lease. */
   async function render(t: T, recipeId: Id<"recipes">, members: number) {
     await t.mutation(internal.renders.requestInternal, { recipeId });
-    const job = (await t.mutation(internal.mediaJobs.claimNext, {
+    const job = await t.mutation(internal.mediaJobs.claimNext, {
       workerId: "worker",
       kinds: ["litmusRender"],
       rendererVersion: RENDERER_VERSION_FOR_JOBS,
-    })) as ClaimedMediaJob | null;
+    });
     if (!job) throw new Error("no job claimed");
     const jobId = job.jobId as Id<"mediaJobs">;
     const base = {

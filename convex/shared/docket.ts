@@ -39,7 +39,6 @@ export const docketCardReturnValidator = zodToConvex(
     _creationTime: z.number(),
   }),
 );
-export type DocketCardFields = z.infer<typeof docketCardFieldsZ>;
 export const DOCKET_LIST_LIMIT = 10;
 export const DOCKET_WEEKLY_LIMIT = 3;
 
