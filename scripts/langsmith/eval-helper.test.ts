@@ -554,13 +554,14 @@ describe("runEval target deadline", () => {
     return { requested, signals };
   }
 
-  // Like the AI SDK, a request that never answers settles only when its abort
-  // signal fires, rejecting with the signal's reason.
+  // Reject with the abort signal's reason once it fires, matching the AI SDK.
   function stall(args: GenerateArgs) {
     return new Promise<never>((_resolve, reject) => {
-      args.abortSignal?.addEventListener(
+      const s = args.abortSignal;
+      s?.addEventListener(
         "abort",
-        () => reject(args.abortSignal!.reason),
+        () =>
+          reject(s.reason instanceof Error ? s.reason : new Error("Aborted")),
         { once: true },
       );
     });
