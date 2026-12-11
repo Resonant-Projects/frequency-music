@@ -65,11 +65,14 @@ export default defineConfig({
       "typescript/only-throw-error": "error",
       "typescript/no-empty-object-type": "error",
       "typescript/no-import-type-side-effects": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/prefer-promise-reject-errors": "error",
       "typescript/switch-exhaustiveness-check": "error",
       "typescript/use-unknown-in-catch-callback-variable": "error",
       "import/no-cycle": "error",
       "import/no-duplicates": "error",
       "promise/no-return-in-finally": "error",
+      "promise/no-return-wrap": "error",
       "promise/param-names": "error",
       "unicorn/prefer-node-protocol": "error",
       // Require every eslint-disable / oxlint-disable directive to name a specific rule.
@@ -77,6 +80,7 @@ export default defineConfig({
       "vitest/no-duplicate-hooks": "error",
       "vitest/prefer-hooks-on-top": "error",
       "vitest/prefer-to-be": "error",
+      "vitest/prefer-to-contain": "error",
     },
     overrides: [
       {

@@ -44,7 +44,7 @@ export function currentExtractions(
       }
     } finally {
       await Promise.all(
-        streams.map((stream) => Promise.resolve(stream.return?.())),
+        streams.flatMap((stream) => (stream.return ? [stream.return()] : [])),
       );
     }
   }
@@ -126,7 +126,7 @@ export async function listCurrentExtractions(
     }
   } finally {
     await Promise.all(
-      streams.map((stream) => Promise.resolve(stream.return?.())),
+      streams.flatMap((stream) => (stream.return ? [stream.return()] : [])),
     );
   }
   return rows;
