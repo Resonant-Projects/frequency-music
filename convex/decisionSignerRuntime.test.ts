@@ -520,7 +520,7 @@ test.each([400, 429, 503])(
         (await telegramSignerHttp(context(t), telegramRequest(intent._id)))
           .status,
       ).toBe(200);
-      await t.finishAllScheduledFunctions(() => vi.runAllTimersAsync());
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
     }
     expect(fetchMock).toHaveBeenCalledTimes(status === 400 ? 1 : 3);
     expect(
@@ -571,7 +571,7 @@ test.each(["expiry", "web"])(
       return Response.json({ ok: true });
     });
     await t.action(deliver, { intentId: intent._id });
-    await t.finishAllScheduledFunctions(() => vi.runAllTimersAsync());
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
     await t.action(deliver, { intentId: intent._id });
     expect(
       fetchMock.mock.calls.filter((call) =>
@@ -614,7 +614,7 @@ test("orphan card cleanup stops after four attempts without reposting or binding
     return Response.json({ ok: false }, { status: 503 });
   });
   await t.action(deliver, { intentId: intent._id });
-  await t.finishAllScheduledFunctions(() => vi.runAllTimersAsync());
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(
     fetchMock.mock.calls.filter((call) =>
       String(call[0]).endsWith("sendMessage"),
@@ -689,14 +689,14 @@ test.each([false, true])(
         t.action(refresh, { intentId: intent._id }),
       ),
     );
-    await t.finishAllScheduledFunctions(() => vi.runAllTimersAsync());
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
     const before = fetchMock.mock.calls.filter((call) =>
       String(call[0]).endsWith("editMessageText"),
     ).length;
     expect(before).toBeLessThanOrEqual(4);
     if (!succeeds) expect(before).toBe(4);
     for (const updateId of [11, 12, 13]) await sendEvent(updateId);
-    await t.finishAllScheduledFunctions(() => vi.runAllTimersAsync());
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
     await t.action(deliver, { intentId: intent._id });
     expect(
       fetchMock.mock.calls.filter((call) =>
