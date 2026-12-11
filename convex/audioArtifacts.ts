@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 // Audio artifact lifecycle: pending -> (attachStorage) -> ready | failed.
 // Bytes live in Convex file storage; `playback` is the only Clerk-gated way a
 // non-feed artifact's URL is reached, and it refuses unrevealed blind-group

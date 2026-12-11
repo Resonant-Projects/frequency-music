@@ -40,6 +40,11 @@ export default defineConfig({
       "typescript/no-require-imports": "error",
       // Scripts load .env.local only through this side-effect import (AGENTS.md).
       "import/no-unassigned-import": ["warn", { allow: ["varlock/auto-load"] }],
+      // Convex system fields use leading underscores.
+      "no-underscore-dangle": [
+        "warn",
+        { allow: ["_id", "_creationTime", "_score", "_storage"] },
+      ],
       // Bans @ts-ignore/@ts-nocheck; @ts-expect-error must say why.
       "typescript/ban-ts-comment": "error",
       "typescript/ban-tslint-comment": "error",

@@ -1,4 +1,4 @@
-// Hand-rolled replacement for import.meta.glob("./**/*.ts") (bun has no glob).
+// Explicit replacement for import.meta.glob("./**/*.ts") for convex-test.
 // Keys are paths as if globbed from inside convex/; values are lazy thunks.
 // Excludes *.test.ts, testHelpers.ts, and harness/. The generated sentinel is
 // required so convex-test can derive the module root; it is never registered.
