@@ -1,12 +1,13 @@
 # Implementation Plans
 
-Three improve-skill waves live here. Each executor: read the plan fully before
+Four improve-skill waves live here. Each executor: read the plan fully before
 starting, honor its STOP conditions, and update your row when done.
 
 - **Wave 1 (2026-07-07)** at `a30f10c`, plans 001–010. Only 008 remains active.
 - **Wave 2 (2026-07-15)** at `86f0751`, plans 011–015. All DONE 2026-07-18.
 - **Wave 3 (2026-11-09)** at `cf4a8174`, plans 017–024. All DONE 2026-11-10. (016 was
   used informally for a lint cleanup; the number is skipped.)
+- **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. All twelve are ready for review. No implementation has started.
 
 Waves 1 and 2 are archived verbatim:
 [status ledger](./archive/ledger-waves-1-2.md) and
@@ -23,6 +24,52 @@ plan status is in `docs/plans/README.md`.
 - `AUTH_BYPASS_ENABLED=true` in production is intentional (decision log
   2026-07-16). Do not file plans to disable it.
 - Never commit with `--no-verify`. If the size hook blocks a file, report it.
+
+## Wave 4 (2026-12-12): execution order and status
+
+These plans cover the twelve selected findings in audit order. Priority describes urgency, effort is relative, and risk describes the proposed change. TODO means planned, not implemented or deployed.
+
+| Plan | Title | Priority | Effort | Risk | Depends on | Status |
+|------|-------|----------|--------|------|------------|--------|
+| [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | TODO |
+| [026](./026-normalize-generated-recipes.md) | Return the same recipe protocol that was saved | P1 | S | LOW | none | TODO |
+| [027](./027-preserve-weekly-turn-markdown.md) | Preserve authored Markdown in Weekly Turns | P1 | S | LOW | none | TODO |
+| [028](./028-extract-pasted-transcripts.md) | Run immediate extraction for pasted transcripts | P1 | S | LOW | none | TODO |
+| [029](./029-run-web-unit-tests.md) | Run web unit tests locally and in CI | P1 | S | LOW | none | TODO |
+| [030](./030-retry-atlas-connections.md) | Make Atlas Retry restart the active subscription | P2 | S | LOW | [029](./029-run-web-unit-tests.md) | TODO |
+| [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P2 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | TODO |
+| [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | M | MED | none | TODO |
+| [033](./033-protect-full-arxiv-text.md) | Keep RSS abstracts from replacing full arXiv text | P2 | M | MED | [025](./025-preserve-source-text.md) | TODO |
+| [034](./034-show-recorded-atlas-mentions.md) | Show recorded Source mentions in the atlas | P2 | M | MED | [029](./029-run-web-unit-tests.md) | TODO |
+| [035](./035-project-search-titles.md) | Use title projections for global search | P3 | M | LOW | [029](./029-run-web-unit-tests.md) | TODO |
+| [036](./036-restore-deferred-docket-audio.md) | Restore private docket playback after deferral | P3 | M | MED | none | TODO |
+
+Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for blocked or rejected work. Record the date and validation evidence on completion. Each plan includes its own commands, examples, file limits and stop conditions.
+
+### Recommended order
+
+1. **025 through 029.** Preserve research, fix the recipe response and transcript dispatch, and run web unit tests in verification. These have no prerequisites within this wave.
+2. **030 through 033.** Restore atlas retries, publish complete Turns, fix queue selection and protect arXiv content. Check the prerequisites in the table before starting each plan.
+3. **034 through 036.** Restore recorded links, reduce search work and recover private playback. Docket recovery is independent and can move earlier.
+
+### Dependency graph and shared files
+
+- **025 before 033.** Both change external intake. Work on the extracted helper after blank normalization lands. Explicit full-text and summary delivery must share the same hash and indexing decision.
+- **027 before 031.** Store the complete authored body before changing Notion delivery. Both edit `convex/weeklyBriefs.ts`. The later plan consumes the saved body without stripping metadata again.
+- **029 before 030, 034 and 035.** Run the web regression files in CI before changing subscriptions, graph construction or search.
+- **030 and 034** both edit `web/src/routes/zodiac-3d.tsx`. Prefer 030 first and preserve its retry argument when extracting relationship logic. **034 and 035** can proceed independently. One changes atlas relationships and the other removes the palette's reliance on the atlas query.
+- **032** requires a Source index. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
+
+### Scope decisions
+
+- The transcript item and web unit test gap below are now 028 and 029. Plan 026 addresses a concrete response mismatch outside plan 021. It preserves workflow retries rather than changing recovery policy.
+- Reject using text length as an RSS quality signal. The same payload field can carry a full article or a summary. Reject increasing the inbox sample multiplier because any fixed cutoff can hide the first eligible private row.
+- A shared sector does not establish a relationship. Only recorded mentions supply new links. A deferred card must remain silent while deferred. Plan 036 addresses playback after expiry only.
+- The optional atlas detail views, long-input evaluation data and quiet-week editorial format were not selected. They are not dependencies of these plans.
+
+### Audit coverage
+
+The audit covered the root Convex code, web app, worker and media paths, tests, CI, configuration and project decisions at `0f37b7ac`. The audit used static inspection. The checks in the plans apply to future implementations. The audit did not include a browser journey, paid call, live deployment, production data audit or latency benchmark. Search estimates count potential reads, not measured response times.
 
 ## Wave 3 (2026-11-09): execution order and status
 
@@ -88,9 +135,7 @@ these in a later wave.
   so a run swept as stale can flip back to completed. Related (reported):
   graph-owned graphs swallow a failed final write
   (`agent/src/graphs/shared/audit.ts:63-96`).
-- **YouTube submissions report "queued" but never extract**
-  (`convex/workflows.ts:62`): the workflow checks only `rawText`, never
-  `transcript`. S-effort.
+- **Promoted to 028.** A transcript-only submission skips immediate extraction. A later batch can still process it.
 - **Home page reads every concept row** (`convex/graph.ts:905-915`,
   `web/src/routes/zodiac-3d.tsx:95`): six subscriptions `.collect()` whole
   domains, inline embeddings included. Needs an index, so it needs
@@ -110,8 +155,9 @@ these in a later wave.
   machine (`convex/editorialArtifacts.ts`) are untested; three dashboard
   queries have no caller (`convex/dashboard.ts:283-527`, `:985`); the media
   worker has a weaker private copy of `redactError` (`media/src/log.ts:5-11`);
-  `@convex-dev/action-cache` is mounted but unused; `test:recovery`, four web
-  unit tests and `scripts/check-model-catalog.ts` run in no workflow;
+  `@convex-dev/action-cache` is mounted but unused; `test:recovery` and
+  `scripts/check-model-catalog.ts` run in no workflow. The web unit test gap
+  is now plan 029, with seven test files at the Wave 4 audit;
   `docs/schema.md` covers 11 of 41 tables; the research-pipeline scope loader
   drops two tools' results (`agent/src/graphs/research-pipeline/nodes.ts:99-223`);
   the drafter's self-check discard leaves no record (see plan 024's notes);

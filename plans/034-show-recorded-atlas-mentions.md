@@ -1,0 +1,144 @@
+# Plan 034: Show recorded Source mentions in the atlas
+
+> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
+>
+> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/dashboard.ts convex/atlasRelations.ts harness/atlasMentions.harness.test.ts web/src/lib/knowledge-atlas.ts web/src/lib/knowledge-atlas.test.ts web/src/routes/zodiac-3d.tsx plans/README.md` and `git status --short` first. Confirm 029 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+
+## Status
+
+- **Priority**: P2
+- **Effort**: M
+- **Risk**: MED
+- **Depends on**: [029](./029-run-web-unit-tests.md)
+- **Category**: bug
+- **Planned at**: commit `0f37b7ac`, 2026-12-12
+- **Initial status**: TODO. The index tracks execution.
+
+## Why this matters
+
+A Source can occupy a concept's sector yet show no connection to that concept. Placement and supported relationships have different meanings. A reader should be able to follow each loaded recorded mention, including a bounded selection of concepts outside the initial sample, without treating proximity or a classifier guess as evidence.
+
+## Current state
+
+`PRODUCT.md:19` says "Spatial grouping alone is not evidence of a relationship." `convex/dashboard.ts:581-604` returns up to 32 concept names per Source from actual `mentions` edges. These targets are canonical names, not document IDs. `web/src/lib/knowledge-atlas.ts` uses them indirectly for placement, but not for links:
+
+`web/src/lib/knowledge-atlas.ts:117-124`
+
+```ts
+      recordId: source._id,
+      title: source.title || "Untitled source",
+      kind: "source",
+      domain: itemSector(sourceTopics(source), conceptSectors),
+      status: source.status,
+    });
+    tags(id, source.topics, "tagged with");
+  }
+```
+
+`convex/dashboard.ts:942-949`
+
+```ts
+    for (const edge of [...edgesFrom, ...edgesTo]) {
+      const isFrom =
+        edge.fromType === args.itemType && edge.fromId === args.itemId;
+      const otherId = isFrom ? edge.toId : edge.fromId;
+      const otherType = isFrom ? edge.toType : edge.fromType;
+
+      // Skip concept edges — those are shown via constellation
+      if (otherType === "concept") continue;
+```
+
+`web/src/routes/zodiac-3d.tsx:172-246` merges newly visited nodes and edges into history. `convex/graph.ts:72-81` demonstrates resolving a name to an actual concept; `getConceptDetail` takes its document ID:
+
+`convex/graph.ts:75-80`
+
+```ts
+    const normalized = args.name.toLowerCase().trim();
+    const concept = await ctx.db
+      .query("concepts")
+      .withIndex("by_name", (q) => q.eq("name", normalized))
+      .first();
+    return concept ? leanConcept(concept) : null;
+```
+
+## Commands you will need
+
+Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first. The root install prepares the independent web, agent and media packages. Stop on install failure. Use `vite-plus/test` for tests and the existing double-quoted TypeScript style. Mock network calls. Never print credentials.
+
+| Purpose | Command | Expected result |
+|---|---|---|
+| Setup if needed | `vp install` | Exit 0, all four packages ready |
+| Focused tests | `APP_ENV=test vp test harness/atlasMentions.harness.test.ts harness/dashboard.harness.test.ts` | All named suites pass after the fix |
+| Focused tests | `(cd web && APP_ENV=test vp test --environment node src/lib/knowledge-atlas.test.ts src/lib/item-sectors.test.ts)` | All named suites pass after the fix |
+| Typecheck | `vp run typecheck:scripts && vp run typecheck:web` | Exit 0 |
+| Format and lint | `vp run format:check && vp run lint:check` | Exit 0 |
+| Full local gate | `APP_ENV=test vp run verify` | Exit 0 |
+| Staged size and whitespace | `node scripts/check-file-tokens.mjs && git diff --cached --check` | Exit 0 on the staged candidate |
+
+## Scope
+
+Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
+
+- `convex/dashboard.ts`: existing, 31,248 bytes maximum at planning time.
+- `convex/atlasRelations.ts`: create.
+- `harness/atlasMentions.harness.test.ts`: create.
+- `web/src/lib/knowledge-atlas.ts`: existing.
+- `web/src/lib/knowledge-atlas.test.ts`: existing.
+- `web/src/routes/zodiac-3d.tsx`: existing, 25,027 bytes maximum at planning time.
+
+### Out of scope and constraints
+
+Require the web test gate in 029. Preserve `pipelineItems`, the two existing 30-edge reads for non-concept relationships, sector ordering, search, keyboard and non-WebGL navigation, selection history and the existing concept-detail API. Do not create graph edges, fabricate IDs, load an entire domain, or expose embeddings. `dashboard.ts` has 35 spare bytes and the route has none. Extract cohesive code instead of raising limits.
+
+## Git workflow
+
+Use the assigned implementation branch or `advisor/034-show-recorded-atlas-mentions`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(web): show recorded Source mentions in the atlas`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
+
+## Steps
+
+### 1. Write both regressions
+
+Extend `web/src/lib/knowledge-atlas.test.ts:245-264` with a sampled Tonnetz concept, `conceptNames: ["tonnetz"]`, no Source topics and no sampled extraction. Assert a `mentions` edge and reverse reachability with `connectedIds`. In new `harness/atlasMentions.harness.test.ts` follow the seeds in `harness/dashboard.harness.test.ts:614-665`. Call `api.dashboard.itemRelations` for a Source with a recorded mention, a concept row and unrelated edges. Require a concept result with the row ID and display name.
+
+**Verify.** `APP_ENV=test vp test harness/atlasMentions.harness.test.ts harness/dashboard.harness.test.ts` and `(cd web && APP_ENV=test vp test --environment node src/lib/knowledge-atlas.test.ts src/lib/item-sectors.test.ts)`. Run both commands independently. Each new case fails on a missing relationship, not a missing module.
+
+### 2. Render only recorded in-sample mentions
+
+Use `tags(id, source.conceptNames, "mentions")` in `buildAtlas` alongside explicit Source tags. Keep `sourceTopicNames` for placement only. Never turn the union of inferred or extraction topics into a Source mention. Add `mentions` and `mentioned by` to the existing forward and inverse label handling. Keep distinct explicit relationships distinct. Let `mergeAtlas` deduplicate identical directed triples.
+
+**Verify.** `(cd web && APP_ENV=test vp test --environment node src/lib/knowledge-atlas.test.ts src/lib/item-sectors.test.ts)` passes. Changing only a sector must not add a link.
+
+### 3. Resolve off-sample targets for the selected Source
+
+Move the `itemRelations` handler logic into an unregistered `convex/atlasRelations.ts` helper with typed database access. Keep the registered query and return validator in `dashboard.ts`. Share the existing 32-name bound and exact `by_source_concept_projection` lookup with `pipelineItems` by moving that lookup into the helper. Preserve its ordering and both manual and automatic mentions. Do not add a concept document read per sampled Source.
+
+Only for a selected Source, resolve the bounded distinct names with `concepts.by_name`. Skip dangling targets. Return `{ type: "concept", id: concept._id, title: concept.displayName, relationship: "mentions" }` plus optional domain and mention count for concept nodes. Extend the validator accordingly. Leave the generic edge loop's concept exclusion in place so it cannot leak a canonical name as a document ID. Keep old non-concept rows unchanged.
+
+**Verify.** `APP_ENV=test vp test harness/atlasMentions.harness.test.ts harness/dashboard.harness.test.ts` and `vp run typecheck:scripts` exit 0. Test a mention after 30 unrelated edges and more than 32 mentions. Return no more than 32 concept results.
+
+### 4. Make the inspector follow the resolved concept
+
+Extract the route's relation-to-node conversion into a typed pure helper in `web/src/lib/knowledge-atlas.ts`. Use `atlasId`, `recordId`, `inferDisplaySectorFromDomain` and `mentions` count for resolved concepts. Keep real Source-to-concept direction. When combining the reverse concept-detail path's generic `linked research` entry with an explicit mention for the same pair, prefer the specific label once. Preserve other relationship labels and generic links without a recorded mention. Keep `untrack(selected)`, query version checks, Back history and the prerequisite retry behavior.
+
+**Verify.** `APP_ENV=test vp test harness/atlasMentions.harness.test.ts harness/dashboard.harness.test.ts` and `(cd web && APP_ENV=test vp test --environment node src/lib/knowledge-atlas.test.ts src/lib/item-sectors.test.ts)`. `vp run typecheck:web` exits 0. `wc -c convex/dashboard.ts web/src/routes/zodiac-3d.tsx` stays at or below 31,248 and 25,027 bytes respectively.
+
+## Test plan
+
+Add cases for manual and automatic edges, normalized names, unknown targets, duplicate edges, an off-sample concept discovered first via a Source, and the reverse visit. Assert the same `concept:<document ID>` is selectable, its label is directional, and a generic reverse result does not duplicate it. Verify unchanged topic tags and no invented mentions for shared sectors or extraction-only topics. Keep the existing dashboard cap and sector tests green.
+
+## Done criteria
+
+- [ ] An in-sample and off-sample recorded mention each resolve to a real concept ID. The two endpoints share one specific relationship and an unrelated sector adds none.
+- [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
+- [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
+- [ ] Update the 034 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
+
+## STOP conditions
+
+Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
+
+Stop if recorded targets no longer use canonical names, a new public endpoint is needed, or a correct link requires unbounded reads. Do not substitute a concept name for a document ID or relax query access rules.
+
+## Maintenance notes
+
+The 32-name sample is a bound, not a complete archive count. Review any future change to graph reconciliation against both the base graph and selected-item projection. Avoid joining concept documents into the global sample.
