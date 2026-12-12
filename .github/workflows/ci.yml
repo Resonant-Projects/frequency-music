@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   root:
-    runs-on: [self-hosted, linux, x64, incus, garm, ephemeral]
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +30,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       - run: bun install --frozen-lockfile
       # Root suites import media runner/TTS modules, including media-owned Effect.
@@ -50,6 +56,7 @@ jobs:
     # Enable web first, only after coordinator acceptance of the restricted
     # frequency-arc registration. Unset/false restores GARM; forks stay on GARM.
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_WEB_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -73,7 +80,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       # web tsc typechecks ../convex sources via _generated/api, which import
       # root-only packages — install root deps too or tsc fails on clean checkouts
@@ -97,6 +105,7 @@ jobs:
     # Enable agent only after web acceptance. Roll back each job independently
     # by clearing its opt-in; never send fork PRs to the restricted ARC runner.
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_AGENT_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: agent
@@ -117,7 +126,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       # agent tsc reaches ../convex/shared, whose imports (zod, convex-helpers)
       # resolve from root node_modules — install root deps too
@@ -130,7 +140,8 @@ jobs:
       - run: vp test
 
   media:
-    runs-on: [self-hosted, linux, x64, incus, garm, ephemeral]
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,7 +156,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       # media tsc reaches ../convex/shared, whose imports resolve from root
       # node_modules — install root deps too
