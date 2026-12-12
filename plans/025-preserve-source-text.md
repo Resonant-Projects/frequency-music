@@ -98,7 +98,9 @@ In the new `convex/externalSourceText.test.ts`, use `convexTest(schema, modules)
 
 Move `ExternalUpsertArgs`, `ExternalUpsertResult`, `sha256Hex` and `upsertExternalSource` into `convex/externalSource.ts`. Export the helper, hash function and required types for their remaining callers. Keep `QueuedSourceResult` and all registered functions in `sources.ts`. Import the existing version and passage helpers directly, not through `sources.ts`.
 
-After the ownership guard, build a fresh argument object in which `rawText` and `transcript` independently become absent when missing or when `.trim()` is empty. Use trimming only as a predicate. Preserve original nonblank bytes. Use that same object for choosing the input to SHA-256, the insert spread, change detection and the defined-fields patch. Never patch an absent field to `undefined`. Keep the existing non-content patch and indexing rules.
+After the ownership guard, build a fresh argument object in which `rawText` and `transcript` independently become absent when missing or when `.trim()` is empty. Use trimming only as a predicate. Preserve original nonblank bytes. On insert, use those normalized fields for the stored row and hash `rawText || transcript`. On repeat, overlay only supplied nonblank fields on the stored fields. Never patch an absent field to `undefined`. Select the effective body from that merged row with the same `rawText || transcript` precedence as `convex/extractInternal.ts:412`.
+
+If the delivery supplies neither field, preserve the hash, status and blocked reason without scheduling work. Do the same when the only supplied content is a transcript shadowed by retained raw text. Save the new transcript but do not hash it in place of the article. Otherwise apply the existing hash comparison, `ingested` readiness rule and passage scheduling to the effective body. Keep the non-content patch and version advance unchanged.
 
 **Verify.** `APP_ENV=test vp test convex/externalSourceText.test.ts convex/creatorIdentity.test.ts convex/sourceRecovery.test.ts`. All cases pass. `vp run typecheck:scripts` exits 0 and the registered functions still resolve as `sources:*`.
 
@@ -111,7 +113,7 @@ Add the remaining cases below. Compare the job list before and after each delive
 ## Test plan
 
 - In `externalSourceText.test.ts`, cover missing, empty and whitespace-only content on insert and repeat for URL, Notion and transcript-only YouTube. A blank first insert stays private and `ingested`, with no hash or job.
-- On a blocked row preserve reason and status. On a blank `rawText` plus valid transcript, hash the untrimmed transcript. On genuine replacement assert `text_ready`, changed hash and exactly one new passage job. Repeating those exact bytes adds none.
+- On a blocked row preserve reason and status. On a new row with blank `rawText` plus a valid transcript, hash the untrimmed transcript. Repeat that input with a new transcript on an extracted row that already has raw text. Assert that the transcript changes but the article, its hash, status and job count do not. Expect `contentChanged: false`. On genuine replacement assert `text_ready`, changed hash and exactly one new passage job. Repeating those exact bytes adds none.
 - Retain the existing creator and human recovery suites. The focused command above must pass all three files.
 
 ## Done criteria

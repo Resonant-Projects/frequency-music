@@ -101,13 +101,13 @@ Use the assigned implementation branch or `advisor/027-preserve-weekly-turn-mark
 
 ### 1. Capture a minimal loss case
 
-In `convex/weeklyBriefs.test.ts`, join lines with LF: a title, an opening three-backtick `text` line, `beat 1`, its closing fence, `## Listening result`, `The rhythm changed.`, then a fenced JSON object with `todo: ["Listen again"]`. Compare the entire retained body to the original prefix, not just the heading. Add an earlier JSON example with a different todo to prove the last block supplies both decisions.
+In `convex/weeklyBriefs.test.ts`, join lines with LF: a title, an opening three-backtick `text` line, `beat 1`, its closing fence, `## Listening result`, `The rhythm changed.`, then a fenced JSON object with `todo: ["Listen again"]`. Compare the entire retained body to the original prefix, not just the heading. Add an earlier JSON example with a different todo to prove the last block supplies both decisions. In a separate fixture, open a three-backtick `text` block, write a literal three-backtick `json` line and `{"todo":["Example only"]}`, then close the text block with one bare fence. Expect the entire example including its closing fence and the default metadata.
 
 **Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts harness/weeklyBriefs.harness.test.ts`. Only new cases fail. On the first fixture the old body is just the title.
 
 ### 2. Split the terminal block once
 
-Create `convex/briefMetadata.ts` as a pure helper. Start at the trimmed end, require a standalone closing fence, and find the immediately preceding standalone fence line. Accept only the expected JSON opener. Never scan through another fence to find a match. Handle LF and CRLF while preserving original body bytes apart from the existing final `trimEnd`. Parse that one payload once. Recognize a non-array object with a supported todo or prompt field. If missing, unrelated, malformed or ambiguous, return the entire trimmed input and defaults. Do not choose an earlier example instead.
+Create `convex/briefMetadata.ts` as a pure helper. Scan lines in order and track the open fence's character and length. Recognize backtick and tilde fences of at least three characters with up to three leading spaces. Only a bare matching run at least as long with no trailing text closes the fence. Inside a fence, treat a labelled opener as example content. Only consider a standalone three-backtick `json` opener seen outside a fence, paired with its own bare closing fence on the final nonblank line. Keep the original offsets for slicing. Handle LF and CRLF while preserving original body bytes apart from the existing final `trimEnd`. Parse that one payload once. Recognize a non-array object with a supported todo or prompt field. If missing, unrelated, malformed or ambiguous, return the entire trimmed input and defaults. Do not choose an earlier example instead.
 
 Keep the existing per-field parsing in `parseBriefResponse`, including a string todo, string arrays and each studio prompt fallback. Use the split result for both the values and `cleanBodyMd`. Delete `stripTrailingFencedBlock`. In `markdownToNotionBlocks`, consume the saved Markdown directly, without a second metadata pass. Keep block construction unchanged at this step.
 
@@ -121,7 +121,7 @@ Add `convex/briefMarkdownExport.test.ts`. Use `convexTest(schema, modules)` to i
 
 ## Test plan
 
-Extend the existing parser suite with a single valid block, multiple examples, a final non-JSON fence, unrelated JSON, malformed metadata, incomplete fences, trailing prose, whitespace, CRLF and an empty prefix. Preserve earlier Markdown exactly. Cover string and array todos and partial studio prompts. Keep the export test independent of block batch size.
+Extend the existing parser suite with a single valid block, multiple examples, a final non-JSON fence, unrelated JSON, malformed metadata, incomplete fences, JSON examples inside text, tilde and four-backtick fences, trailing prose, whitespace, CRLF and an empty prefix. Preserve earlier Markdown exactly. Cover string and array todos and partial studio prompts. Keep the export test independent of block batch size.
 
 ## Done criteria
 
