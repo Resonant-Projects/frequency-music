@@ -2,7 +2,11 @@ import {
   sourceMentionNames,
   sourceMentionRelations,
 } from "./atlasMentionRelations";
-import { resolveWorkbenchScope } from "./atlasConceptDetail";
+import {
+  sampledMentionFields,
+  relationConceptFields,
+} from "./shared/atlasMentions";
+import { resolveWorkbenchScope, canReadAtlasRecord } from "./atlasVisibility";
 import { listCurrentExtractions } from "./extractions";
 import type { GenericDatabaseReader } from "convex/server";
 import { v } from "convex/values";
@@ -539,8 +543,7 @@ export const pipelineItems = query({
         title: v.optional(v.string()),
         status: v.string(),
         topics: v.optional(v.array(v.string())),
-        conceptNames: v.optional(v.array(v.string())),
-        canShowMentions: v.boolean(),
+        ...sampledMentionFields.fields,
         createdAt: v.number(),
       }),
     ),
@@ -588,7 +591,7 @@ export const pipelineItems = query({
         status: s.status,
         topics: s.topics,
         conceptNames: conceptNames[index],
-        canShowMentions: scope === "workbench" || s.visibility === "public",
+        canShowMentions: canReadAtlasRecord(scope, s),
         createdAt: s.createdAt,
       })),
       extractions: extractions.map((e) => ({
@@ -902,7 +905,7 @@ export const itemRelations = query({
       type: v.string(),
       title: v.string(),
       relationship: v.string(),
-      conceptName: v.optional(v.string()),
+      ...relationConceptFields.fields,
     }),
   ),
   handler: async (ctx, args) => {

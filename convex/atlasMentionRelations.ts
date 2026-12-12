@@ -1,6 +1,7 @@
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { resolveWorkbenchScope } from "./atlasConceptDetail";
+import { SOURCE_MENTION_LIMIT } from "./shared/atlasMentions";
+import { canReadAtlasRecord, resolveWorkbenchScope } from "./atlasVisibility";
 
 export async function sourceMentionNames(ctx: QueryCtx, id: Id<"sources">) {
   const edges = await ctx.db
@@ -12,18 +13,14 @@ export async function sourceMentionNames(ctx: QueryCtx, id: Id<"sources">) {
         .eq("toType", "concept")
         .eq("relationship", "mentions"),
     )
-    .take(32);
+    .take(SOURCE_MENTION_LIMIT);
   return edges.map((edge) => edge.toId);
 }
 
 export async function sourceMentionRelations(ctx: QueryCtx, itemId: string) {
   const id = ctx.db.normalizeId("sources", itemId);
   const source = id && (await ctx.db.get("sources", id));
-  if (
-    !source ||
-    (source.visibility !== "public" &&
-      (await resolveWorkbenchScope(ctx)) !== "workbench")
-  )
+  if (!source || !canReadAtlasRecord(await resolveWorkbenchScope(ctx), source))
     return [];
   const names = await sourceMentionNames(ctx, source._id);
   const concepts = await Promise.all(

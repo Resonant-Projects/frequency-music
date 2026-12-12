@@ -1,3 +1,4 @@
+import { SOURCE_MENTION_LIMIT } from "../../../convex/shared/atlasMentions";
 import { inferDisplaySectorFromDomain } from "../../../convex/shared/domainMappings";
 import {
   type ConceptSectors,
@@ -180,6 +181,7 @@ export function mergeAtlas(
   graph: AtlasGraph,
   additions: AtlasNode[],
   links: AtlasEdge[],
+  currentLinks: AtlasEdge[] = [],
 ): AtlasGraph {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   for (const node of additions)
@@ -195,6 +197,10 @@ export function mergeAtlas(
       source?.kind === "source" &&
       target?.kind === "concept" &&
       source.permittedMentionNames &&
+      !(
+        source.permittedMentionNames.length === SOURCE_MENTION_LIMIT &&
+        currentLinks.includes(edge)
+      ) &&
       !source.permittedMentionNames.some(
         (name) =>
           normalizeConcept(name) === normalizeConcept(target.conceptName ?? ""),

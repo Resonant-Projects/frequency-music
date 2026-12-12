@@ -1,3 +1,4 @@
+import { CONCEPT_DETAIL_LINK_LIMIT } from "../../../convex/shared/atlasMentions";
 import {
   ATLAS_LAYERS,
   atlasId,
@@ -64,20 +65,34 @@ export function atlasDiscoveries(
       edges.push({ from: node.id, to: id, label: relation.relationship });
     }
   }
-  return { nodes, edges };
+  return {
+    nodes,
+    edges,
+    cappedConcept:
+      node.kind === "concept" &&
+      (detail?.edgeCount ?? 0) >= CONCEPT_DETAIL_LINK_LIMIT,
+  };
 }
 
 export function refreshAtlasEdges(
   previous: AtlasEdge[],
   node: AtlasNode,
   current: AtlasEdge[],
+  cappedConcept = false,
 ) {
   // A concept and a Source both report a mention in Source-to-concept direction.
   return [
     ...previous.filter(
       (edge) =>
         edge.from !== node.id &&
-        !(edge.label === "mentions" && edge.to === node.id),
+        !(
+          edge.label === "mentions" &&
+          edge.to === node.id &&
+          (!cappedConcept ||
+            current.some(
+              (link) => link.from === edge.from && link.to === edge.to,
+            ))
+        ),
     ),
     ...current,
   ];

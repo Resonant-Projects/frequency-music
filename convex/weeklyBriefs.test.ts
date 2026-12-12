@@ -56,7 +56,11 @@ Research summary.
       '{"todo":["real"],"studioPrompts":{"tenMinuteMd":"practice"}}',
       "```",
     ].join("\n");
-    for (const prose of [body, "```example```"]) {
+    for (const prose of [
+      body,
+      "```example```",
+      "- ```text\r\n  example\r\n  ```",
+    ]) {
       const parsed = parseBriefResponse(prose + "\n\n" + footer);
       expect(parsed.cleanBodyMd).toBe(prose);
       expect(parsed.todo).toEqual(["real"]);
