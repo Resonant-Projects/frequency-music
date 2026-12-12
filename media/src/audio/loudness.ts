@@ -22,7 +22,7 @@ function lastMatch(text: string, pattern: RegExp): RegExpMatchArray {
 // Duration comes from ffprobe's container/format entry. ffmpeg's `time=`
 // progress line is coarse and version-dependent (a 3 s tone reads 2.9 on some
 // builds), so it is not a measurement.
-async function probeDuration(
+export async function probeDuration(
   path: string,
   signal?: AbortSignal,
 ): Promise<number> {

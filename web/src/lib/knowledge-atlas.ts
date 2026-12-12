@@ -29,6 +29,8 @@ export interface AtlasNode {
   domain?: string;
   status?: string;
   mentions?: number;
+  conceptName?: string;
+  permittedMentionNames?: string[];
 }
 export interface AtlasEdge {
   from: string;
@@ -93,6 +95,7 @@ export function buildAtlas(
       id,
       recordId: concept._id,
       title: concept.displayName,
+      conceptName: concept.name,
       kind: "concept",
       domain: concept.sector ?? inferDisplaySectorFromDomain(concept.domain),
       mentions: concept.mentionCount,
@@ -119,7 +122,11 @@ export function buildAtlas(
       kind: "source",
       domain: itemSector(sourceTopics(source), conceptSectors),
       status: source.status,
+      permittedMentionNames: source.canShowMentions
+        ? (source.conceptNames ?? [])
+        : [],
     });
+    if (source.canShowMentions) tags(id, source.conceptNames, "mentions");
     tags(id, source.topics, "tagged with");
   }
   for (const extraction of pipeline?.extractions ?? []) {
@@ -180,6 +187,19 @@ export function mergeAtlas(
   const edges = new Map<string, AtlasEdge>();
   for (const edge of [...graph.edges, ...links]) {
     if (edge.from === edge.to || !nodes.has(edge.from) || !nodes.has(edge.to))
+      continue;
+    const source = nodes.get(edge.from);
+    const target = nodes.get(edge.to);
+    if (
+      edge.label === "mentions" &&
+      source?.kind === "source" &&
+      target?.kind === "concept" &&
+      source.permittedMentionNames &&
+      !source.permittedMentionNames.some(
+        (name) =>
+          normalizeConcept(name) === normalizeConcept(target.conceptName ?? ""),
+      )
+    )
       continue;
     edges.set(JSON.stringify([edge.from, edge.to, edge.label]), edge);
   }
@@ -256,6 +276,7 @@ export function relationshipLabel(edge: AtlasEdge, selected: string): string {
     "extracted into": "extracted from",
     "tagged with": "tagged research",
     investigates: "investigated by",
+    mentions: "mentioned by",
   };
   return inverse[edge.label] ?? edge.label;
 }

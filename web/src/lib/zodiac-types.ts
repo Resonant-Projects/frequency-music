@@ -23,6 +23,7 @@ export type OrbitalSource = Pick<
 > & {
   /** The source's linked concept names, from `api.dashboard.pipelineItems`. */
   conceptNames?: string[];
+  canShowMentions?: boolean;
 };
 
 export type OrbitalExtraction = Pick<
@@ -53,11 +54,16 @@ export interface ItemRelation {
   type: string;
   title: string;
   relationship: string;
+  conceptName?: string;
 }
 
 export interface ConceptDetailData {
-  concept: Doc<"concepts">;
-  linkedSources: Array<Pick<Doc<"sources">, "_id" | "title" | "status">>;
+  concept: ConstellationConcept;
+  linkedSources: Array<
+    Pick<Doc<"sources">, "_id" | "title" | "status"> & {
+      relationships: string[];
+    }
+  >;
   linkedHypotheses: Array<Pick<Doc<"hypotheses">, "_id" | "title" | "status">>;
   linkedRecipes: Array<Pick<Doc<"recipes">, "_id" | "title" | "status">>;
   edgeCount: number;

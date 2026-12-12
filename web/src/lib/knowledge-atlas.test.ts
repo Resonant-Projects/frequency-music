@@ -1,3 +1,4 @@
+import { atlasDiscoveries, refreshAtlasEdges } from "./atlas-discoveries";
 // @vitest-environment node
 import type { Id } from "../../../convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
@@ -297,4 +298,83 @@ it("falls back to topic keywords for items without classified concepts", () => {
   expect(graph.nodes.find((node) => node.id === "source:s1")?.domain).toBe(
     "wave",
   );
+});
+
+it("drops the sole mention after visiting both endpoints and keeps independent links", () => {
+  const concepts = [concept("c", "tone")];
+  const sampled = (conceptNames: string[], canShowMentions = true) =>
+    buildAtlas(concepts, [], {
+      ...pipeline,
+      sources: [
+        { ...pipeline.sources[0], topics: [], canShowMentions, conceptNames },
+      ],
+    });
+  const source = "source:s1";
+  const target = "concept:c";
+  const mention = { from: source, to: target, label: "mentions" };
+  const initial = sampled(["tone"]);
+  expect(initial.edges).toContainEqual(mention);
+  const visited = initial.nodes.filter((node) =>
+    [source, target].includes(node.id),
+  );
+  const sourceNode = visited.find((node) => node.kind === "source")!;
+  const conceptNode = visited.find((node) => node.kind === "concept")!;
+  const forward = atlasDiscoveries(sourceNode, undefined, [
+    {
+      id: "c",
+      type: "concept",
+      title: "Tone",
+      conceptName: "tone",
+      relationship: "mentions",
+    },
+  ])!;
+  const detail = {
+    concept: concepts[0],
+    linkedSources: [{ ...pipeline.sources[0], relationships: ["mentions"] }],
+    linkedRecipes: [],
+    linkedHypotheses: [],
+    edgeCount: 1,
+  };
+  const reverse = atlasDiscoveries(conceptNode, detail)!;
+  const cached = refreshAtlasEdges(forward.edges, conceptNode, reverse.edges);
+  expect(cached).toEqual([mention]);
+  const refreshed = mergeAtlas(sampled([]), visited, cached);
+  expect(connectedIds(refreshed, source).has(target)).toBe(false);
+  expect(connectedIds(refreshed, target).has(source)).toBe(false);
+  expect(refreshed.nodes).toEqual(
+    expect.arrayContaining(
+      visited.map((node) => expect.objectContaining({ id: node.id })),
+    ),
+  );
+  detail.linkedSources[0].relationships.push("linked research");
+  const both = atlasDiscoveries(conceptNode, detail)!;
+  const independent = { from: target, to: source, label: "linked research" };
+  expect(mergeAtlas(sampled([]), visited, both.edges).edges).toContainEqual(
+    independent,
+  );
+  expect(refreshAtlasEdges(cached, sourceNode, [])).toEqual([]);
+});
+
+it("checks current permission after only the Source was visited", () => {
+  const sources = ["public", "changed"].map((id) => ({
+    ...pipeline.sources[0],
+    _id: id as Id<"sources">,
+    topics: [],
+    conceptNames: ["tone"],
+    canShowMentions: true,
+  }));
+  const sample = () =>
+    buildAtlas([concept("c", "tone")], [], { ...pipeline, sources });
+  const before = sample();
+  const mention = {
+    from: "source:changed",
+    to: "concept:c",
+    label: "mentions",
+  };
+  expect(before.edges).toContainEqual(mention);
+  sources[1].canShowMentions = false;
+  const refreshed = mergeAtlas(sample(), before.nodes, [mention]);
+  expect(connectedIds(refreshed, mention.from).has(mention.to)).toBe(false);
+  expect(connectedIds(refreshed, mention.to).has(mention.from)).toBe(false);
+  expect(connectedIds(refreshed, mention.to).has("source:public")).toBe(true);
 });

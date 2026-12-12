@@ -1,3 +1,8 @@
+import {
+  sourceMentionNames,
+  sourceMentionRelations,
+} from "./atlasMentionRelations";
+import { resolveWorkbenchScope } from "./atlasConceptDetail";
 import { listCurrentExtractions } from "./extractions";
 import type { GenericDatabaseReader } from "convex/server";
 import { v } from "convex/values";
@@ -524,7 +529,6 @@ export const domainSubTopics = query({
 // links), so this covers any extraction with up to 32 topics and mentions.
 // Edges keep the order concepts were first linked, which is not necessarily
 // the current topic order. 200 sources × 32 small edges is ~2 MB.
-const MAX_SOURCE_CONCEPT_NAMES = 32;
 
 export const pipelineItems = query({
   args: {},
@@ -536,6 +540,7 @@ export const pipelineItems = query({
         status: v.string(),
         topics: v.optional(v.array(v.string())),
         conceptNames: v.optional(v.array(v.string())),
+        canShowMentions: v.boolean(),
         createdAt: v.number(),
       }),
     ),
@@ -571,28 +576,9 @@ export const pipelineItems = query({
       ctx.db.query("hypotheses").order("desc").take(100),
       ctx.db.query("recipes").order("desc").take(100),
     ]);
-    // An extracted source's topics live on its current extraction, and only
-    // 100 current extractions are sampled against 200 sources. The source's
-    // mention edges are that extraction's concept set (automatic edges are
-    // reconciled when the extraction changes), so read them per source: one
-    // index range and at most MAX_SOURCE_CONCEPT_NAMES small edges each.
-    // Manual mentions count too: linkExtraction skips a topic that already has
-    // one, so the automatic edges alone can miss a current topic.
+    const scope = await resolveWorkbenchScope(ctx);
     const conceptNames = await Promise.all(
-      sources.map(async (source) =>
-        (
-          await ctx.db
-            .query("edges")
-            .withIndex("by_source_concept_projection", (q) =>
-              q
-                .eq("fromType", "source")
-                .eq("fromId", source._id)
-                .eq("toType", "concept")
-                .eq("relationship", "mentions"),
-            )
-            .take(MAX_SOURCE_CONCEPT_NAMES)
-        ).map((edge) => edge.toId),
-      ),
+      sources.map((source) => sourceMentionNames(ctx, source._id)),
     );
 
     return {
@@ -602,6 +588,7 @@ export const pipelineItems = query({
         status: s.status,
         topics: s.topics,
         conceptNames: conceptNames[index],
+        canShowMentions: scope === "workbench" || s.visibility === "public",
         createdAt: s.createdAt,
       })),
       extractions: extractions.map((e) => ({
@@ -915,6 +902,7 @@ export const itemRelations = query({
       type: v.string(),
       title: v.string(),
       relationship: v.string(),
+      conceptName: v.optional(v.string()),
     }),
   ),
   handler: async (ctx, args) => {
@@ -937,6 +925,7 @@ export const itemRelations = query({
       type: string;
       title: string;
       relationship: string;
+      conceptName?: string;
     }> = [];
 
     for (const edge of [...edgesFrom, ...edgesTo]) {
@@ -978,6 +967,8 @@ export const itemRelations = query({
       });
     }
 
+    if (args.itemType === "source")
+      results.push(...(await sourceMentionRelations(ctx, args.itemId)));
     return results;
   },
 });

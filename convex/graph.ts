@@ -1,3 +1,4 @@
+import { resolveWorkbenchScope, leanConcept } from "./atlasConceptDetail";
 import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -16,30 +17,6 @@ import {
 import { entityTypeValidator } from "./schema";
 import { currentExtractions } from "./extractions";
 import { conceptReturnValidator, edgeReturnValidator } from "./validators";
-
-const CONCEPT_DETAIL_LINK_LIMIT = 20;
-
-function leanConcept(
-  concept: Doc<"concepts">,
-): Omit<Doc<"concepts">, "embedding" | "embeddingModel" | "lastProbedAt"> {
-  const {
-    embedding: _embedding,
-    embeddingModel: _model,
-    lastProbedAt: _lastProbedAt,
-    ...lean
-  } = concept;
-  return lean;
-}
-
-// Deliberate collaborator-circle decision: authenticated means authorized for
-// the private workbench; unauthenticated callers degrade to the public scope
-// (the zodiac graph is browsable logged-out). Revisit if the circle grows.
-async function resolveWorkbenchScope(
-  ctx: Pick<QueryCtx, "auth">,
-): Promise<"workbench" | "public"> {
-  const identity = await ctx.auth.getUserIdentity();
-  return identity ? "workbench" : "public";
-}
 
 function parseNodeId(nodeId: string): { type: string; id: string } {
   const firstColon = nodeId.indexOf(":");
@@ -970,6 +947,7 @@ export const getConceptEdges = query({
 /**
  * Get full concept detail with linked pipeline items (for sidebar drill-down)
  */
+const CONCEPT_DETAIL_LINK_LIMIT = 20;
 const conceptDetailValidator = v.union(
   v.object({
     concept: conceptReturnValidator,
@@ -978,6 +956,7 @@ const conceptDetailValidator = v.union(
         _id: v.id("sources"),
         title: v.optional(v.string()),
         status: v.string(),
+        relationships: v.array(v.string()),
       }),
     ),
     linkedHypotheses: v.array(
@@ -1030,14 +1009,23 @@ async function readConceptDetail(
   const allEdges = [...edgesTo, ...edgesFrom];
 
   // Collect linked entity IDs by type
-  const sourceIds = new Set<Id<"sources">>();
+  const sourceLinks = new Map<Id<"sources">, Set<string>>();
   const hypothesisIds = new Set<Id<"hypotheses">>();
   const recipeIds = new Set<Id<"recipes">>();
 
   for (const edge of allEdges) {
     const otherId = edge.fromType === "concept" ? edge.toId : edge.fromId;
     const otherType = edge.fromType === "concept" ? edge.toType : edge.fromType;
-    if (otherType === "source") sourceIds.add(otherId as Id<"sources">);
+    if (otherType === "source") {
+      const id = otherId as Id<"sources">;
+      const labels = sourceLinks.get(id) ?? new Set<string>();
+      labels.add(
+        edge.fromType === "source" && edge.relationship === "mentions"
+          ? "mentions"
+          : "linked research",
+      );
+      sourceLinks.set(id, labels);
+    }
     if (otherType === "hypothesis") {
       hypothesisIds.add(otherId as Id<"hypotheses">);
     }
@@ -1047,16 +1035,26 @@ async function readConceptDetail(
   // Fetch linked items (limit to 20 each)
   const linkedSources = (
     await Promise.all(
-      [...sourceIds].slice(0, CONCEPT_DETAIL_LINK_LIMIT).map(async (id) => {
-        try {
-          const s = await ctx.db.get("sources", id);
-          if (!s || (visibilityScope === "public" && s.visibility !== "public"))
+      [...sourceLinks]
+        .slice(0, CONCEPT_DETAIL_LINK_LIMIT)
+        .map(async ([id, labels]) => {
+          try {
+            const s = await ctx.db.get("sources", id);
+            if (
+              !s ||
+              (visibilityScope === "public" && s.visibility !== "public")
+            )
+              return null;
+            return {
+              _id: s._id,
+              title: s.title,
+              status: s.status,
+              relationships: [...labels],
+            };
+          } catch {
             return null;
-          return { _id: s._id, title: s.title, status: s.status };
-        } catch {
-          return null;
-        }
-      }),
+          }
+        }),
     )
   ).filter((s): s is NonNullable<typeof s> => s !== null);
 

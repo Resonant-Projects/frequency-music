@@ -1,3 +1,4 @@
+import { weeklyMetadataFooter } from "./shared/weeklyMetadataFooter";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
@@ -398,10 +399,11 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
   let todo: string[] = [];
   let studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
 
-  const jsonMatch = text.match(/```json\s*(\{[\s\S]*?\})\s*```/);
-  if (jsonMatch) {
+  let cleanBodyMd = text.trimEnd();
+  const footer = weeklyMetadataFooter(text);
+  if (footer) {
     try {
-      const parsed = JSON.parse(jsonMatch[1] ?? "{}") as {
+      const parsed = JSON.parse(footer.json) as {
         todo?: unknown;
         studioPrompts?: Partial<StudioPromptVariants>;
       };
@@ -410,11 +412,21 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
         parsed.todo.every((item) => typeof item === "string")
       ) {
         todo = parsed.todo;
+        cleanBodyMd = footer.body;
       } else if (typeof parsed.todo === "string") {
         todo = [parsed.todo];
+        cleanBodyMd = footer.body;
       }
 
-      if (parsed.studioPrompts && typeof parsed.studioPrompts === "object") {
+      if (
+        parsed.studioPrompts &&
+        Object.keys(DEFAULT_STUDIO_PROMPTS).some(
+          (key) =>
+            typeof parsed.studioPrompts?.[key as keyof StudioPromptVariants] ===
+            "string",
+        )
+      ) {
+        cleanBodyMd = footer.body;
         studioPrompts = {
           tenMinuteMd:
             typeof parsed.studioPrompts.tenMinuteMd === "string" &&
@@ -441,7 +453,7 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
   return {
     todo,
     studioPrompts,
-    cleanBodyMd: stripTrailingFencedBlock(text),
+    cleanBodyMd,
   };
 }
 
@@ -1035,18 +1047,9 @@ function chunkText(text: string, maxLen = 2000): NotionRichText[] {
   return chunks;
 }
 
-function stripTrailingFencedBlock(md: string): string {
-  const trimmed = md.trimEnd();
-  const match = trimmed.match(
-    /^(?<body>[\s\S]*?)\n```(?:[a-zA-Z0-9_-]+)?[^\n]*\n[\s\S]*\n```$/,
-  );
-
-  return match?.groups?.body?.trimEnd() ?? trimmed;
-}
-
 function markdownToNotionBlocks(md: string): NotionBlock[] {
   const blocks: NotionBlock[] = [];
-  const lines = stripTrailingFencedBlock(md).split("\n");
+  const lines = md.split("\n");
   let buffer: string[] = [];
 
   function flushBuffer() {

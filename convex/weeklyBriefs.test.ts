@@ -39,6 +39,31 @@ Research summary.
     expect(parsed.cleanBodyMd).toBe("# Week of March 26\n\nResearch summary.");
   });
 
+  test("keeps list examples in the Turn and reads only its top-level footer", () => {
+    const body = [
+      "- Example:",
+      "  ```json",
+      '  {"todo":["example"]}',
+      "  ```",
+    ].join("\n");
+    const defaults = parseBriefResponse("Plain Turn");
+    expect(parseBriefResponse(body)).toEqual({
+      ...defaults,
+      cleanBodyMd: body,
+    });
+    const footer = [
+      "```json",
+      '{"todo":["real"],"studioPrompts":{"tenMinuteMd":"practice"}}',
+      "```",
+    ].join("\n");
+    for (const prose of [body, "```example```"]) {
+      const parsed = parseBriefResponse(prose + "\n\n" + footer);
+      expect(parsed.cleanBodyMd).toBe(prose);
+      expect(parsed.todo).toEqual(["real"]);
+      expect(parsed.studioPrompts.tenMinuteMd).toBe("practice");
+    }
+  });
+
   test("filters hypotheses, recipes, and source ids to the recency window", () => {
     const recentSourceId = "source-recent" as Doc<"sources">["_id"];
     const oldSourceId = "source-old" as Doc<"sources">["_id"];
