@@ -38,7 +38,7 @@ These plans cover the twelve selected findings in audit order. Priority describe
 | [029](./029-run-web-unit-tests.md) | Run web unit tests locally and in CI | P1 | S | LOW | none | TODO |
 | [030](./030-retry-atlas-connections.md) | Make Atlas Retry restart the active subscription | P2 | S | LOW | [029](./029-run-web-unit-tests.md) | TODO |
 | [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P2 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | TODO |
-| [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | M | MED | none | TODO |
+| [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | L | MED | none | TODO |
 | [033](./033-protect-full-arxiv-text.md) | Keep RSS abstracts from replacing full arXiv text | P2 | M | MED | [025](./025-preserve-source-text.md) | TODO |
 | [034](./034-show-recorded-atlas-mentions.md) | Show recorded Source mentions in the atlas | P2 | M | MED | [029](./029-run-web-unit-tests.md) | TODO |
 | [035](./035-project-search-titles.md) | Use title projections for global search | P3 | M | LOW | [029](./029-run-web-unit-tests.md) | TODO |
@@ -58,7 +58,7 @@ Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for
 - **027 before 031.** Store the complete authored body before changing Notion delivery. Both edit `convex/weeklyBriefs.ts`. The later plan consumes the saved body without stripping metadata again.
 - **029 before 030, 034 and 035.** Run the web regression files in CI before changing subscriptions, graph construction or search.
 - **030 and 034** both edit `web/src/routes/zodiac-3d.tsx`. Prefer 030 first and preserve its retry argument when extracting relationship logic. **034 and 035** can proceed independently. One changes atlas relationships and the other removes the palette's reliance on the atlas query.
-- **032** requires a Source index. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
+- **031** requires approval of single-writer recovery before implementing page retries. **032** starts with a read-budget test. Its proposed Source rank needs approval for writer changes, migration and oversized pages before implementation. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
 
 ### Scope decisions
 
