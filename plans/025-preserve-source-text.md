@@ -80,7 +80,7 @@ Only modify the files below and your status row in `plans/README.md`. All other 
 
 ### Out of scope and constraints
 
-Keep the public and internal argument and result validators, dedupe rules, creator, visibility, version advances, recovery ownership, and intentional clears in `updateText` and `resetScoutCapture`. Do not rewrite existing data, introduce a text quality hierarchy or change transcript precedence. `convex/sources.ts` has only 25 spare bytes at this revision.
+Keep the public and internal argument and result validators, dedupe rules, creator, visibility, version advances, recovery ownership, and intentional clears in `updateText` and `resetScoutCapture`. Do not backfill existing rows, introduce a text quality hierarchy or change transcript precedence. `convex/sources.ts` has only 25 spare bytes at this revision.
 
 ## Git workflow
 
@@ -98,9 +98,9 @@ In the new `convex/externalSourceText.test.ts`, use `convexTest(schema, modules)
 
 Move `ExternalUpsertArgs`, `ExternalUpsertResult`, `sha256Hex` and `upsertExternalSource` into `convex/externalSource.ts`. Export the helper, hash function and required types for their remaining callers. Keep `QueuedSourceResult` and all registered functions in `sources.ts`. Import the existing version and passage helpers directly, not through `sources.ts`.
 
-After the ownership guard, build a fresh argument object in which `rawText` and `transcript` independently become absent when missing or when `.trim()` is empty. Use trimming only as a predicate. Preserve original nonblank bytes. On insert, use those normalized fields for the stored row and hash `rawText || transcript`. On repeat, overlay only supplied nonblank fields on the stored fields. Never patch an absent field to `undefined`. Select the effective body from that merged row with the same `rawText || transcript` precedence as `convex/extractInternal.ts:412`.
+After the ownership guard, build a fresh argument object in which `rawText` and `transcript` independently become absent when missing or when `.trim()` is empty. Use trimming only as a predicate. Preserve original nonblank bytes. On insert, use those normalized fields for the stored row and hash `rawText || transcript`. On repeat, overlay only supplied nonblank fields on the stored fields. Never clear a stored field merely because the incoming field was absent. When a nonblank transcript arrives without a nonblank article and the stored `rawText` contains only whitespace, explicitly remove that stored whitespace with `rawText: undefined` in the same patch. Otherwise extraction will still prefer the whitespace to the transcript. Do not clean up unrelated rows or touch a real article. Select the effective body from that merged row with the same `rawText || transcript` precedence as `convex/extractInternal.ts:412`.
 
-If the delivery supplies neither field, preserve the hash, status and blocked reason without scheduling work. Do the same when the only supplied content is a transcript shadowed by retained raw text. Save the new transcript but do not hash it in place of the article. Otherwise apply the existing hash comparison, `ingested` readiness rule and passage scheduling to the effective body. Keep the non-content patch and version advance unchanged.
+If the delivery supplies neither field, preserve the hash, status and blocked reason without scheduling work. Do the same when the only supplied content is a transcript shadowed by retained nonblank raw text. Save the new transcript but do not hash it in place of the article. Otherwise apply the existing hash comparison, `ingested` readiness rule and passage scheduling to the effective body. Keep the non-content patch and version advance unchanged.
 
 **Verify.** `APP_ENV=test vp test convex/externalSourceText.test.ts convex/creatorIdentity.test.ts convex/sourceRecovery.test.ts`. All cases pass. `vp run typecheck:scripts` exits 0 and the registered functions still resolve as `sources:*`.
 
@@ -113,6 +113,7 @@ Add the remaining cases below. Compare the job list before and after each delive
 ## Test plan
 
 - In `externalSourceText.test.ts`, cover missing, empty and whitespace-only content on insert and repeat for URL, Notion and transcript-only YouTube. A blank first insert stays private and `ingested`, with no hash or job.
+- Seed a legacy whitespace article directly, send a valid transcript and check the reread `rawText || transcript`, hash, `text_ready` status and one new indexing job. A blank repeat alone must leave the legacy row's content unchanged.
 - On a blocked row preserve reason and status. On a new row with blank `rawText` plus a valid transcript, hash the untrimmed transcript. Repeat that input with a new transcript on an extracted row that already has raw text. Assert that the transcript changes but the article, its hash, status and job count do not. Expect `contentChanged: false`. On genuine replacement assert `text_ready`, changed hash and exactly one new passage job. Repeating those exact bytes adds none.
 - Retain the existing creator and human recovery suites. The focused command above must pass all three files.
 
