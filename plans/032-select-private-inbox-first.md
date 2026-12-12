@@ -7,7 +7,7 @@
 ## Status
 
 - **Priority**: P2
-- **Effort**: M
+- **Effort**: L
 - **Risk**: MED
 - **Depends on**: none
 - **Category**: bug
@@ -49,7 +49,7 @@ The schema has separate status and visibility indexes.
     .index("by_visibility_updatedAt", ["visibility", "updatedAt"])
 ```
 
-`convex/shared/statuses.ts:19-30` defines the complete finite set of blocked reasons. `convex/readerQuery.ts` clamps signed-in readers while leaving the service's chosen limit intact. The repository already merges indexed streams without collecting a full table:
+`convex/shared/statuses.ts:19-30` defines the complete finite set of blocked reasons. `convex/readerQuery.ts` clamps signed-in readers while leaving the service's chosen limit intact. The eight reasons and two tied statuses make a merge of full Source documents unsafe. At limit one it can read 16 large documents before choosing even one result. `convex/shared/domainMappings.ts:9-14` records a 16 MiB read budget. `convex/extractions.ts:140-159` may read two more documents for each preview. The existing extraction merge illustrates why both row and byte counts matter:
 
 `convex/extractions.ts:83-92`
 
@@ -90,7 +90,7 @@ Only modify the files below and your status row in `plans/README.md`. All other 
 
 ### Out of scope and constraints
 
-Preserve `readerQuery`, `ctx.readLimit`, the four statuses, derived actions, preview shapes, `publicSource` projection and service semantics. No unbounded scans, extra stored flags, backfill, count-cache changes or edits to the Display route. The schema has only 30 spare bytes. An index build is a separate operator deployment decision.
+Preserve `readerQuery`, `ctx.readLimit`, the four statuses, derived actions, preview shapes, `publicSource` projection and service semantics. No unbounded scans, count-cache changes or edits to the Display route. Steps 1 and 2 need only local fixtures. Step 3 requires an approved expansion of the file list to cover the selected writers and migration. This document does not authorize a backfill. The schema has only 30 spare bytes. An index build is a separate operator deployment decision.
 
 ## Git workflow
 
@@ -104,25 +104,31 @@ In `convex/inboxSelection.test.ts` use `convexTest(schema, modules)` and `t.with
 
 **Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts`. The first new case returns no row, the second omits the blocked row. Existing auth and recovery tests pass.
 
-### 2. Add an exact index without new data fields
+### 2. Prove the byte bound before changing the schema
 
-Move the standalone `recipeVerificationValidator` and `recipeStarterKitValidator` definitions at `convex/schema.ts:235-253` unchanged to `convex/recipeSchemaFields.ts`, using only `convex/values`. Import and re-export them in `schema.ts` so existing imports keep working. This is solely to make space for the index. Add `by_inbox` on `sources` in this exact order: `visibility`, `status`, `blockedReason`, `updatedAt`. Keep existing indexes. No registered function or generated API edit is needed.
+In `convex/inboxSelection.test.ts`, model both tied statuses with one private Source per reason. Use 1,025,000 ASCII body bytes per Source and a 600,000-byte current extraction. The bodies alone would cost 17,000,000 bytes with a 16-head merge and a preview. Measure the full documents with `getDocumentSize` from `convex/values`, not the serialized preview. Include the legacy extraction candidate when present. Use a test reader rather than relying on the local test database to enforce production limits.
 
-**Verify.** `vp run typecheck:scripts` and `APP_ENV=test vp test convex/recipes.test.ts convex/readerQueryTier1.test.ts` exit 0. `wc -c convex/schema.ts` is at most 46,799. The only schema behavior change is the added index.
+Reject a reason-by-reason merge. Prototype a single ordered read with a numeric rank derived from the existing comparator. Use 0, 1 and 2 for blocked `ingested`, `text_ready` and the two tied statuses respectively. Add 3 for unblocked rows. Omit ineligible statuses. Sort private rows by rank, `updatedAt`, then creation order and ID. With limit one, charge only the first Source and its preview candidates. Compare its ID against the full reference sort.
 
-### 3. Merge ordered partitions before loading previews
+**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts -t 'byte budget'` passes the fixture named `byte budget`. Assert the rejected merge exceeds 16 MiB, the ordered read including both preview candidates stays below 4 MiB and the oldest eligible ID wins. The two initial regressions still fail until step 3.
 
-In `convex/inbox.ts` replace the oversample, post-filter and sort with a selector. Process blocked first, then unblocked. Within each phase process ranks in order: `ingested`, `text_ready`, then the combined `extracted` and `review_needed` rank. Stop as soon as the requested count is filled. For each rank use ascending `by_inbox` streams with equality on private visibility, exact status and one exact reason from `SOURCE_BLOCKED_REASONS`, or `undefined` for unblocked. Do not order different reasons lexically.
+### 3. Approve the ordering key before switching the reader
 
-Use one head per stream and advance only the oldest head. Compare `updatedAt`, then a deterministic tie break consistent with each stream's creation order. Close iterators in `finally` as in `listCurrentExtractions`. The partitions are disjoint. Return immediately for zero capacity. Return no more than the requested count and fetch current extraction previews only for those selected. Retain the existing next-action and private PDF handling. Do not load a full page per reason.
+The single ordered read requires a derived value kept current by all writers. Inventory inserts, replacements, status changes and updates to `blockedReason`, including ID-only patches. Start with `convex/sources.ts`, `convex/extractInternal.ts:340-346` and `convex/transcriptCapture.ts:137-148`. Bring the writer list, migration and rollback cost to the maintainer. **Stop before production code** until the maintainer approves that scope and the plan names each affected file and test. Do not substitute an incomplete index or a larger sample.
 
-**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts`. Both counterexamples pass. `rg -n 'take\(limit \* 2\)|\.collect\(' convex/inbox.ts` finds no matches. `vp run typecheck:scripts` exits 0.
+If approved, move the two recipe validators at `convex/schema.ts:235-253` unchanged to `convex/recipeSchemaFields.ts`, importing and re-exporting them in `schema.ts` to make space. Add optional `inboxRank` and `by_inbox` on `visibility`, `inboxRank`, `updatedAt`. Keep all existing indexes. Maintain the rank in the same transaction as every relevant write, based on the merged row. Clear it when a Source leaves the queue. Do not expose the internal field in any public Source response. Test transitions and legacy rows. Stage writer support first. Require an independently approved, bounded backfill and a zero-mismatch comparison against the reference sort before switching readers. No live operations belong in these steps.
 
-### 4. Prove selection matches the contract
+In `convex/inbox.ts` read only private rows with ranks 0 through 5 in ascending index order. Honor `ctx.readLimit`, return immediately for zero and stop before reading the next row once full. Load previews only for selected rows. Preserve next actions and the private PDF projection. Keep the existing reader active until the migration checks pass.
 
-Add a test-only reference sort over a fixed mixed fixture. Compare exact IDs at limits 1, 3 and 24, including multiple blocked reasons, an absent reason, both tied statuses, timestamp ties and archived rows. Expose the stream merge as an ordinary typed helper used by the registered handler. Include an instrumented stream test: reads must stay within the output limit plus one head per opened partition, with no lower ranks opened after the limit is filled.
+**Verify.** `vp run typecheck:scripts` and `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts convex/recipes.test.ts` exit 0 in the migrated fixture. The two counterexamples pass. `wc -c convex/schema.ts` is at most 46,799. Check for missing ranks and stale ranks after every fixture transition.
 
-**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts`. `APP_ENV=test vp test convex/pdfCapture.test.ts convex/pdfCaptureLifecycle.test.ts` also passes. Check the read counter in the test, not wall-clock timing.
+### 4. Check the full response budget
+
+Compare exact IDs against the reference sort at limits 1, 3 and 24. Include timestamp ties, archived rows, absent reasons and both tied statuses. Instrument every Source read and use the `currentExtractions(...).first(recordRead)` callback to count **both** candidate reads. Include auth overhead and response bytes in separate totals. Verify one Source read per selected row and no unused partition heads.
+
+An ordered index cannot make 24 near-limit articles fit in one query. Test this separately from the limit-one regression. If the requested rows and their previews cannot fit, stop for an approved pagination or summary contract before rollout. Do not truncate the queue, drop previews, reduce the service limit or report an empty inbox on overflow.
+
+**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts` and `APP_ENV=test vp test convex/pdfCapture.test.ts convex/pdfCaptureLifecycle.test.ts` pass. Record byte totals and the oversized-page decision, not wall-clock timing.
 
 ## Test plan
 
@@ -130,7 +136,7 @@ Cover an all-nonprivate queue, signed-in access without a writer role, anonymous
 
 ## Done criteria
 
-- [ ] The two 48-row regressions and bounded-read reference-sort tests pass. Private-only rows retain the existing preview shape.
+- [ ] The two 48-row regressions and bounded-read reference-sort tests pass. The limit-one byte fixture passes. Writer coverage, migration checks and the oversized-page policy have approval and tests. Private-only rows retain the existing preview shape.
 - [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
 - [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
 - [ ] Update the 032 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
@@ -139,7 +145,7 @@ Cover an all-nonprivate queue, signed-in access without a writer role, anonymous
 
 Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
-Stop if optional `blockedReason` cannot be queried by exact absent value, if an existing schema import would break, or if the merge needs an unbounded read. Do not introduce a denormalized flag across all Source writers or loosen any size or identity checks.
+Stop if an existing schema import would break, writer coverage is incomplete, historical rows would disappear, or the read budget cannot be met. No writer migration or change to the response contract without approval. Keep all size and identity checks.
 
 ## Maintenance notes
 
