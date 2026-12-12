@@ -122,7 +122,7 @@ Use the assigned implementation branch or `advisor/035-project-search-titles`. K
 
 ### 1. Pin the current title and navigation rules
 
-Create `web/src/lib/search-titles.test.ts` using the fixture pattern in `web/src/lib/knowledge-atlas.test.ts:17-45`. Build the expected records with the existing `buildAtlas`, exclude domains, and assert explicit IDs, title strings, kinds, statuses and order. Cover a missing Source, an untitled sampled Source and a title containing punctuation. Pin the empty-topic fallback `Extraction: research claims` and the sampled untitled fallback `Extraction: Untitled source`. Capture concept-first matching and duplicate titles with distinct IDs.
+Create `web/src/lib/search-titles.test.ts` using the fixture pattern in `web/src/lib/knowledge-atlas.test.ts:17-45`. Build the expected records with the existing `buildAtlas`, including the static domain nodes, and assert explicit IDs, title strings, kinds, statuses and order. Cover a missing Source, an untitled sampled Source and a title containing punctuation. Pin the empty-topic fallback `Extraction: research claims` and the sampled untitled fallback `Extraction: Untitled source`. Test a term shared by a domain and a concept, a concept returned without a title match, and duplicate titles with distinct IDs. Keep all returned concepts and only title matches for other kinds. Sort title matches first, preserving input order within ties, then cap at 40. Check that the domain still appears before a matching concept, even when the research subscription has not resolved.
 
 **Verify.** `(cd web && APP_ENV=test vp test --environment node src/lib/search-titles.test.ts)` passes against the existing graph builder without importing UI or starting WebGL.
 
@@ -136,7 +136,7 @@ For research use the same four ordered inputs as the dashboard snippet. Reuse `l
 
 ### 3. Replace the palette's data sources only
 
-In new `web/src/lib/search-titles.ts`, map the small research results to `AtlasNode` objects using `atlasId`, `recordId`, kind, title and optional status. Build the Source-title map with the same fallback as `buildAtlas`. Keep indexed concepts' real IDs, display names, mention counts and sectors. Map the existing concept query rows with `atlasId("concept", row._id)` and the same domain mapping as `buildAtlas`. Keep the old graph builder out of the production search path. Do not fabricate a sector for a research item; the atlas owns placement when the selected ID opens. Compare the resulting records to step 1 for fields used in matches and navigation.
+In new `web/src/lib/search-titles.ts`, map the small research results to `AtlasNode` objects using `atlasId`, `recordId`, kind, title and optional status. Start with `SECTORS` from `web/src/lib/zodiac-data.ts` in their declared order. For each domain use `atlasId("domain", domain.id)`, its ID for both `recordId` and `domain`, its label for `title` and `kind: "domain"`. Follow those nodes with concepts and then the projected research records. Build the Source-title map with the same fallback as `buildAtlas`. Keep indexed concepts' real IDs, display names, mention counts and sectors. Map the existing concept query rows with `atlasId("concept", row._id)` and the same domain mapping as `buildAtlas`. Keep the old graph builder out of the production search path. Do not fabricate a sector for a research item; the atlas owns placement when the selected ID opens. Compare the resulting records to step 1 for fields used in matches and navigation.
 
 Switch the palette to `api.searchTitles.research` and `api.searchTitles.compositions`. Keep two stable `{}` subscriptions gated at two trimmed characters. Do not send the typed term with either. Preserve the 180 ms concept debounce, exclusion of stale concept results, page and essay groups, 40 research and 12 composition results, option IDs, highlighting, `navigation.select(node)` and composition detail link. Retain independent loading, partial results and failure messages.
 
@@ -150,7 +150,7 @@ Add a fixture with large unused body and composition fields. Compare serialized 
 
 ## Test plan
 
-Keep the old graph builder as a test oracle only. Cover case-insensitive matches, indexed concept results whose title does not match, duplicate titles, extraction fallback, status and ID parity, empty input, group limits, ordering and a missing source. Exercise 201 Sources and 101 compositions, reject anonymous reads and ensure no response includes full rows. Compare cold-query work, not speculative latency or per-keystroke savings.
+Keep the old graph builder as a test oracle only. Check a domain match with no research data, its `search-result-${encodeURIComponent("node:" + node.id)}` option ID and the full domain node passed to `navigation.select`. Keep the link to `/`. Cover case-insensitive matches, indexed concept results whose title does not match, duplicate titles, extraction fallback, status and ID parity, empty input, group limits, ordering and a missing source. Exercise 201 Sources and 101 compositions, reject anonymous reads and ensure no response includes full rows. Compare cold-query work, not speculative latency or per-keystroke savings.
 
 ## Done criteria
 

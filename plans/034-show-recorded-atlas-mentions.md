@@ -120,11 +120,13 @@ Only for a selected Source, resolve the bounded distinct names with `concepts.by
 
 Extract the route's relation-to-node conversion into a typed pure helper in `web/src/lib/knowledge-atlas.ts`. Use `atlasId`, `recordId`, `inferDisplaySectorFromDomain` and `mentions` count for resolved concepts. Keep real Source-to-concept direction. When combining the reverse concept-detail path's generic `linked research` entry with an explicit mention for the same pair, prefer the specific label once. Preserve other relationship labels and generic links without a recorded mention. Keep `untrack(selected)`, query version checks, Back history and the prerequisite retry behavior.
 
+The current route adds links only when `additions.length` is positive. On each successful relations result for the active Source, replace that Source's cached outgoing `mentions` edges with its current set, even for an empty array. Do not clear them on loading, error or a skipped query. Keep discovered nodes for Back and preserve unrelated edges. Test the replacement in the pure helper rather than adding more logic to the size-limited route.
+
 **Verify.** `APP_ENV=test vp test harness/atlasMentions.harness.test.ts harness/dashboard.harness.test.ts` and `(cd web && APP_ENV=test vp test --environment node src/lib/knowledge-atlas.test.ts src/lib/item-sectors.test.ts)`. `vp run typecheck:web` exits 0. `wc -c convex/dashboard.ts web/src/routes/zodiac-3d.tsx` stays at or below 31,248 and 25,027 bytes respectively.
 
 ## Test plan
 
-Add cases for manual and automatic edges, normalized names, unknown targets, duplicate edges, an off-sample concept discovered first via a Source, and the reverse visit. Assert the same `concept:<document ID>` is selectable, its label is directional, and a generic reverse result does not duplicate it. Verify unchanged topic tags and no invented mentions for shared sectors or extraction-only topics. Keep the existing dashboard cap and sector tests green.
+Add cases for manual and automatic edges, normalized names, unknown targets, duplicate edges, an off-sample concept discovered first via a Source, and the reverse visit. Assert the same `concept:<document ID>` is selectable, its label is directional, and a generic reverse result does not duplicate it. Feed the helper a successful off-sample mention followed by an empty result for that Source. Confirm the mention disappears while the node, other Sources' edges and Back history remain. Verify unchanged topic tags and no invented mentions for shared sectors or extraction-only topics. Keep the existing dashboard cap and sector tests green.
 
 ## Done criteria
 
