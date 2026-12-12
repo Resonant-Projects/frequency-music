@@ -60,6 +60,19 @@ describe("graph concept detail authorization", () => {
       "Public source",
     ]);
 
+    expect(publicDetail?.linkedSources[0]?.relationships).toEqual(["mentions"]);
+    const sampled = await t.query(api.dashboard.pipelineItems);
+    for (const source of sampled.sources) {
+      const permitted = source.title === "Public source";
+      expect(source.canShowMentions).toBe(permitted);
+      const relations = await t.query(api.dashboard.itemRelations, {
+        itemId: source._id,
+        itemType: "source",
+      });
+      expect(relations.map((row) => row.conceptName)).toEqual(
+        permitted ? ["cymatics"] : [],
+      );
+    }
     const anonymousDetail = await t.query(api.graph.getConceptDetail, ids);
     expect(
       anonymousDetail?.linkedSources.map((source) => source.title),

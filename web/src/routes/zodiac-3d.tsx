@@ -1,8 +1,11 @@
+import { atlasDiscoveries, refreshAtlasEdges } from "../lib/atlas-discoveries";
+import { useClerkAuthSnapshot } from "../integrations/clerk";
 import {
   createEffect,
   createMemo,
   createSignal,
   For,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -16,7 +19,6 @@ import { COLORS, SECTORS } from "../lib/zodiac-data";
 import { prefersReducedMotion, watchReducedMotion } from "../lib/zodiac-camera";
 import {
   ATLAS_LAYERS,
-  atlasId,
   buildAtlas,
   mergeAtlas,
   mergeDiscoveredNodes,
@@ -172,6 +174,19 @@ export function Zodiac3D() {
   // Keep previously visited records so Back remains meaningful outside the initial sample.
   const [discovered, setDiscovered] = createSignal<AtlasNode[]>([]);
   const [discoveredEdges, setDiscoveredEdges] = createSignal<AtlasEdge[]>([]);
+  const auth = useClerkAuthSnapshot();
+  createEffect(
+    on(
+      () => auth().userId,
+      () => {
+        setDiscovered([]);
+        setDiscoveredEdges([]);
+        setHistory([]);
+        setSelected(null);
+      },
+      { defer: true },
+    ),
+  );
   createEffect(() => {
     const detail = detailQ.data();
     const relations = relationsQ.data();
@@ -179,51 +194,12 @@ export function Zodiac3D() {
     // Only query updates may add discoveries to the currently selected node.
     const node = untrack(selected);
     if (!node) return;
-    const additions: AtlasNode[] = [];
-    const links: AtlasEdge[] = [];
-    if (node.kind === "concept" && detail?.concept._id === node.recordId) {
-      for (const [kind, records] of [
-        ["source", detail.linkedSources],
-        ["hypothesis", detail.linkedHypotheses],
-        ["recipe", detail.linkedRecipes],
-      ] as const) {
-        for (const record of records) {
-          const id = atlasId(kind, record._id);
-          additions.push({
-            id,
-            recordId: record._id,
-            kind,
-            title: record.title ?? "Untitled source",
-            status: record.status,
-          });
-          links.push({ from: node.id, to: id, label: "linked research" });
-        }
-      }
-    } else if (node.kind !== "domain" && node.kind !== "concept") {
-      for (const relation of relations ?? []) {
-        if (
-          !ATLAS_LAYERS.includes(relation.type as (typeof ATLAS_LAYERS)[number])
-        )
-          continue;
-        const id = atlasId(relation.type, relation.id);
-        additions.push({
-          id,
-          recordId: relation.id,
-          kind: relation.type as AtlasKind,
-          title: relation.title,
-        });
-        // itemRelations does not return direction, so this is an undirected connection.
-        links.push({ from: node.id, to: id, label: relation.relationship });
-      }
-    }
-    if (additions.length) {
-      setDiscovered((previous) => mergeDiscoveredNodes(previous, additions));
-      setDiscoveredEdges((previous) => [
-        ...new Map(
-          [...previous, ...links].map((edge) => [JSON.stringify(edge), edge]),
-        ).values(),
-      ]);
-    }
+    const update = atlasDiscoveries(node, detail, relations);
+    if (!update) return;
+    setDiscovered((previous) => mergeDiscoveredNodes(previous, update.nodes));
+    setDiscoveredEdges((previous) =>
+      refreshAtlasEdges(previous, node, update.edges),
+    );
   });
   const graph = createMemo(() =>
     mergeAtlas(baseGraph(), discovered(), discoveredEdges()),
