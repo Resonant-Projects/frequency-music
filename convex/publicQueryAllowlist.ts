@@ -39,6 +39,8 @@ export const UNGATED_PUBLIC_QUERIES: Record<string, string> = {
   "dashboard:pipelineItems": "legacy: not yet gated",
   "dashboard:conceptSectors": "legacy: not yet gated",
   "dashboard:editorialSignals": "legacy: not yet gated",
+  "dashboard:hasAtlasMention":
+    "Public Atlas readers can verify mentions of public Sources; private and follower Sources require workbench access.",
   "dashboard:itemRelations": "legacy: not yet gated",
   "dashboard:activityFeed": "legacy: not yet gated",
   "editorialArtifacts:listPublicExport": "legacy: not yet gated",

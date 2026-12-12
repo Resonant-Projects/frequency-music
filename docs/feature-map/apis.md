@@ -21,7 +21,7 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)).
 | [compositions](../../convex/compositions.ts) — M01/M02 | `list` (q), `get` (q), `getLineage` (q), `create` (m), `update` (m), `deleteById` (m) |
 | [conceptClassifier](../../convex/conceptClassifier.ts) — R12 | `writeClassifications` (m), `listClassificationCandidates` (q), `classifyConcepts` (a) |
 | [correspondences](../../convex/correspondences.ts) — R13 | `scoutTargets` (q), `upsertConjecture` (m), `addEvidence` (m), `setStatus` (m), `getByPairKey` (q), `listByStatus` (q), `get` (q), `listForConcept` (q), `listRecentMovement` (q) |
-| [dashboard](../../convex/dashboard.ts) — R09/R11 | `pipeline` (q), `zodiacSectors` (q), `domainSubTopics` (q), `pipelineItems` (q), `conceptSectors` (q), `editorialSignals` (q), `itemRelations` (q), `activityFeed` (q) |
+| [dashboard](../../convex/dashboard.ts) — R09/R11 | `pipeline` (q), `zodiacSectors` (q), `domainSubTopics` (q), `pipelineItems` (q), `conceptSectors` (q), `editorialSignals` (q), `itemRelations` (q), `hasAtlasMention` (q), `activityFeed` (q) |
 | [decisionIntents](../../convex/decisionIntents.ts) — O04 | `propose` (m), `get` (q), `applyWeb` (m), `cancelWeb` (m), `deferWeb` (m) |
 | [docket](../../convex/docket.ts) — O04 | `listWeb` (q) |
 | [editCaptures](../../convex/editCaptures.ts) — O06 | `listUnexported` (q), `markExported` (m) |
