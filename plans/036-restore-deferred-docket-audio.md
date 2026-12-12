@@ -113,11 +113,13 @@ In the same helper module, look up the newest `done` job for that exact key by `
 
 ### 3. Repair playback without changing admission
 
-After `activeVersion` and voice validation, branch on the existing equal signature. If the card lacks a playback reference, use the lookup from step 2. For an exact match call `attachDocketNarration(ctx, job, delivery)` so eligibility, current content, deferred state, house voice and blind groups are checked again. Return without enqueue whether or not lookup succeeded. Leave normal first admission and changed-content behavior intact. Never clear an admission record to make a retry possible.
+After `activeVersion` and voice validation, branch on the existing equal signature. Use the lookup from step 2 even when `blurbArtifactId` is populated. A voice change can leave the old ID attached until replacement completes. Return without patching if no exact result exists or the stored ID already equals that validated delivery. For a missing or different ID call `attachDocketNarration(ctx, job, delivery)` so eligibility, current content, deferred state, house voice and blind groups are checked again. Return without enqueue whether or not lookup succeeded. Leave normal first admission and changed-content behavior intact. Never clear an admission record to make a retry possible.
 
 **Verify.** `APP_ENV=test vp test convex/docketBlurbs.test.ts convex/docket.test.ts convex/mediaJobsNarration.test.ts`. After expiry the card has the same delivery ID, `internal.docket.playbackForCard` returns a non-null URL from mock storage, and another preparation adds no job. Assert the model-call count does not increase for that card.
 
 ### 4. Keep negative cases private
+
+First attach a delivery for voice A. Switch the house voice to B, prepare once to admit B, defer before B completes and finish B while deferred. Verify that A's ID remains stored but cannot play after expiry with B selected. Prepare again. Require B's original delivery ID and playable private result with exactly two jobs total and no new synthesis. A further rebuild must not rewrite the attachment.
 
 Extend the existing withholding matrix through a later preparation. Include changed text, wrong voice, resolved target, hidden delivery, pending or foreign artifact and no matching completed job. Test a parked job separately with unchanged admission. Preserve the existing behavior for a genuinely new semantic version. Restore timers and environment stubs.
 
@@ -129,7 +131,7 @@ Use the existing `convexTest` module map, `vi.useFakeTimers`, stubbed `generateL
 
 ## Done criteria
 
-- [ ] The next eligible preparation reattaches the original delivery and permits private playback. The fixture has one job, no extra inference and no new sessions.
+- [ ] The next eligible preparation reattaches the original delivery and permits private playback. The single-voice fixture has one job and the voice-change fixture has two. Recovery adds no jobs, inference or sessions.
 - [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
 - [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
 - [ ] Update the 036 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
