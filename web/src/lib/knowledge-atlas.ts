@@ -177,33 +177,43 @@ export function buildAtlas(
   return mergeAtlas({ nodes: [...nodes.values()], edges }, [], []);
 }
 
+/** Undefined means the bounded projection cannot answer for this pair. */
+export function sampledMention(
+  edge: AtlasEdge,
+  sampled: Map<string, AtlasNode>,
+  target = sampled.get(edge.to),
+): boolean | undefined {
+  if (
+    edge.label !== "mentions" ||
+    !edge.from.startsWith("source:") ||
+    !edge.to.startsWith("concept:")
+  )
+    return true;
+  const source = sampled.get(edge.from);
+  if (!source) return undefined;
+  const names = source.permittedMentionNames ?? [];
+  const targetName = normalizeConcept(target?.conceptName ?? "");
+  if (names.some((name) => normalizeConcept(name) === targetName)) return true;
+  return names.length === SOURCE_MENTION_LIMIT ? undefined : false;
+}
+
 export function mergeAtlas(
   graph: AtlasGraph,
   additions: AtlasNode[],
   links: AtlasEdge[],
-  currentLinks: AtlasEdge[] = [],
+  confirmed: ReadonlySet<AtlasEdge> = new Set(),
 ): AtlasGraph {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const sampled = new Map(nodes);
   for (const node of additions)
     if (!nodes.has(node.id)) nodes.set(node.id, node);
   const edges = new Map<string, AtlasEdge>();
   for (const edge of [...graph.edges, ...links]) {
     if (edge.from === edge.to || !nodes.has(edge.from) || !nodes.has(edge.to))
       continue;
-    const source = nodes.get(edge.from);
-    const target = nodes.get(edge.to);
     if (
-      edge.label === "mentions" &&
-      source?.kind === "source" &&
-      target?.kind === "concept" &&
-      source.permittedMentionNames &&
       !(
-        source.permittedMentionNames.length === SOURCE_MENTION_LIMIT &&
-        currentLinks.includes(edge)
-      ) &&
-      !source.permittedMentionNames.some(
-        (name) =>
-          normalizeConcept(name) === normalizeConcept(target.conceptName ?? ""),
+        sampledMention(edge, sampled, nodes.get(edge.to)) ?? confirmed.has(edge)
       )
     )
       continue;

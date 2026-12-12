@@ -64,6 +64,12 @@ describe("graph concept detail authorization", () => {
     const sampled = await t.query(api.dashboard.pipelineItems);
     for (const source of sampled.sources) {
       const permitted = source.title === "Public source";
+      expect(
+        await t.query(api.dashboard.hasAtlasMention, {
+          sourceId: source._id,
+          conceptId: ids.conceptId,
+        }),
+      ).toBe(permitted);
       expect(source.canShowMentions).toBe(permitted);
       const relations = await t.query(api.dashboard.itemRelations, {
         itemId: source._id,
@@ -83,6 +89,22 @@ describe("graph concept detail authorization", () => {
     expect(
       workbenchDetail?.linkedSources.map((source) => source.title).toSorted(),
     ).toEqual(["Private source", "Public source"]);
+    const sourceId = publicDetail!.linkedSources[0]!._id;
+    await t.run(async (ctx) => {
+      const edge = await ctx.db
+        .query("edges")
+        .withIndex("by_from", (q) =>
+          q.eq("fromType", "source").eq("fromId", sourceId),
+        )
+        .first();
+      await ctx.db.delete("edges", edge!._id);
+    });
+    expect(
+      await t.query(api.dashboard.hasAtlasMention, {
+        sourceId,
+        conceptId: ids.conceptId,
+      }),
+    ).toBe(false);
   });
 
   test("concept detail bounds its edge scan to the linked-item cap", async () => {

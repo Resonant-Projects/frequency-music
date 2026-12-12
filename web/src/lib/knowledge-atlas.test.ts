@@ -343,17 +343,12 @@ it("drops the sole mention after visiting both endpoints and keeps independent l
     linkedSources: [],
     edgeCount: 20,
   })!;
-  expect(
-    refreshAtlasEdges(
-      forward.edges,
-      conceptNode,
-      capped.edges,
-      capped.cappedConcept,
-    ),
-  ).toEqual([mention]);
+  expect(refreshAtlasEdges(forward.edges, conceptNode, capped.edges)).toEqual([
+    mention,
+  ]);
   const overflow = sampled(Array.from({ length: 32 }, (_, i) => "other" + i));
   expect(
-    mergeAtlas(overflow, visited, reverse.edges, reverse.edges).edges,
+    mergeAtlas(overflow, visited, reverse.edges, new Set(reverse.edges)).edges,
   ).toContainEqual(mention);
   expect(mergeAtlas(overflow, visited, reverse.edges).edges).not.toContainEqual(
     mention,
@@ -372,7 +367,10 @@ it("drops the sole mention after visiting both endpoints and keeps independent l
   expect(mergeAtlas(sampled([]), visited, both.edges).edges).toContainEqual(
     independent,
   );
-  expect(refreshAtlasEdges(cached, sourceNode, [])).toEqual([]);
+  expect(
+    mergeAtlas(sampled([]), visited, refreshAtlasEdges(cached, sourceNode, []))
+      .edges,
+  ).not.toContainEqual(mention);
 });
 
 it("checks current permission after only the Source was visited", () => {
