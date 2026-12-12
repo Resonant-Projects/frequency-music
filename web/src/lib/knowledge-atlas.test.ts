@@ -338,6 +338,26 @@ it("drops the sole mention after visiting both endpoints and keeps independent l
   const reverse = atlasDiscoveries(conceptNode, detail)!;
   const cached = refreshAtlasEdges(forward.edges, conceptNode, reverse.edges);
   expect(cached).toEqual([mention]);
+  const capped = atlasDiscoveries(conceptNode, {
+    ...detail,
+    linkedSources: [],
+    edgeCount: 20,
+  })!;
+  expect(
+    refreshAtlasEdges(
+      forward.edges,
+      conceptNode,
+      capped.edges,
+      capped.cappedConcept,
+    ),
+  ).toEqual([mention]);
+  const overflow = sampled(Array.from({ length: 32 }, (_, i) => "other" + i));
+  expect(
+    mergeAtlas(overflow, visited, reverse.edges, reverse.edges).edges,
+  ).toContainEqual(mention);
+  expect(mergeAtlas(overflow, visited, reverse.edges).edges).not.toContainEqual(
+    mention,
+  );
   const refreshed = mergeAtlas(sampled([]), visited, cached);
   expect(connectedIds(refreshed, source).has(target)).toBe(false);
   expect(connectedIds(refreshed, target).has(source)).toBe(false);

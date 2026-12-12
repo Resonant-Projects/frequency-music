@@ -1,4 +1,9 @@
-import { resolveWorkbenchScope, leanConcept } from "./atlasConceptDetail";
+import { leanConcept } from "./conceptProjection";
+import {
+  CONCEPT_DETAIL_LINK_LIMIT,
+  sourceRelationshipFields,
+} from "./shared/atlasMentions";
+import { resolveWorkbenchScope, canReadAtlasRecord } from "./atlasVisibility";
 import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -947,7 +952,6 @@ export const getConceptEdges = query({
 /**
  * Get full concept detail with linked pipeline items (for sidebar drill-down)
  */
-const CONCEPT_DETAIL_LINK_LIMIT = 20;
 const conceptDetailValidator = v.union(
   v.object({
     concept: conceptReturnValidator,
@@ -956,7 +960,7 @@ const conceptDetailValidator = v.union(
         _id: v.id("sources"),
         title: v.optional(v.string()),
         status: v.string(),
-        relationships: v.array(v.string()),
+        ...sourceRelationshipFields.fields,
       }),
     ),
     linkedHypotheses: v.array(
@@ -1040,11 +1044,7 @@ async function readConceptDetail(
         .map(async ([id, labels]) => {
           try {
             const s = await ctx.db.get("sources", id);
-            if (
-              !s ||
-              (visibilityScope === "public" && s.visibility !== "public")
-            )
-              return null;
+            if (!s || !canReadAtlasRecord(visibilityScope, s)) return null;
             return {
               _id: s._id,
               title: s.title,

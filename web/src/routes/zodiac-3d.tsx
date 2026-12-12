@@ -187,7 +187,7 @@ export function Zodiac3D() {
       { defer: true },
     ),
   );
-  createEffect(() => {
+  const currentDiscoveries = createMemo(() => {
     const detail = detailQ.data();
     const relations = relationsQ.data();
     // Selection can change before the query effects clear the previous result.
@@ -195,14 +195,28 @@ export function Zodiac3D() {
     const node = untrack(selected);
     if (!node) return;
     const update = atlasDiscoveries(node, detail, relations);
+    return update && { node, ...update };
+  });
+  createEffect(() => {
+    const update = currentDiscoveries();
     if (!update) return;
     setDiscovered((previous) => mergeDiscoveredNodes(previous, update.nodes));
     setDiscoveredEdges((previous) =>
-      refreshAtlasEdges(previous, node, update.edges),
+      refreshAtlasEdges(
+        previous,
+        update.node,
+        update.edges,
+        update.cappedConcept,
+      ),
     );
   });
   const graph = createMemo(() =>
-    mergeAtlas(baseGraph(), discovered(), discoveredEdges()),
+    mergeAtlas(
+      baseGraph(),
+      discovered(),
+      discoveredEdges(),
+      currentDiscoveries()?.edges,
+    ),
   );
   const related = createMemo(() => {
     const node = selected();

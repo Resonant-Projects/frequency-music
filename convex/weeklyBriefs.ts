@@ -397,7 +397,7 @@ export function selectRecentBriefInputs(args: {
 
 export function parseBriefResponse(text: string): ParsedBriefMetadata {
   let todo: string[] = [];
-  let studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
+  const studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
 
   let cleanBodyMd = text.trimEnd();
   const footer = weeklyMetadataFooter(text);
@@ -418,32 +418,14 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
         cleanBodyMd = footer.body;
       }
 
-      if (
-        parsed.studioPrompts &&
-        Object.keys(DEFAULT_STUDIO_PROMPTS).some(
-          (key) =>
-            typeof parsed.studioPrompts?.[key as keyof StudioPromptVariants] ===
-            "string",
-        )
-      ) {
-        cleanBodyMd = footer.body;
-        studioPrompts = {
-          tenMinuteMd:
-            typeof parsed.studioPrompts.tenMinuteMd === "string" &&
-            parsed.studioPrompts.tenMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.tenMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.tenMinuteMd,
-          thirtyMinuteMd:
-            typeof parsed.studioPrompts.thirtyMinuteMd === "string" &&
-            parsed.studioPrompts.thirtyMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.thirtyMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.thirtyMinuteMd,
-          ninetyMinuteMd:
-            typeof parsed.studioPrompts.ninetyMinuteMd === "string" &&
-            parsed.studioPrompts.ninetyMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.ninetyMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.ninetyMinuteMd,
-        };
+      for (const key of Object.keys(DEFAULT_STUDIO_PROMPTS) as Array<
+        keyof StudioPromptVariants
+      >) {
+        const prompt = parsed.studioPrompts?.[key];
+        if (typeof prompt === "string" && prompt.trim()) {
+          cleanBodyMd = footer.body;
+          studioPrompts[key] = prompt;
+        }
       }
     } catch {
       // Ignore parse errors and fall back to defaults.
@@ -1047,9 +1029,18 @@ function chunkText(text: string, maxLen = 2000): NotionRichText[] {
   return chunks;
 }
 
+function stripTrailingFencedBlock(md: string): string {
+  const trimmed = md.trimEnd();
+  const match = trimmed.match(
+    /^(?<body>[\s\S]*?)\n```(?:[a-zA-Z0-9_-]+)?[^\n]*\n[\s\S]*\n```$/,
+  );
+
+  return match?.groups?.body?.trimEnd() ?? trimmed;
+}
+
 function markdownToNotionBlocks(md: string): NotionBlock[] {
   const blocks: NotionBlock[] = [];
-  const lines = md.split("\n");
+  const lines = stripTrailingFencedBlock(md).split("\n");
   let buffer: string[] = [];
 
   function flushBuffer() {

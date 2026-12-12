@@ -1,3 +1,8 @@
+import type {
+  SampledMentionFields,
+  RelationConceptFields,
+  SourceRelationshipFields,
+} from "../../../convex/shared/atlasMentions";
 import type { Doc } from "../../../convex/_generated/dataModel";
 
 export type ConstellationConcept = Pick<
@@ -20,11 +25,8 @@ export interface ZodiacSubTopic {
 export type OrbitalSource = Pick<
   Doc<"sources">,
   "_id" | "title" | "status" | "topics" | "createdAt"
-> & {
-  /** The source's linked concept names, from `api.dashboard.pipelineItems`. */
-  conceptNames?: string[];
-  canShowMentions?: boolean;
-};
+> &
+  Partial<SampledMentionFields>;
 
 export type OrbitalExtraction = Pick<
   Doc<"extractions">,
@@ -49,20 +51,17 @@ export interface PipelineItems {
   recipes: OrbitalRecipe[];
 }
 
-export interface ItemRelation {
+export interface ItemRelation extends RelationConceptFields {
   id: string;
   type: string;
   title: string;
   relationship: string;
-  conceptName?: string;
 }
 
 export interface ConceptDetailData {
   concept: ConstellationConcept;
   linkedSources: Array<
-    Pick<Doc<"sources">, "_id" | "title" | "status"> & {
-      relationships: string[];
-    }
+    Pick<Doc<"sources">, "_id" | "title" | "status"> & SourceRelationshipFields
   >;
   linkedHypotheses: Array<Pick<Doc<"hypotheses">, "_id" | "title" | "status">>;
   linkedRecipes: Array<Pick<Doc<"recipes">, "_id" | "title" | "status">>;
