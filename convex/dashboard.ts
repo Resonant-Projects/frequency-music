@@ -1,4 +1,5 @@
 import {
+  readMention,
   sourceMentionNames,
   sourceMentionRelations,
 } from "./atlasMentionRelations";
@@ -1023,4 +1024,10 @@ export const activityFeed = query({
     merged.sort((a, b) => b.updatedAt - a.updatedAt);
     return merged.slice(0, limit);
   },
+});
+
+export const hasAtlasMention = query({
+  args: { sourceId: v.id("sources"), conceptId: v.id("concepts") },
+  returns: v.boolean(),
+  handler: readMention,
 });

@@ -1,4 +1,3 @@
-import { CONCEPT_DETAIL_LINK_LIMIT } from "../../../convex/shared/atlasMentions";
 import {
   ATLAS_LAYERS,
   atlasId,
@@ -65,35 +64,21 @@ export function atlasDiscoveries(
       edges.push({ from: node.id, to: id, label: relation.relationship });
     }
   }
-  return {
-    nodes,
-    edges,
-    cappedConcept:
-      node.kind === "concept" &&
-      (detail?.edgeCount ?? 0) >= CONCEPT_DETAIL_LINK_LIMIT,
-  };
+  return { nodes, edges };
 }
 
 export function refreshAtlasEdges(
   previous: AtlasEdge[],
   node: AtlasNode,
   current: AtlasEdge[],
-  cappedConcept = false,
 ) {
-  // A concept and a Source both report a mention in Source-to-concept direction.
-  return [
-    ...previous.filter(
-      (edge) =>
-        edge.from !== node.id &&
-        !(
-          edge.label === "mentions" &&
-          edge.to === node.id &&
-          (!cappedConcept ||
-            current.some(
-              (link) => link.from === edge.from && link.to === edge.to,
-            ))
-        ),
-    ),
-    ...current,
-  ];
+  // Bounded detail results discover pairs. The projection or exact-pair subscription
+  // decides whether a discovered mention still exists and the reader can see it.
+  const pairs = new Map<string, AtlasEdge>();
+  for (const edge of previous) {
+    if (edge.label === "mentions" || edge.from !== node.id)
+      pairs.set(JSON.stringify(edge), edge);
+  }
+  for (const edge of current) pairs.set(JSON.stringify(edge), edge);
+  return [...pairs.values()];
 }

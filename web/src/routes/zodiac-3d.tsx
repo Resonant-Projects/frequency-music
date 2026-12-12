@@ -3,6 +3,7 @@ import { useClerkAuthSnapshot } from "../integrations/clerk";
 import {
   createEffect,
   createMemo,
+  mapArray,
   createSignal,
   For,
   on,
@@ -21,6 +22,7 @@ import {
   ATLAS_LAYERS,
   buildAtlas,
   mergeAtlas,
+  sampledMention,
   mergeDiscoveredNodes,
   relationshipLabel,
   type AtlasEdge,
@@ -202,20 +204,30 @@ export function Zodiac3D() {
     if (!update) return;
     setDiscovered((previous) => mergeDiscoveredNodes(previous, update.nodes));
     setDiscoveredEdges((previous) =>
-      refreshAtlasEdges(
-        previous,
-        update.node,
-        update.edges,
-        update.cappedConcept,
-      ),
+      refreshAtlasEdges(previous, update.node, update.edges),
     );
   });
+  const lookups = mapArray(
+    () => {
+      const sampled = new Map(baseGraph().nodes.map((node) => [node.id, node]));
+      return discoveredEdges().filter(
+        (edge) => sampledMention(edge, sampled) === undefined,
+      );
+    },
+    (edge) => {
+      const query = createQueryWithStatus(api.dashboard.hasAtlasMention, {
+        sourceId: edge.from.slice("source:".length) as Id<"sources">,
+        conceptId: edge.to.slice("concept:".length) as Id<"concepts">,
+      });
+      return () => (query.data() === true && !query.isError() ? [edge] : []);
+    },
+  );
   const graph = createMemo(() =>
     mergeAtlas(
       baseGraph(),
       discovered(),
       discoveredEdges(),
-      currentDiscoveries()?.edges,
+      new Set(lookups().flatMap((read) => read())),
     ),
   );
   const related = createMemo(() => {

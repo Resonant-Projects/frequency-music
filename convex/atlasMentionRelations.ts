@@ -45,3 +45,27 @@ export async function sourceMentionRelations(ctx: QueryCtx, itemId: string) {
       : [],
   );
 }
+
+export async function readMention(
+  ctx: QueryCtx,
+  args: { sourceId: Id<"sources">; conceptId: Id<"concepts"> },
+) {
+  const source = await ctx.db.get("sources", args.sourceId);
+  if (!source || !canReadAtlasRecord(await resolveWorkbenchScope(ctx), source))
+    return false;
+  const concept = await ctx.db.get("concepts", args.conceptId);
+  if (!concept) return false;
+  return Boolean(
+    await ctx.db
+      .query("edges")
+      .withIndex("by_identity", (q) =>
+        q
+          .eq("fromType", "source")
+          .eq("fromId", args.sourceId)
+          .eq("toType", "concept")
+          .eq("toId", concept.name)
+          .eq("relationship", "mentions"),
+      )
+      .first(),
+  );
+}
