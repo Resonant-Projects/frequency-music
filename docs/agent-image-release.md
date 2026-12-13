@@ -56,8 +56,12 @@ The homelab-infra validation introduced in PR #817 checks agreement of all six
 pins, anonymous Harbor resolution, and cosign verification on the bump PR. `kubernetes/apps/frequency-worker.yaml` only declares the Argo Application.
 
 For an existing branch, the job checks it out, merges current infrastructure main
-into it, commits the digest updates, and pushes normally. A conflict or concurrent
-non-fast-forward update fails for review. It never rewrites branch history,
+into it, commits the digest updates, and pushes normally. A squash-merged promotion
+leaves its pin commit on the branch, so a later main edit near a pin can conflict.
+When every conflicted file is one of the three pin files and the branch side differs
+from the merge base only in agent pins, the merge takes main's version of those files
+and the next step re-pins them. Any other conflict, or a concurrent non-fast-forward
+update, fails for review. It never rewrites branch history,
 force-pushes, deletes branches, pushes main, or merges a PR. The PR body includes
 the Harbor reference, source commit and run links, the Trivy gate summary, the
 actual Harbor scan summary, and the verified cosign identity and issuer.
