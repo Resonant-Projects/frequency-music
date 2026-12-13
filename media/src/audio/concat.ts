@@ -2,7 +2,7 @@
 // lead-in. Everything is resampled to mono 48 kHz first so inputs from any
 // provider (or a downloaded master) mix on the same grid.
 import { runFfmpeg } from "./ffmpeg";
-import { measure } from "./loudness";
+import { probeDuration } from "./loudness";
 
 // Places each input at a start offset (leadMs, then gapMs after the previous
 // one ends) and mixes the delayed streams. The inputs never overlap, so
@@ -20,7 +20,7 @@ export async function concatWithGaps(
   let cursor = (options.leadMs ?? 0) / 1000;
   for (const input of inputs) {
     starts.push(cursor);
-    cursor += (await measure(input, signal)).durationSecs + gapMs / 1000;
+    cursor += (await probeDuration(input, signal)) + gapMs / 1000;
   }
   const total = cursor - gapMs / 1000 + (options.tailMs ?? 0) / 1000;
   const totalText = total.toFixed(3);

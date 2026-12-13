@@ -42,7 +42,8 @@ RUN curl -fsSLo /tmp/yt-dlp "https://github.com/yt-dlp/yt-dlp/releases/download/
 ARG BGUTIL_SERVER_SHA256=bae71b7971fa22376af57edca8d3487724ac9a8ada56d1cccf07a547b4b9b62c
 COPY agent/bgutil-security.patch /tmp/bgutil-security.patch
 # Patch vulnerable sidecar dependencies in the verified upstream lockfile,
-# including body-parser, undici, follow-redirects, proxy-addr, and source-map-js.
+# including basic-ftp, body-parser, undici, follow-redirects, ip-address,
+# proxy-addr, qs, and source-map-js.
 # Exact versions and integrity hashes remain frozen for npm ci.
 RUN curl -fsSLo /tmp/bgutil.tar.gz "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/archive/refs/tags/${BGUTIL_PLUGIN_VERSION}.tar.gz" \
     && echo "${BGUTIL_SERVER_SHA256}  /tmp/bgutil.tar.gz" | sha256sum -c - \
@@ -61,18 +62,19 @@ WORKDIR /app/agent
 
 # Keep the patched minimum while Alpine rotates security releases.
 RUN apk add --no-cache --update-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
-    'busybox>=1.37.0-r31' 'ssl_client>=1.37.0-r31' 'libexpat>=2.10.0-r0'
+    'busybox>=1.37.0-r31' 'ssl_client>=1.37.0-r31' 'libexpat>=2.10.0-r0' \
+    'zlib>=1.4-r0'
 
 ARG CODEX_CLI_VERSION=0.146.0
 SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 
 # ffmpeg re-encodes YouTube audio over Groq's 25 MB upload limit into short
 # Opus segments (src/tools/youtubeTranscript.ts). Under pipefail, a failing
-# ffmpeg fails the build even if it printed libopus. ffmpeg pulls in glib and
-# libxml2; changing their floors rebuilds this layer, and a stale mirror fails
-# instead of publishing vulnerable packages.
+# ffmpeg fails the build even if it printed libopus. ffmpeg pulls in glib,
+# libxml2 and dbus-libs (via libpulse); changing their floors rebuilds this
+# layer, and a stale mirror fails instead of publishing vulnerable packages.
 RUN apk add --no-cache --update-cache ffmpeg=8.0.1-r1 'glib>=2.86.5-r0' \
-    'libxml2>=2.13.9-r2' \
+    'libxml2>=2.13.9-r2' 'dbus-libs>=1.16.6-r0' \
     && ffmpeg -hide_banner -encoders | grep libopus >/dev/null
 
 # Codex AUTH is never baked — auth.json is seeded once at runtime into the

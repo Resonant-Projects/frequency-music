@@ -1,8 +1,12 @@
+import { atlasDiscoveries, refreshAtlasEdges } from "../lib/atlas-discoveries";
+import { useClerkAuthSnapshot } from "../integrations/clerk";
 import {
   createEffect,
   createMemo,
+  mapArray,
   createSignal,
   For,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -16,9 +20,9 @@ import { COLORS, SECTORS } from "../lib/zodiac-data";
 import { prefersReducedMotion, watchReducedMotion } from "../lib/zodiac-camera";
 import {
   ATLAS_LAYERS,
-  atlasId,
   buildAtlas,
   mergeAtlas,
+  sampledMention,
   mergeDiscoveredNodes,
   relationshipLabel,
   type AtlasEdge,
@@ -172,61 +176,59 @@ export function Zodiac3D() {
   // Keep previously visited records so Back remains meaningful outside the initial sample.
   const [discovered, setDiscovered] = createSignal<AtlasNode[]>([]);
   const [discoveredEdges, setDiscoveredEdges] = createSignal<AtlasEdge[]>([]);
-  createEffect(() => {
+  const auth = useClerkAuthSnapshot();
+  createEffect(
+    on(
+      () => auth().userId,
+      () => {
+        setDiscovered([]);
+        setDiscoveredEdges([]);
+        setHistory([]);
+        setSelected(null);
+      },
+      { defer: true },
+    ),
+  );
+  const currentDiscoveries = createMemo(() => {
     const detail = detailQ.data();
     const relations = relationsQ.data();
     // Selection can change before the query effects clear the previous result.
     // Only query updates may add discoveries to the currently selected node.
     const node = untrack(selected);
     if (!node) return;
-    const additions: AtlasNode[] = [];
-    const links: AtlasEdge[] = [];
-    if (node.kind === "concept" && detail?.concept._id === node.recordId) {
-      for (const [kind, records] of [
-        ["source", detail.linkedSources],
-        ["hypothesis", detail.linkedHypotheses],
-        ["recipe", detail.linkedRecipes],
-      ] as const) {
-        for (const record of records) {
-          const id = atlasId(kind, record._id);
-          additions.push({
-            id,
-            recordId: record._id,
-            kind,
-            title: record.title ?? "Untitled source",
-            status: record.status,
-          });
-          links.push({ from: node.id, to: id, label: "linked research" });
-        }
-      }
-    } else if (node.kind !== "domain" && node.kind !== "concept") {
-      for (const relation of relations ?? []) {
-        if (
-          !ATLAS_LAYERS.includes(relation.type as (typeof ATLAS_LAYERS)[number])
-        )
-          continue;
-        const id = atlasId(relation.type, relation.id);
-        additions.push({
-          id,
-          recordId: relation.id,
-          kind: relation.type as AtlasKind,
-          title: relation.title,
-        });
-        // itemRelations does not return direction, so this is an undirected connection.
-        links.push({ from: node.id, to: id, label: relation.relationship });
-      }
-    }
-    if (additions.length) {
-      setDiscovered((previous) => mergeDiscoveredNodes(previous, additions));
-      setDiscoveredEdges((previous) => [
-        ...new Map(
-          [...previous, ...links].map((edge) => [JSON.stringify(edge), edge]),
-        ).values(),
-      ]);
-    }
+    const update = atlasDiscoveries(node, detail, relations);
+    return update && { node, ...update };
   });
+  createEffect(() => {
+    const update = currentDiscoveries();
+    if (!update) return;
+    setDiscovered((previous) => mergeDiscoveredNodes(previous, update.nodes));
+    setDiscoveredEdges((previous) =>
+      refreshAtlasEdges(previous, update.node, update.edges),
+    );
+  });
+  const lookups = mapArray(
+    () => {
+      const sampled = new Map(baseGraph().nodes.map((node) => [node.id, node]));
+      return discoveredEdges().filter(
+        (edge) => sampledMention(edge, sampled) === undefined,
+      );
+    },
+    (edge) => {
+      const query = createQueryWithStatus(api.dashboard.hasAtlasMention, {
+        sourceId: edge.from.slice("source:".length) as Id<"sources">,
+        conceptId: edge.to.slice("concept:".length) as Id<"concepts">,
+      });
+      return () => (query.data() === true && !query.isError() ? [edge] : []);
+    },
+  );
   const graph = createMemo(() =>
-    mergeAtlas(baseGraph(), discovered(), discoveredEdges()),
+    mergeAtlas(
+      baseGraph(),
+      discovered(),
+      discoveredEdges(),
+      new Set(lookups().flatMap((read) => read())),
+    ),
   );
   const related = createMemo(() => {
     const node = selected();
