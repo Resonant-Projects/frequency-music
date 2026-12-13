@@ -306,7 +306,22 @@ jobs:
           if [[ -n "$remote" ]]; then
             git fetch origin "$branch"
             git checkout -b "$branch" FETCH_HEAD
-            git merge --no-edit origin/main
+            git merge --no-edit origin/main || {
+              # A squash-merged PR leaves its pin commit here; take main where only pins differ.
+              python3 - <<'PY'
+          import re,subprocess as sp,sys
+          pin=re.compile(r'frequency-music-agent@sha256:[0-9a-f]{64}')
+          k='kubernetes/infra/frequency-worker/'
+          pins={k+'deployment.yaml',k+'process-monitor.yaml','hosts/frequency-process-monitor/check.cjs'}
+          git=lambda *a: sp.run(['git',*a],check=True,capture_output=True,text=True).stdout
+          side=lambda n,p: pin.sub('PIN',git('show',f':{n}:{p}'))
+          paths=git('diff','--name-only','--diff-filter=U').split()
+          for p in paths:
+              if p not in pins or side(1,p) != side(2,p): sys.exit(f'{p}: conflict is not pin-only')
+          git('checkout','--theirs','--',*paths); git('add','--',*paths)
+          PY
+              git commit --no-edit
+            }
           else
             git checkout -b "$branch" origin/main
           fi
