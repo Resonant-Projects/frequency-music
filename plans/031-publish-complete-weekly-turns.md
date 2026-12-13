@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/weeklyNotion.test.ts docs/weekly-notion-recovery.md plans/README.md` and `git status --short` first. Confirm 027 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/weeklyNotion.test.ts convex/briefMarkdownExport.test.ts docs/weekly-notion-recovery.md plans/README.md` and `git status --short` first. Confirm 027 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -93,6 +93,7 @@ Only modify the files below and your status row in `plans/README.md`. All other 
 - `convex/weeklyBriefs.ts`: existing, 38,687 bytes maximum at planning time.
 - `convex/weeklyNotion.ts`: create.
 - `convex/weeklyNotion.test.ts`: create.
+- `convex/briefMarkdownExport.test.ts`: existing after 027, adapt the mock for read-back.
 - `docs/weekly-notion-recovery.md`: create.
 
 ### Out of scope and constraints
@@ -113,9 +114,15 @@ Create `convex/weeklyNotion.test.ts`. Seed a private Turn with 101 numbered head
 
 ### 2. Separate complete conversion from bounded delivery
 
-Move `NotionRichText`, `NotionBlock`, `chunkText` and `markdownToNotionBlocks` to `convex/weeklyNotion.ts`, a helper with no registered functions. Return all blocks. Put the page and child request helpers there too. Preserve the page parent, title, date, model and auth headers. Use the first 100 children in `POST /v1/pages`, then sequential `PATCH /v1/blocks/{pageId}/children` calls with the next groups of at most 100. Never parallelize appends or send an empty trailing batch. Check every response, reject failed or malformed replies and keep raw responses and headers out of errors.
+Move `NotionRichText`, `NotionBlock`, `chunkText` and `markdownToNotionBlocks` to `convex/weeklyNotion.ts`, a helper with no registered functions. Return all blocks. Put the page and child request helpers there too. Preserve the page parent, title, date, model and auth headers.
 
-Add helper tests for 0, 1, 99, 100, 101, 200 and 201 blocks. Verify `201` produces ordered sizes `100,100,1`. Import the moved converter in `weeklyBriefs.ts` so it still typechecks. Keep this intermediate change local. Wire the complete delivery path in step 3 before committing.
+Pack ordered children into `POST /v1/pages`, then sequential `PATCH /v1/blocks/{pageId}/children` calls. Use at most 100 blocks and a conservative 500,000 bytes per request. Measure the UTF-8 bytes of the exact JSON string sent, including escaping, the create properties or the append envelope. Check each rich-text array has at most 100 entries.
+
+Preflight the entire delivery before creating a page. If the first block fits only in an append, create the page without children. Reject a property envelope or individual block that cannot fit on its own before sending anything. On resume, pack the missing suffix using the append envelope. Never parallelize appends or send an empty trailing batch. Check every response, reject failed or malformed replies and keep raw responses and headers out of errors.
+
+Add helper tests for 0, 1, 99, 100, 101, 200 and 201 blocks. For short blocks verify `201` produces ordered sizes `100,100,1`. Follow 100 short headings with 100 headings of 1,500 emoji each. Require multiple appends, bounded byte lengths and exact ordered text. Test escaped strings, the larger create envelope and an impossible single block with zero calls.
+
+Import the moved converter in `weeklyBriefs.ts` so it still typechecks. Keep this intermediate change local. Wire the complete delivery path in step 3 before committing.
 
 **Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts -t 'batch boundaries'` passes the new helper group named `batch boundaries`. `vp run typecheck:scripts` exits 0.
 
@@ -123,25 +130,39 @@ Add helper tests for 0, 1, 99, 100, 101, 200 and 201 blocks. Verify `201` produc
 
 Keep `requireAuth` and the completed-ID short circuit. Two retries can read the same prefix before either appends. Reproduce that with the fake transport before enabling resume. A shared-page retry must have one writer. The proposed change adds one owner token to the proposed per-brief progress record and requires manual reconciliation if an owner dies. Confirm that recovery tradeoff with the maintainer before implementing it. Do not ship uncoordinated retries.
 
-Use an internal mutation in `weeklyBriefs.ts` to read and claim `weeklyNotion:<id>` in one transaction with `readSetting` and `writeSetting` from `convex/settings.ts:20-43`. Separate get and set calls cannot establish ownership. In the same mutation check the stored brief, return the completed ID if present, reject a mismatched digest or ambiguous create, and reject a second owner before any remote request. Persist a unique attempt token, a versioned digest of the intended content and destination, the pending page ID when known, and the creation state. Compute the digest with `stableContentDigest` from `convex/shared/decisionIntents.ts:254` over the canonical page properties, destination and ordered blocks. Persist creation intent before POST, then the returned ID before any PATCH. For a definite no-create rejection, clear only this matching intent with an internal mutation in `weeklyBriefs.ts` using `settings.by_key`. Never clear a saved page ID on a transport error. For ambiguous creation without an ID, report reconciliation required and never blindly create a second page.
+Use an internal mutation in `weeklyBriefs.ts` to read and claim `weeklyNotion:<id>` in one transaction with `readSetting` and `writeSetting` from `convex/settings.ts:20-43`. Separate get and set calls cannot establish ownership. In the same mutation check the stored brief, return the completed ID if present, reject a mismatched digest or ambiguous create, and reject a second owner before any remote request. Persist a unique attempt token, a versioned digest of the intended content and destination, the pending page ID when known, and the creation state. Compute the digest with `stableContentDigest` from `convex/shared/decisionIntents.ts:254` over the canonical page properties, destination and ordered blocks.
 
-Require the same owner and digest for every progress write, release and finalization. Hold ownership across all remote reads and writes. On a caught failure release only this attempt's ownership, preserving the page ID or ambiguous create state. Never automatically take over an abandoned claim. An operator must verify the writer has stopped and reconcile the remote page before releasing it.
+Persist creation intent before POST, then the returned ID before any PATCH. For a definite no-create rejection, clear only this matching intent with an internal mutation in `weeklyBriefs.ts` using `settings.by_key`. Never clear a saved page ID on a transport error. For ambiguous creation without an ID, report reconciliation required and never blindly create a second page.
 
-On an explicit retry with a pending ID and newly acquired ownership, verify the digest and read the page's children in order using `GET /v1/blocks/{pageId}/children`, following `start_cursor`. Bound reads by expected length plus one and reject non-advancing cursors. Compare the supported block type and joined plain text against the intended prefix, ignoring server-generated IDs. Resume at the first missing block only for an exact prefix. Reject divergent, extra or unreadable content. Do not infer progress from an attempted PATCH alone. Preserve pending state on failure.
+Require the same owner and digest for every progress write, release and finalization. Hold ownership across all remote reads and writes. Release this owner's claim on a settled failure, retaining the page ID or ambiguous create state.
 
-Call `internal.weeklyBriefs.setPublished` only after all writes succeed or the retry confirms the complete page. Pass the expected body digest to that internal mutation. Recompute it from the stored body and compare before finalizing. Also require the matching pending page ID and export digest. Clear the pending setting in the same mutation using its indexed row. Leave visibility and publication timestamps unchanged on failure. An existing completed ID remains a no-op. Return the original result shape.
+For #315, record the intended range before each append. On a caught timeout or lost reply, release the owner but retain the unresolved range. An unresolved range permits inspection only. A retry can acknowledge it if the whole range matches the remote prefix. If any part is missing, require operator confirmation that the request has settled before resending. Do not treat a short prefix as proof of rejection. Never automatically take over an abandoned claim. An operator must verify the writer has stopped and reconcile the remote page before releasing it.
+
+On an explicit retry with a pending ID and newly acquired ownership, verify the digest and read the page's children in order using `GET /v1/blocks/{pageId}/children`, following `start_cursor`. Bound reads by expected length plus one and reject non-advancing cursors. Compare the supported block type and joined plain text against the intended prefix, ignoring server-generated IDs. Resume at the first missing block only for an exact prefix.
+
+All exported blocks are leaves. Reject `has_children: true`, missing child flags, divergent, extra or unreadable content. Never delete a collaborator's additions. Do not infer progress from an attempted PATCH alone. Preserve pending state on failure.
+
+Before calling `internal.weeklyBriefs.setPublished`, read back the entire page using the same paginated comparison. Require the exact ordered list, including the expected count and no extra children. This also applies to a successful create with no appends. A retry that just verified the complete page needs no second read. On mismatch or read failure retain the pending ID and report reconciliation required. This check verifies a snapshot, not an atomic lock against later edits.
+
+Update the 027 export mock to return paginated Notion results on GET with plain text and `has_children: false` for the captured children and assert one create rather than one total request. Keep all text assertions.
+
+Pass the expected body digest to that internal mutation. Recompute it from the stored body and compare before finalizing. Also require the matching pending page ID and export digest. Clear the pending setting in the same mutation using its indexed row. Leave visibility and publication timestamps unchanged on failure. An existing completed ID remains a no-op. Return the original result shape.
 
 **Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. The 101-block action passes. Simulated failure before and after a committed append reuses the same page, with no missing or duplicated blocks. `vp run typecheck:scripts` exits 0.
 
 ### 4. Document recovery and confirm the failure states
 
-In `docs/weekly-notion-recovery.md`, explain how to distinguish a recoverable append from an ambiguous create or edited page. Describe interrupted owners and how to confirm no writer remains. Give the operator the key format, what page content to compare, and when to stop for an approved reconciliation. Do not provide an automatic overwrite or reset command. Include a note that already-truncated linked pages require separate human review.
+In `docs/weekly-notion-recovery.md`, distinguish a confirmed rejection from an unresolved append, ambiguous create or edited page. Describe interrupted owners and how to confirm no writer remains. Give the operator the key format, what page content to compare, and when to stop for an approved reconciliation. Do not provide an automatic overwrite or reset command. Include a note that already-truncated linked pages require separate human review.
 
 **Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. The action never reports success on a partial write. `rg -n 'return blocks\.slice\(0, 100\)' convex/weeklyBriefs.ts convex/weeklyNotion.ts` returns no matches.
 
 ## Test plan
 
-Use the registered action with a fake fetch that records pages and can commit a batch before returning an error. Pause one retry after it reads the pending prefix. Start a second retry and verify it exits busy before calling Notion. Resume the first and assert one append per missing batch, one finalization and exact ordered content. A stale token cannot release or finalize a newer attempt. Cover multi-page prefix reads, a lost append reply, a definite create rejection, an ambiguous create, a changed brief, an edited remote prefix, auth denial, a completed-ID retry and a finalization retry. Assert the number of POSTs, every page ID, ordered text, saved pending state, visibility and `publishedAt`. A retry of a published Turn must make no additional writes. A retry of a complete remote page with pending local state only finalizes the local record. Keep short-page publication and the authored-fence regression green.
+Use the registered action with a fake fetch that records pages and can commit a batch before returning an error. Pause one retry after it reads the pending prefix. Start a second retry and verify it exits busy before calling Notion. Resume the first and assert one append per missing batch, one finalization and exact ordered content. A stale token cannot release or finalize a newer attempt.
+
+Make an initial block disappear between creation and a successful final append. In separate cases add a nested child under an unchanged paragraph before resume and before final verification. Require no finalization, no overwrite and an intact pending ID. Delay a timed-out append's commit until after the next prefix read. Assert no duplicate request and exactly one copy after reconciliation.
+
+Cover multi-page prefix reads, a lost append reply, a definite create rejection, an ambiguous create, a changed brief, an edited remote prefix, auth denial, a completed-ID retry and a finalization retry. Assert the number of POSTs, every page ID, ordered text, saved pending state, visibility and `publishedAt`. A retry of a published Turn must make no additional writes. A retry of a complete remote page with pending local state only finalizes the local record. Keep short-page publication and the authored-fence regression green.
 
 ## Done criteria
 

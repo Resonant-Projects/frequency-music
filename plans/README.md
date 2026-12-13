@@ -34,7 +34,7 @@ These plans cover the twelve selected findings in audit order. Priority describe
 | [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | TODO |
 | [026](./026-normalize-generated-recipes.md) | Return the same recipe protocol that was saved | P1 | S | LOW | none | TODO |
 | [027](./027-preserve-weekly-turn-markdown.md) | Preserve authored Markdown in Weekly Turns | P1 | S | LOW | none | TODO |
-| [028](./028-extract-pasted-transcripts.md) | Run immediate extraction for pasted transcripts | P1 | S | LOW | none | TODO |
+| [028](./028-extract-pasted-transcripts.md) | Run immediate extraction for pasted transcripts | P1 | M | MED | none | TODO |
 | [029](./029-run-web-unit-tests.md) | Run web unit tests locally and in CI | P1 | S | LOW | none | TODO |
 | [030](./030-retry-atlas-connections.md) | Make Atlas Retry restart the active subscription | P2 | S | LOW | [029](./029-run-web-unit-tests.md) | TODO |
 | [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P2 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | TODO |
@@ -58,7 +58,7 @@ Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for
 - **027 before 031.** Store the complete authored body before changing Notion delivery. Both edit `convex/weeklyBriefs.ts`. The later plan consumes the saved body without stripping metadata again.
 - **029 before 030, 034 and 035.** Run the web regression files in CI before changing subscriptions, graph construction or search.
 - **030 and 034** both edit `web/src/routes/zodiac-3d.tsx`. Prefer 030 first and preserve its retry argument when extracting relationship logic. **034 and 035** can proceed independently. One changes atlas relationships and the other removes the palette's reliance on the atlas query.
-- **031** requires approval of single-writer recovery before implementing page retries. **032** starts with a read-budget test. Its proposed Source rank needs approval for writer changes, migration and oversized pages before implementation. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
+- **028** keeps authorization at the public starter and uses an internal action for scheduled work. **031** requires approval of single-writer recovery before implementing page retries. **032** starts with a read-budget test. Its proposed Source rank needs approval for the shared Source projection, writer changes, migration and oversized pages before implementation. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
 
 ### Scope decisions
 

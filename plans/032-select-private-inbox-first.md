@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/inbox.ts convex/schema.ts convex/recipeSchemaFields.ts convex/inboxSelection.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/inbox.ts convex/validators.ts convex/schema.ts convex/recipeSchemaFields.ts convex/inboxSelection.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -84,13 +84,14 @@ Run from the repository root on Node 26. For a newly created worktree, run `pyth
 Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
 
 - `convex/inbox.ts`: existing.
+- `convex/validators.ts`: existing, 21,330 bytes maximum. Change only after step 3 approval.
 - `convex/schema.ts`: existing, 46,799 bytes maximum at planning time.
 - `convex/recipeSchemaFields.ts`: create.
 - `convex/inboxSelection.test.ts`: create.
 
 ### Out of scope and constraints
 
-Preserve `readerQuery`, `ctx.readLimit`, the four statuses, derived actions, preview shapes, `publicSource` projection and service semantics. No unbounded scans, count-cache changes or edits to the Display route. Steps 1 and 2 need only local fixtures. Step 3 requires an approved expansion of the file list to cover the selected writers and migration. This document does not authorize a backfill. The schema has only 30 spare bytes. An index build is a separate operator deployment decision.
+Preserve `readerQuery`, `ctx.readLimit`, the four statuses, derived actions, preview shapes, `publicSource` projection and service semantics. No unbounded scans, count-cache changes or edits to the Display route. Steps 1 and 2 need only local fixtures. Step 3 requires an approved expansion of the file list to cover the selected writers and migration. Approval must also cover the shared projection and its tests. This document does not authorize a backfill. The schema has only 30 spare bytes. An index build is a separate operator deployment decision.
 
 ## Git workflow
 
@@ -114,9 +115,17 @@ Reject a reason-by-reason merge. Prototype a single ordered read with a numeric 
 
 ### 3. Approve the ordering key before switching the reader
 
-The single ordered read requires a derived value kept current by all writers. Inventory inserts, replacements, status changes and updates to `blockedReason`, including ID-only patches. Start with `convex/sources.ts`, `convex/extractInternal.ts:340-346` and `convex/transcriptCapture.ts:137-148`. Bring the writer list, migration and rollback cost to the maintainer. **Stop before production code** until the maintainer approves that scope and the plan names each affected file and test. Do not substitute an incomplete index or a larger sample.
+The single ordered read requires a derived value kept current by all writers. Inventory inserts, replacements, status changes and updates to `blockedReason`, including ID-only patches. Start with `convex/sources.ts`, `convex/extractInternal.ts:340-346` and `convex/transcriptCapture.ts:137-148`.
 
-If approved, move the two recipe validators at `convex/schema.ts:235-253` unchanged to `convex/recipeSchemaFields.ts`, importing and re-exporting them in `schema.ts` to make space. Add optional `inboxRank` and `by_inbox` on `visibility`, `inboxRank`, `updatedAt`. Keep all existing indexes. Maintain the rank in the same transaction as every relevant write, based on the merged row. Clear it when a Source leaves the queue. Do not expose the internal field in any public Source response. Test transitions and legacy rows. Stage writer support first. Require an independently approved, bounded backfill and a zero-mismatch comparison against the reference sort before switching readers. No live operations belong in these steps.
+Include `publicSource` in `convex/validators.ts:65-103` and its tests in the approval request. It strips only `pdfStorageId`. A ranked row would otherwise return an extra field to the strict `sourceReturnValidator`, including on `api.sources.get` and `internal.sourceReads.get`. Bring the writer list, projection, tests, migration and rollback cost to the maintainer. **Stop before production code** until the maintainer approves that scope and the plan names each affected file and test. Do not substitute an incomplete index or a larger sample.
+
+If approved, move the two recipe validators at `convex/schema.ts:235-253` unchanged to `convex/recipeSchemaFields.ts`, importing and re-exporting them in `schema.ts` to make space. Add optional `inboxRank` and `by_inbox` on `visibility`, `inboxRank`, `updatedAt`. Keep all existing indexes. Maintain the rank in the same transaction as every relevant write, based on the merged row. Clear it when a Source leaves the queue. Do not expose the internal field in any public Source response. Test transitions and legacy rows.
+
+Before any ranked writes, extend the generic input and omitted keys of `publicSource` in `convex/validators.ts`. Destructure away both `inboxRank` and `pdfStorageId`. Keep the return validator unchanged. Shorten section dividers to stay within the existing byte limit.
+
+In `convex/inboxSelection.test.ts` round-trip a ranked private PDF through `api.sources.get`, `internal.sourceReads.get` and `api.inbox.list`. Require successful validation, no rank or storage ID in any response and the original values still in storage. Repeat with an unranked row on the get paths. Stage projection and writer support before switching readers.
+
+Require an independently approved, bounded backfill and a zero-mismatch comparison against the reference sort before switching readers. No live operations belong in these steps.
 
 In `convex/inbox.ts` read only private rows with ranks 0 through 5 in ascending index order. Honor `ctx.readLimit`, return immediately for zero and stop before reading the next row once full. Load previews only for selected rows. Preserve next actions and the private PDF projection. Keep the existing reader active until the migration checks pass.
 
@@ -145,7 +154,7 @@ Cover an all-nonprivate queue, signed-in access without a writer role, anonymous
 
 Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
-Stop if an existing schema import would break, writer coverage is incomplete, historical rows would disappear, or the read budget cannot be met. No writer migration or change to the response contract without approval. Keep all size and identity checks.
+Stop if an existing schema import would break, writer coverage is incomplete, historical rows would disappear, or the read budget cannot be met. No projection changes, writer migration or change to the response contract without approval. Keep all size and identity checks.
 
 ## Maintenance notes
 

@@ -2,13 +2,13 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/workflows.ts convex/workflows.test.ts convex/queuedTranscript.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/workflows.ts convex/extract.ts convex/workflows.test.ts convex/queuedTranscript.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
 - **Priority**: P1
-- **Effort**: S
-- **Risk**: LOW
+- **Effort**: M
+- **Risk**: MED
 - **Depends on**: none
 - **Category**: bug
 - **Planned at**: commit `0f37b7ac`, 2026-12-12
@@ -37,6 +37,8 @@ A user pastes a usable YouTube transcript and receives a workflow ID, but the im
       { retry: false },
     );
 ```
+
+A signed-in web submission supplies no service secret. The public starter checks the writer in `convex/workflows.ts:317-336`. The scheduled action cannot rely on that caller's identity. Calling the public action at `convex/extract.ts:98-119` with neither identity nor secret fails its own `requireAuth` check before admission. See `convex/auth.ts:122-199`. A recording action in place of the extraction module would hide this second failure.
 
 Admission already handles archived Sources, both input fields, input hashing, unusable text and duplicate attempts:
 
@@ -83,12 +85,13 @@ Run from the repository root on Node 26. For a newly created worktree, run `pyth
 Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
 
 - `convex/workflows.ts`: existing.
+- `convex/extract.ts`: existing.
 - `convex/workflows.test.ts`: existing.
 - `convex/queuedTranscript.test.ts`: create.
 
 ### Out of scope and constraints
 
-Keep the missing-Source early return and the existing workflow query and action order. Do not change model choices, identity forwarding, generation retries, scheduling, batch size, transcript capture or costs for text rejected at admission. This plan covers transcript-only input. Do not change precedence when both fields exist or copy a transcript over original evidence.
+Keep the missing-Source early return and the existing workflow query and action order. Keep every public writer check. Never pass a human identity or service secret as proof of a queued user's role. Do not change model choices, generation retries, scheduling, batch size, transcript capture or costs for text rejected at admission. Change only the single-Source path shared by manual URL and transcript intake. Keep the batch and full-pipeline definitions intact. Do not change precedence when both fields exist or copy a transcript over original evidence.
 
 ## Git workflow
 
@@ -98,23 +101,35 @@ Use the assigned implementation branch or `advisor/028-extract-pasted-transcript
 
 ### 1. Show where the workflow stops
 
-Import `extractSourceWorkflow` beside the other workflow in `convex/workflows.test.ts`. Call its captured handler with `runQuery` returning a Source with a valid transcript of at least 30 ordinary words, no raw text, and a stable fake ID. Spy on `runAction` and assert the reference via `getFunctionName`, the exact ID, model and inert identity argument, and `{ retry: false }`. Test an ordinary URL row, a missing row and an `ingested` YouTube row with neither field. The latter two must not invoke the action.
+Import `extractSourceWorkflow` beside the other workflow in `convex/workflows.test.ts`. Call its captured handler with `runQuery` returning a Source with a valid transcript of at least 30 ordinary words, no raw text, and a stable fake ID. Spy on `runAction` and assert the reference via `getFunctionName`, the exact ID and model, and `{ retry: false }`. Test an ordinary URL row, a missing row and an `ingested` YouTube row with neither field. The latter two must not invoke the action.
 
-**Verify.** `APP_ENV=test vp test convex/workflows.test.ts convex/shared/sourceText.test.ts`. The transcript test fails with zero calls instead of one. Existing workflow tests still pass.
+**Verify.** `APP_ENV=test vp test convex/workflows.test.ts convex/shared/sourceText.test.ts`. The transcript test fails with zero calls instead of one. Existing workflow tests still pass. Run the registered URL case from step 3 against the old workflow as well. Record the authorization failure separately from the transcript skip. If the test runner propagates identity, use the direct anonymous control in step 3 to model the scheduled boundary.
 
 ### 2. Delegate content validation to admission
 
-In `convex/workflows.ts`, remove only the duplicated raw-text length gate and its misleading message. Retain the lookup and missing-row handling. Return before admission when neither `rawText` nor `transcript` contains non-whitespace text. This is a presence check, not a quality threshold. A direct `startSingleSourceExtraction` call can target an `ingested` video awaiting capture. Admission would set `review_needed` and invalidate capture under `convex/transcriptCapture.ts:23-30,103-110`. Do not change status, version or block reason for an empty Source. Call `api.extract.extractSource` once for a present body, including a transcript alone. Let the existing action's `prepared.skipped` branch at `convex/extract.ts:116` stop invalid input before generation. Do not duplicate `MIN_EXTRACTABLE_WORDS` or introduce another character cutoff. Keep the workflow's success log accurate for skipped results.
+In `convex/extract.ts`, move the code after the public writer check into a private helper shared by `extractSource` and a new `internalAction` named `extractQueuedSource`. Leave the public arguments, `requireAuth`, optional force flag and result validator intact. The internal action accepts only Source ID and optional model, never force, identity or a secret. Use the same default model, admission mutation, skip handling and `executeAttempt`. Only the authorized starter can schedule the new workflow. Keep the existing service and user checks at that starter. Do not read a credential from the environment to impersonate a caller.
+
+In `convex/workflows.ts`, keep the original definition available for existing journals. Use a separately named `extractQueuedSourceWorkflow` for new starts to avoid changing a recorded step reference. Have `startSingleSourceExtraction` call it after `requireAuth`, forwarding only Source ID and model. Retarget the new handler tests to this definition. In the new workflow omit the duplicated raw-text length gate and its misleading message.
+
+Retain the lookup and missing-row handling. Return before admission when neither `rawText` nor `transcript` contains non-whitespace text. This is a presence check, not a quality threshold. A direct `startSingleSourceExtraction` call can target an `ingested` video awaiting capture. Admission would set `review_needed` and invalidate capture under `convex/transcriptCapture.ts:23-30,103-110`. Do not change status, version or block reason for an empty Source.
+
+Call `internal.extract.extractQueuedSource` once with `retry: false` for a present body, including a transcript alone. Let the existing action's `prepared.skipped` branch at `convex/extract.ts:116` stop invalid input before generation. Do not duplicate `MIN_EXTRACTABLE_WORDS` or introduce another character cutoff. Keep the workflow's success log accurate for skipped results.
 
 **Verify.** `APP_ENV=test vp test convex/workflows.test.ts convex/shared/sourceText.test.ts`. The transcript and URL cases invoke the action once, missing and textless rows never do, and a skipped action does not retry. `vp run typecheck:scripts` exits 0.
 
 ### 3. Verify the actual queue entry point offline
 
-Create `convex/queuedTranscript.test.ts`. Use the fake timers, virtual modules and `registerWorkflow(t)` pattern from `convex/components.test.ts:55-94`. Retain the real Source writes, workflow startup and reads. Override `./extract.ts` in the test module map with a recording action matching the production arguments, and `./passages.ts` with an inert `indexSource` internal action accepting `sourceId`. Have the recording action call the real `internal.extractInternal.beginExtraction` with the Source ID and a test model, then stop before generation. Record the new attempt ID and return a synthetic outcome. This verifies the transcript actually entered the prompt without spending on inference. Invoke `api.sources.createFromYouTubeAndQueue` as the system test identity, with a syntactically valid video URL and transcript. Drain scheduled functions, confirm one call for the returned ID, check the stored attempt prompt contains the transcript, then resubmit the same input. Use a different video ID for the blank case.
+Create `convex/queuedTranscript.test.ts`. Use fake timers and `registerWorkflow(t)` as in `convex/components.test.ts:55-94`. Keep the real auth, Source, workflow, extraction and attempt modules. Stub only external work: use an inert passage indexer and mock `generateJson` in `./llmNode` with a valid summary and empty claims, parameters, topics and open questions. Assert no network traffic.
+
+Seed a collaborator as in `convex/decisionSignerRuntime.test.ts:48-54`. As that user, submit a valid video URL and pasted transcript through `api.sources.createFromYouTubeAndQueue` without a bypass argument. Drain scheduled functions from the base test instance. Check the workflow completed, the attempt prompt contains the transcript and the Source creator is the collaborator. Repeat the input, then submit a blank transcript under a different video ID.
+
+In a fresh fixture also exercise `api.sources.createFromUrlAndQueue` with usable text.
+
+Exercise the real public `api.extract.extractSource` on a separate ready Source. An anonymous call without a secret must fail before admission. A collaborator must reach the mocked provider. Require anonymous and follower calls to the queue and starter to fail without paid work. Test the internal action with no user identity on another ready Source, even if the test scheduler inherits identity. Check the internal function is absent from the public API type, not by probing the runtime proxy. Keep an authorized service case using only inert test configuration.
 
 Separately start `api.workflows.startSingleSourceExtraction` on a textless `ingested` video as an authorized test identity. Drain the workflow and verify no action, attempt or Source mutation. Reuse the run and video patterns in `convex/transcriptCapture.test.ts:10-40`. Submit a valid `captured` result to `internal.transcriptCapture.recordTranscriptCapture` with the original `expectedUpdatedAt` and a test model. Assert `updated: true`, retained transcript and `text_ready` status.
 
-**Verify.** `APP_ENV=test vp test convex/workflows.test.ts convex/queuedTranscript.test.ts convex/shared/sourceText.test.ts`. The first result reports `queued: true` with a workflow ID. The duplicate and a blank submission report `queued: false`. Exactly one pending attempt exists for the original Source, and the recorded call count remains one.
+**Verify.** `APP_ENV=test vp test convex/workflows.test.ts convex/queuedTranscript.test.ts convex/shared/sourceText.test.ts`. The first result reports `queued: true` with a workflow ID. The duplicate and a blank submission report `queued: false`. Exactly one completed attempt exists for the original Source. The provider mock ran once for it. The URL control also completes once.
 
 ## Test plan
 
@@ -131,7 +146,7 @@ The workflow and queue tests must preserve pending capture. Run `APP_ENV=test vp
 
 Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
-Stop if the actual deployment contract requires replaying a different workflow step order, if the queue fixture invokes generation or embedding, or if the failing example contains both a description and a transcript. Mixed-input precedence needs a separate decision covering hashing, passage indexing and extraction together.
+Stop if the actual deployment contract requires replaying a different workflow step order, if the queue fixture reaches a real provider or bypasses the public writer check, or if the failing example contains both a description and a transcript. Mixed-input precedence needs a separate decision covering hashing, passage indexing and extraction together.
 
 ## Maintenance notes
 
