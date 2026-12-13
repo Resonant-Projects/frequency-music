@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- package.json web/package.json .github/workflows/ci.yml scripts/workflow-hardening.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat d673fafa..HEAD -- package.json web/package.json .github/workflows/ci.yml scripts/workflow-hardening.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -12,6 +12,7 @@
 - **Depends on**: none
 - **Category**: tests
 - **Planned at**: commit `0f37b7ac`, 2026-12-12
+- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
 - **Initial status**: TODO. The index tracks execution.
 
 ## Why this matters
@@ -36,7 +37,7 @@ Root `package.json:16-27` chains the root, harness, agent and media suites but h
 
 The web job runs in `web/` and goes straight from typechecking to bundling:
 
-`.github/workflows/ci.yml:83-90`
+`.github/workflows/ci.yml:91-98`
 
 ```yaml
       - run: bun audit

@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- web/src/integrations/convex/query.ts web/src/integrations/convex/query.test.ts web/src/routes/zodiac-3d.tsx web/src/lib/atlas-queries.ts plans/README.md` and `git status --short` first. Confirm 029 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat d673fafa..HEAD -- web/src/integrations/convex/query.ts web/src/integrations/convex/query.test.ts web/src/routes/zodiac-3d.tsx web/src/lib/atlas-queries.ts plans/README.md` and `git status --short` first. Confirm 029 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -12,6 +12,7 @@
 - **Depends on**: [029](./029-run-web-unit-tests.md)
 - **Category**: bug
 - **Planned at**: commit `0f37b7ac`, 2026-12-12
+- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
 - **Initial status**: TODO. The index tracks execution.
 
 ## Why this matters
@@ -20,9 +21,9 @@ The atlas shows Retry after a connection query fails. Clicking it recomputes the
 
 ## Current state
 
-`web/src/routes/zodiac-3d.tsx:149-163,608-617` reads a counter inside each argument accessor. Only one of the concept and research queries is active. The button increments the counter:
+`web/src/routes/zodiac-3d.tsx:153-167,610-621` reads a counter inside each argument accessor. Only one of the concept and research queries is active. The button increments the counter:
 
-`web/src/routes/zodiac-3d.tsx:149-156`
+`web/src/routes/zodiac-3d.tsx:153-160`
 
 ```tsx
   const [retry, setRetry] = createSignal(0);
@@ -35,7 +36,7 @@ The atlas shows Retry after a connection query fails. Clicking it recomputes the
   });
 ```
 
-`web/src/routes/zodiac-3d.tsx:611-616`
+`web/src/routes/zodiac-3d.tsx:613-618`
 
 ```tsx
                             <button
@@ -100,7 +101,7 @@ Only modify the files below and your status row in `plans/README.md`. All other 
 
 ### Out of scope and constraints
 
-Keep `createQuery`, `sameQueryArgs`, `QueryStatus`, existing two-argument callers, the Convex endpoints and backend validators unchanged. Do not put a nonce in query arguments. Keep the button, alert, keyboard behavior, selection history and non-WebGL support. The route already occupies its entire 25,027-byte allowance.
+Keep `createQuery`, `sameQueryArgs`, `QueryStatus`, existing two-argument callers, the Convex endpoints and backend validators unchanged. Do not put a nonce in query arguments. Keep the button, alert, keyboard behavior, selection history and non-WebGL support. The route uses 24,870 of its 25,027 bytes. Preserve the live `hasAtlasMention` queries and identity reset added in #321 at `web/src/routes/zodiac-3d.tsx:178-232`.
 
 ## Git workflow
 
@@ -122,7 +123,7 @@ Add an optional third `refresh?: () => unknown` parameter to `createQueryWithSta
 
 ### 3. Wire the two inspector queries
 
-Remove both `retry();` reads from the route argument functions. Pass `retry` as the third argument to both status queries. Keep `selectedError()` and the button's increment. The skipped query must not make a request. If formatting increases the file size, move both query declarations into `web/src/lib/atlas-queries.ts` as a small typed Solid helper that receives the selected accessor and the retry accessor. Prefer that extraction over compressing markup.
+Remove both `retry();` reads from the route argument functions. Pass `retry` only to `detailQ` and `relationsQ` as the third argument. Keep `selectedError()` and the button's increment. The skipped query must not make a request. If formatting increases the file size, move both query declarations into `web/src/lib/atlas-queries.ts` as a small typed Solid helper that receives the selected accessor and the retry accessor. Prefer that extraction over compressing markup.
 
 **Verify.** `(cd web && APP_ENV=test vp test --environment node src/integrations/convex/query.test.ts src/lib/query-args.test.ts)`. `vp run typecheck:web` exits 0. `wc -c web/src/routes/zodiac-3d.tsx` is at most 25,027. `rg -n 'retry\(\);' web/src/routes/zodiac-3d.tsx` finds no stale reads.
 

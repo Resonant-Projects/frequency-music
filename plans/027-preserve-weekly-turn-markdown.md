@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/weeklyBriefs.ts convex/briefMetadata.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat d673fafa..HEAD -- convex/weeklyBriefs.ts convex/shared/weeklyMetadataFooter.ts convex/weeklyNotion.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -12,31 +12,20 @@
 - **Depends on**: none
 - **Category**: bug
 - **Planned at**: commit `0f37b7ac`, 2026-12-12
-- **Initial status**: TODO. The index tracks execution.
+- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
+- **Status**: IN PROGRESS. [#321](https://github.com/Resonant-Projects/frequency-music/pull/321) fixed generation. Notion export still drops examples.
 
 ## Why this matters
 
-A Weekly Turn that includes a fenced rhythm example, a listening result and final JSON metadata can be saved with only the title left. The parser takes metadata from the first matching JSON example and strips text with a different expression. Publication can strip a second section from an edited body.
+The editor can show the full Weekly Turn while the published page loses a rhythm example and the listening notes that follow it. The exporter treats saved Markdown as if it still contained a model response footer.
 
 ## Current state
 
-`convex/weeklyBriefs.ts:352-363` asks for a final JSON block containing `todo` and `studioPrompts`. The generated body is saved as `parsed.cleanBodyMd` at line 944. These two independent matches can span different blocks:
+**Completed in #321.** `convex/shared/weeklyMetadataFooter.ts:4-16` identifies the final top-level JSON fence. `parseBriefResponse` in `convex/weeklyBriefs.ts:398-440` removes it only when it supplies a supported todo or prompt. The parser tests cover list examples and inline code. On December 13 the two existing Weekly Turn suites passed all 14 tests with `APP_ENV=test vp test convex/weeklyBriefs.test.ts harness/weeklyBriefs.harness.test.ts`.
 
-`convex/weeklyBriefs.ts:397-405`
+**Remaining loss.** `publishToNotion` passes the stored `brief.bodyMd` to the converter at `convex/weeklyBriefs.ts:1197`. Running the converter offline on a heading followed by a fenced example produced just the heading. With two examples, it also lost the intervening listening result. The expression below can match the first opener through the last closer.
 
-````ts
-export function parseBriefResponse(text: string): ParsedBriefMetadata {
-  let todo: string[] = [];
-  let studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
-
-  const jsonMatch = text.match(/```json\s*(\{[\s\S]*?\})\s*```/);
-  if (jsonMatch) {
-    try {
-      const parsed = JSON.parse(jsonMatch[1] ?? "{}") as {
-        todo?: unknown;
-````
-
-`convex/weeklyBriefs.ts:1038-1049`
+`convex/weeklyBriefs.ts:1032-1043`
 
 ````ts
 function stripTrailingFencedBlock(md: string): string {
@@ -53,19 +42,7 @@ function markdownToNotionBlocks(md: string): NotionBlock[] {
   const lines = stripTrailingFencedBlock(md).split("\n");
 ````
 
-The existing `convex/weeklyBriefs.test.ts:17-40` checks a single metadata block. Preserve its normalized todo and prompt defaults:
-
-`convex/weeklyBriefs.test.ts:33-39`
-
-```ts
-    const parsed = parseBriefResponse(response);
-
-    expect(parsed.todo).toEqual(["Try branch A", "Print comparison bounce"]);
-    expect(parsed.studioPrompts.tenMinuteMd).toBe("Ten minute prompt");
-    expect(parsed.studioPrompts.thirtyMinuteMd).toBe("Thirty minute prompt");
-    expect(parsed.studioPrompts.ninetyMinuteMd).toBe("Ninety minute prompt");
-    expect(parsed.cleanBodyMd).toBe("# Week of March 26\n\nResearch summary.");
-```
+Deleting the strip alone would still let the prose formatter trim examples and turn their contents into headings or bullets at `convex/weeklyBriefs.ts:1046-1126`. Plan 031 separately covers the 100-block limit.
 
 ## Commands you will need
 
@@ -85,59 +62,51 @@ Run from the repository root on Node 26. For a newly created worktree, run `pyth
 Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
 
 - `convex/weeklyBriefs.ts`: existing, 38,687 bytes maximum at planning time.
-- `convex/briefMetadata.ts`: create.
-- `convex/weeklyBriefs.test.ts`: existing.
+- `convex/weeklyNotion.ts`: create a pure converter module without registered functions.
 - `convex/briefMarkdownExport.test.ts`: create.
 
 ### Out of scope and constraints
 
-Only recognize the model's terminal metadata during generation. Treat the saved body, including human edits, as Markdown at export. Preserve the public parser export, the prompt, the recency gate, edit captures, text-only weekly delivery and Notion request limits. Do not rewrite historical rows, add a Markdown dependency or change prose formatting.
+Leave generation, the footer helper and parser tests unchanged. Treat the saved body, including human edits, as Markdown at export. Preserve the public parser export, the prompt, the recency gate, edit captures, text-only weekly delivery and Notion request limits. Do not rewrite historical rows, add a Markdown dependency or change prose formatting.
 
 ## Git workflow
 
-Use the assigned implementation branch or `advisor/027-preserve-weekly-turn-markdown`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(convex): preserve authored Markdown in Weekly Turns`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
+Use the assigned implementation branch or `advisor/027-preserve-weekly-turn-markdown`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(convex): preserve fenced examples in Weekly Turn exports`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
 
 ## Steps
 
-### 1. Capture a minimal loss case
+### 1. Reproduce the loss at publication
 
-In `convex/weeklyBriefs.test.ts`, join lines with LF: a title, an opening three-backtick `text` line, `beat 1`, its closing fence, `## Listening result`, `The rhythm changed.`, then a fenced JSON object with `todo: ["Listen again"]`. Compare the entire retained body to the original prefix, not just the heading. Add an earlier JSON example with a different todo to prove the last block supplies both decisions. In a separate fixture, open a three-backtick `text` block, write a literal three-backtick `json` line and `{"todo":["Example only"]}`, then close the text block with one bare fence. Expect the entire example including its closing fence and the default metadata.
+Create `convex/briefMarkdownExport.test.ts`. Use `convexTest(schema, modules)` to insert an edited private brief. Provide inert configuration, intercept every fetch and call `api.weeklyBriefs.publishToNotion` as a test writer. Capture the request body, return a fake page ID and restore stubs after each test.
 
-**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts harness/weeklyBriefs.harness.test.ts`. Only new cases fail. On the first fixture the old body is just the title.
+Start with `# Week`, a blank line and a terminal three-backtick text fence containing `# Set the tempo`, a blank line, `- beat` and `* accent`. Assert the heading and one literal paragraph whose joined rich text equals the complete fenced example. Repeat with two examples separated by `## Listening result` and `The rhythm changed.`. Make the second example a JSON fence containing a todo. Check all blocks in order. Saved JSON is authored text, even at the end.
 
-### 2. Split the terminal block once
+**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts harness/weeklyBriefs.harness.test.ts`. The new cases receive only the Week heading. The existing suites pass.
 
-Create `convex/briefMetadata.ts` as a pure helper. Scan lines in order and track the open fence's character and length. Recognize backtick and tilde fences of at least three characters with up to three spaces relative to the current container. For a list, track the content column from each marker and its following padding. Match continuation lines against that column, including nested items, before applying the three-space rule. Leave the list when a new block dedents out of it. Close a list-contained span at its container boundary if the item ends without a closer. Never strip indentation from the saved slice. For example, four spaces after a line containing `- item` leave two spaces relative to that item.
+### 2. Preserve literal spans during conversion
 
-A backtick opener cannot have backticks in its info string. Close only on a matching run at least as long, with up to three container-relative spaces and only spaces or tabs after it. Ignore that whitespace for recognition only. Inside a fence, treat a labelled opener as example content.
+Move `NotionRichText`, `NotionBlock`, `chunkText` and `markdownToNotionBlocks` into `convex/weeklyNotion.ts`. Import the converter in `weeklyBriefs.ts`. Delete `stripTrailingFencedBlock` and perform no metadata detection on the saved body.
 
-Reserve metadata for a top-level three-backtick `json` opener at column zero outside any fence, paired with its own closing fence on the final nonblank line. A list marker, quote prefix, tab or even one leading space excludes an opener from metadata. Still track indented examples as fenced content. If the producer indents what looks like a footer, keep it as authored text rather than guessing. Keep the original offsets for slicing. Handle LF and CRLF while preserving original body bytes apart from the existing final `trimEnd`. Parse that one payload once. Recognize a non-array object with a supported todo or prompt field. If missing, unrelated, malformed or ambiguous, return the entire trimmed input and defaults. Do not choose an earlier example instead.
+Separate fenced blocks from prose before formatting. Use the existing Markdown lexer for block recognition where practical. Read the original source slices to preserve indentation, delimiters, trailing spaces, blank lines and line endings. Token text alone loses formatting. For list items, account for the marker and padding before testing the fence indentation. End an unterminated span at its container boundary or end of input.
 
-Keep the existing per-field parsing in `parseBriefResponse`, including a string todo, string arrays and each studio prompt fallback. Use the split result for both the values and `cleanBodyMd`. Delete `stripTrailingFencedBlock`.
+Flush preceding prose and emit the fenced span as literal paragraphs. Split rich text into pieces of at most 2,000 UTF-16 units without breaking a surrogate pair. Group at most 100 pieces per paragraph with no inserted separators. Resume the existing prose conversion after the fence. Keep the single request and 100-block cap until 031.
 
-In `markdownToNotionBlocks`, consume the saved Markdown directly, without a second metadata pass. Reuse the scan in `briefMetadata.ts` to separate prose and fenced spans at export. Flush the prose buffer before a fence. Emit each fenced span as literal paragraphs, including delimiters, indentation, blank lines and any unterminated remainder. Keep each `chunkText` piece within 2,000 UTF-16 units without breaking a surrogate pair. Group at most 100 pieces per paragraph. Do not add separators or run heading or bullet parsing on those paragraphs. Resume existing conversion for prose after the fence. Keep the 100-block limit until 031. If necessary to meet the size limit, move the pure metadata field parsing to `briefMetadata.ts` and keep the exported wrapper in `weeklyBriefs.ts`.
+**Verify.** `APP_ENV=test vp test convex/briefMarkdownExport.test.ts` passes both cases with one mocked page creation each. `rg -n 'stripTrailingFencedBlock' convex/weeklyBriefs.ts convex/weeklyNotion.ts` finds no matches. `vp run typecheck:scripts` exits 0.
 
-**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts harness/weeklyBriefs.harness.test.ts`. All parser cases pass. `rg -n 'stripTrailingFencedBlock|const jsonMatch' convex/weeklyBriefs.ts` returns no matches.
+### 3. Check boundaries and formatting
 
-### 3. Check the publication boundary
+After `- item`, indent an opening fence, heading, blank line, bullet and matching closer by four spaces. Compare the literal span including indentation and confirm that a dedented heading converts normally. Check ordinary bullets outside the example. Exercise a 200,001-letter ASCII span and an emoji crossing the chunk boundary. Reassemble each span from all its paragraphs and compare it with the input.
 
-Add `convex/briefMarkdownExport.test.ts`. Use `convexTest(schema, modules)` to insert an edited private brief, stub configuration with inert test values and replace `fetch` before invoking `api.weeklyBriefs.publishToNotion` as the system test identity. Capture the request body and return a fake page ID. Put `# Set the tempo`, a blank line, `- beat` and `* accent` in a terminal fenced example. Join the emitted paragraph's rich text and assert exact equality with the example including markers and fences. Confirm those lines produced no heading or list blocks and that ordinary headings and bullets outside an earlier fence still convert.
-
-Repeat after `- item` with a four-space-indented opening fence, heading, blank line, bullet and matching closer. Compare the emitted span exactly, including the four spaces. Follow it with a dedented heading that must convert normally.
-
-Test a fenced span containing 200,001 ASCII letters. Require multiple paragraphs, each with at most 100 rich-text entries, and exact reconstruction by concatenation. Include an emoji crossing the 2,000-unit boundary. Restore stubs after each test. Use the single-page path only.
-
-**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts harness/weeklyBriefs.harness.test.ts`. All three suites pass, with exactly one mocked page request in the export case. `vp run typecheck:scripts` exits 0.
+**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts harness/weeklyBriefs.harness.test.ts` passes. The long example spans multiple paragraphs within the rich-text limits. No fixture needs a second page request.
 
 ## Test plan
 
-Extend the existing parser suite with a single valid block, multiple examples, a final non-JSON fence, unrelated JSON, malformed metadata, incomplete fences, JSON examples inside text, tilde and four-backtick fences, trailing prose, whitespace, CRLF and an empty prefix. For #310, end a list item with a two-space-indented JSON fence containing `{"todo":["Example"]}`. With no footer, expect the entire trimmed input and defaults. Repeat with a separate column-zero footer and require only its todo. Close an earlier text example with spaces and a tab after the fence, then add prose and the real footer. Require the footer values and preserve the example, including the internal trailing whitespace. Preserve earlier Markdown exactly.
-
-For #317, put a three-backtick inline code span closed on the same line before a real footer. Preserve that line and read the footer. Cover string and array todos and partial studio prompts. Keep the export test independent of block batch size.
+Include CRLF, tilde fences, a longer closing run with trailing whitespace, literal shorter runs, an unterminated example and an inline backtick span before an ordinary heading. Assert exact example content and the surrounding block types. Keep the tests independent of future page batching.
 
 ## Done criteria
 
-- [ ] The multiple-fence fixture retains the full prefix. Metadata comes from the final block alone, and saved examples survive export.
+- [x] Generation preserves examples and extracts the supported terminal footer in #321.
+- [ ] Export preserves the full examples, intervening prose and ordinary formatting in the mocked page request.
 - [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
 - [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
 - [ ] Update the 027 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
@@ -146,8 +115,8 @@ For #317, put a three-backtick inline code span closed on the same line before a
 
 Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
-Stop if an active producer requires unlabelled metadata removal, if another consumer relies on stripping saved examples, or if mocked publication cannot be isolated. Never discard uncertain text to make a test pass.
+Stop if another consumer relies on stripping saved examples or if mocked publication cannot be isolated. Never discard uncertain text to make a test pass.
 
 ## Maintenance notes
 
-Update the prompt contract and the split tests together. This change cannot restore already truncated Turns. Keep `markdownToNotionBlocks` free of prompt parsing when publication is split into batches.
+The generation parser owns the footer contract. Export cannot restore already truncated Turns. Keep `markdownToNotionBlocks` free of prompt parsing when publication is split into batches.

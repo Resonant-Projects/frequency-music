@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/weeklyNotion.test.ts convex/briefMarkdownExport.test.ts docs/weekly-notion-recovery.md plans/README.md` and `git status --short` first. Confirm 027 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat d673fafa..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/weeklyNotion.test.ts convex/briefMarkdownExport.test.ts docs/weekly-notion-recovery.md plans/README.md` and `git status --short` first. Confirm 027 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -12,6 +12,7 @@
 - **Depends on**: [027](./027-preserve-weekly-turn-markdown.md)
 - **Category**: bug
 - **Planned at**: commit `0f37b7ac`, 2026-12-12
+- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
 - **Initial status**: TODO. The index tracks execution.
 
 ## Why this matters
@@ -20,9 +21,9 @@ The Notion converter returns only the first 100 blocks. A successful page creati
 
 ## Current state
 
-`convex/weeklyBriefs.ts:1019-1138` converts headings, bullets and paragraphs and chunks rich text. Its last line drops the rest of the document:
+`convex/weeklyBriefs.ts:1013-1132` converts headings, bullets and paragraphs and chunks rich text. An offline conversion of 101 numbered headings returned only 100. Plan 027 moves this converter to `convex/weeklyNotion.ts` and retains the cap.
 
-`convex/weeklyBriefs.ts:1134-1138`
+`convex/weeklyBriefs.ts:1128-1132`
 
 ```ts
   flushBuffer();
@@ -32,7 +33,7 @@ The Notion converter returns only the first 100 blocks. A successful page creati
 }
 ```
 
-`convex/weeklyBriefs.ts:1172-1175`
+`convex/weeklyBriefs.ts:1166-1169`
 
 ```ts
     if (!brief) throw new Error("Brief not found");
@@ -41,7 +42,7 @@ The Notion converter returns only the first 100 blocks. A successful page creati
     }
 ```
 
-`convex/weeklyBriefs.ts:1212-1218`
+`convex/weeklyBriefs.ts:1206-1212`
 
 ```ts
     const page = (await response.json()) as { id: string; url?: string };
@@ -91,14 +92,14 @@ Run from the repository root on Node 26. For a newly created worktree, run `pyth
 Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
 
 - `convex/weeklyBriefs.ts`: existing, 38,687 bytes maximum at planning time.
-- `convex/weeklyNotion.ts`: create.
+- `convex/weeklyNotion.ts`: existing after 027, extend the converter and add delivery helpers.
 - `convex/weeklyNotion.test.ts`: create.
 - `convex/briefMarkdownExport.test.ts`: existing after 027, adapt the mock for read-back.
 - `docs/weekly-notion-recovery.md`: create.
 
 ### Out of scope and constraints
 
-Requires the saved-Markdown fix in 027. Do not strip metadata again. Do not change the independent `publish` mutation, public action signature, approvals, credentials, weekly schedule, audio or Notion database properties. Do not patch old published pages, delete external content, automatically retry an uncertain create, or claim a remote draft is invisible to Notion collaborators.
+Requires the export fix in 027. The generation fix in #321 leaves export unchanged. Do not strip metadata again. Do not change the independent `publish` mutation, public action signature, approvals, credentials, weekly schedule, audio or Notion database properties. Do not patch old published pages, delete external content, automatically retry an uncertain create, or claim a remote draft is invisible to Notion collaborators.
 
 ## Git workflow
 
@@ -114,7 +115,7 @@ Create `convex/weeklyNotion.test.ts`. Seed a private Turn with 101 numbered head
 
 ### 2. Separate complete conversion from bounded delivery
 
-Move `NotionRichText`, `NotionBlock`, `chunkText` and `markdownToNotionBlocks` to `convex/weeklyNotion.ts`, a helper with no registered functions. Return all blocks. Put the page and child request helpers there too. Preserve the page parent, title, date, model and auth headers.
+In `convex/weeklyNotion.ts`, make `markdownToNotionBlocks` return all blocks. Add page and child request helpers without registering Convex functions. Preserve the page parent, title, date, model and auth headers.
 
 Pack ordered children into `POST /v1/pages`, then sequential `PATCH /v1/blocks/{pageId}/children` calls. Use at most 100 blocks and a conservative 500,000 bytes per request. Measure the UTF-8 bytes of the exact JSON string sent, including escaping, the create properties or the append envelope. Check each rich-text array has at most 100 entries.
 
@@ -122,7 +123,7 @@ Preflight the entire delivery before creating a page. If the first block fits on
 
 Add helper tests for 0, 1, 99, 100, 101, 200 and 201 blocks. For short blocks verify `201` produces ordered sizes `100,100,1`. Follow 100 short headings with 100 headings of 1,500 emoji each. Require multiple appends, bounded byte lengths and exact ordered text. Test escaped strings, the larger create envelope and an impossible single block with zero calls.
 
-Import the moved converter in `weeklyBriefs.ts` so it still typechecks. Keep this intermediate change local. Wire the complete delivery path in step 3 before committing.
+Keep this intermediate change local. Wire the complete delivery path in step 3 before committing.
 
 **Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts -t 'batch boundaries'` passes the new helper group named `batch boundaries`. `vp run typecheck:scripts` exits 0.
 

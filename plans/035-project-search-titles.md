@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/searchTitles.ts convex/_generated/api.d.ts harness/modules.ts harness/searchTitles.harness.test.ts web/src/components/site-search-results.tsx web/src/lib/search-titles.ts web/src/lib/search-titles.test.ts plans/README.md` and `git status --short` first. Confirm 029 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat d673fafa..HEAD -- convex/searchTitles.ts convex/_generated/api.d.ts harness/modules.ts harness/searchTitles.harness.test.ts web/src/components/site-search-results.tsx web/src/lib/search-titles.ts web/src/lib/search-titles.test.ts plans/README.md` and `git status --short` first. Confirm 029 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -12,6 +12,7 @@
 - **Depends on**: [029](./029-run-web-unit-tests.md)
 - **Category**: perf
 - **Planned at**: commit `0f37b7ac`, 2026-12-12
+- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
 - **Initial status**: TODO. The index tracks execution.
 
 ## Why this matters
@@ -37,7 +38,7 @@ After two characters the global palette subscribes to an atlas query and a full 
   );
 ```
 
-`convex/dashboard.ts:568-573`
+`convex/dashboard.ts:577-582`
 
 ```ts
     const [sources, extractions, hypotheses, recipes] = await Promise.all([
@@ -48,9 +49,9 @@ After two characters the global palette subscribes to an atlas query and a full 
     ]);
 ```
 
-`convex/dashboard.ts:581-596` then reads mention edges per Source. `convex/compositions.ts:43-56` returns full records newest first. Preserve the exact extraction title fallback in `web/src/lib/knowledge-atlas.ts`:
+`convex/dashboard.ts:583-586` calls `sourceMentionNames` for every sampled Source. The indexed edge lookup now lives in `convex/atlasMentionRelations.ts:6-17`. `convex/compositions.ts:43-56` returns full records newest first. Preserve the exact extraction title fallback in `web/src/lib/knowledge-atlas.ts`:
 
-`web/src/lib/knowledge-atlas.ts:125-133`
+`web/src/lib/knowledge-atlas.ts:133-141`
 
 ```ts
   for (const extraction of pipeline?.extractions ?? []) {
@@ -122,7 +123,7 @@ Use the assigned implementation branch or `advisor/035-project-search-titles`. K
 
 ### 1. Pin the current title and navigation rules
 
-Create `web/src/lib/search-titles.test.ts` using the fixture pattern in `web/src/lib/knowledge-atlas.test.ts:17-45`. Build the expected records with the existing `buildAtlas`, including the static domain nodes, and assert explicit IDs, title strings, kinds, statuses and order. Cover a missing Source, an untitled sampled Source and a title containing punctuation. Pin the empty-topic fallback `Extraction: research claims` and the sampled untitled fallback `Extraction: Untitled source`. Test a term shared by a domain and a concept, a concept returned without a title match, and duplicate titles with distinct IDs. Keep all returned concepts and only title matches for other kinds. Sort title matches first, preserving input order within ties, then cap at 40. Check that the domain still appears before a matching concept, even when the research subscription has not resolved.
+Create `web/src/lib/search-titles.test.ts` using the fixture pattern in `web/src/lib/knowledge-atlas.test.ts:17-45`. Include `canShowMentions` in sampled Source fixtures for the current Atlas contract. Omit that flag from search results. Build the expected records with the existing `buildAtlas`, including the static domain nodes, and assert explicit IDs, title strings, kinds, statuses and order. Cover a missing Source, an untitled sampled Source and a title containing punctuation. Pin the empty-topic fallback `Extraction: research claims` and the sampled untitled fallback `Extraction: Untitled source`. Test a term shared by a domain and a concept, a concept returned without a title match, and duplicate titles with distinct IDs. Keep all returned concepts and only title matches for other kinds. Sort title matches first, preserving input order within ties, then cap at 40. Check that the domain still appears before a matching concept, even when the research subscription has not resolved.
 
 **Verify.** `(cd web && APP_ENV=test vp test --environment node src/lib/search-titles.test.ts)` passes against the existing graph builder without importing UI or starting WebGL.
 
