@@ -49,7 +49,7 @@ The schema has separate status and visibility indexes.
     .index("by_visibility_updatedAt", ["visibility", "updatedAt"])
 ```
 
-`convex/shared/statuses.ts:19-30` defines the complete finite set of blocked reasons. `convex/readerQuery.ts` clamps signed-in readers while leaving the service's chosen limit intact. The eight reasons and two tied statuses make a merge of full Source documents unsafe. At limit one it can read 16 large documents before choosing even one result. `convex/shared/domainMappings.ts:9-14` records a 16 MiB read budget. `convex/extractions.ts:140-159` may read two more documents for each preview. The existing extraction merge illustrates why both row and byte counts matter:
+`convex/shared/statuses.ts:19-30` defines the complete finite set of blocked reasons. `convex/readerQuery.ts` clamps signed-in readers while leaving the service's chosen limit intact. At limit one, the current query reads at most eight Sources across four statuses, two per status. Step 2 evaluates a different algorithm. A separate stream per blocked reason and status would need up to 16 first rows to compare the two tied statuses across eight reasons. `convex/shared/domainMappings.ts:9-14` records a 16 MiB read budget. `convex/extractions.ts:140-159` may read two more documents for each preview. The existing extraction merge illustrates why both row and byte counts matter:
 
 `convex/extractions.ts:83-92`
 
@@ -107,11 +107,13 @@ In `convex/inboxSelection.test.ts` use `convexTest(schema, modules)` and `t.with
 
 ### 2. Prove the byte bound before changing the schema
 
-In `convex/inboxSelection.test.ts`, model both tied statuses with one private Source per reason. Use 1,025,000 ASCII body bytes per Source and a 600,000-byte current extraction. The bodies alone would cost 17,000,000 bytes with a 16-head merge and a preview. Measure the full documents with `getDocumentSize` from `convex/values`, not the serialized preview. Include the legacy extraction candidate when present. Use a test reader rather than relying on the local test database to enforce production limits.
+In `convex/inboxSelection.test.ts`, seed only `extracted` and `review_needed` with one private Source per blocked reason in each. Use 1,025,000 ASCII body bytes per Source and a 600,000-byte current extraction for the oldest row. At limit one the existing query reads four Sources in this fixture, two from each populated status. Its Source bodies total 4,100,000 bytes. Even with all four statuses populated, the current limit-one maximum is eight Source bodies totaling 8,200,000 bytes at this size.
+
+Separately model the rejected alternative with a test reader. Open one stream per (status, reason) pair and explicitly charge the first full Source from each before choosing the oldest. The 16 Source bodies total 16,400,000 bytes. Reading the winner's extraction brings the payload to 17,000,000 bytes, above 16,777,216 bytes. Count each full document with `getDocumentSize` from `convex/values`, including the legacy extraction candidate when present. Keep the totals for each algorithm separate. The test reader measures the budget locally.
 
 Reject a reason-by-reason merge. Prototype a single ordered read with a numeric rank derived from the existing comparator. Use 0, 1 and 2 for blocked `ingested`, `text_ready` and the two tied statuses respectively. Add 3 for unblocked rows. Omit ineligible statuses. Sort private rows by rank, `updatedAt`, then creation order and ID. With limit one, charge only the first Source and its preview candidates. Compare its ID against the full reference sort.
 
-**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts -t 'byte budget'` passes the fixture named `byte budget`. Assert the rejected merge exceeds 16 MiB, the ordered read including both preview candidates stays below 4 MiB and the oldest eligible ID wins. The two initial regressions still fail until step 3.
+**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts -t 'byte budget'` passes the fixture named `byte budget`. Assert four Source reads for the current query on the two-status fixture, 16 for the rejected merge and one for the ranked lookup. Only the rejected merge exceeds 16 MiB here. The ranked lookup including both preview candidates stays below 4 MiB and returns the oldest eligible ID. The two initial regressions still fail until step 3.
 
 ### 3. Approve the ordering key before switching the reader
 
@@ -135,7 +137,7 @@ In `convex/inbox.ts` read only private rows with ranks 0 through 5 in ascending 
 
 Compare exact IDs against the reference sort at limits 1, 3 and 24. Include timestamp ties, archived rows, absent reasons and both tied statuses. Instrument every Source read and use the `currentExtractions(...).first(recordRead)` callback to count **both** candidate reads. Include auth overhead and response bytes in separate totals. Verify one Source read per selected row and no unused partition heads.
 
-An ordered index cannot make 24 near-limit articles fit in one query. Test this separately from the limit-one regression. If the requested rows and their previews cannot fit, stop for an approved pagination or summary contract before rollout. Do not truncate the queue, drop previews, reduce the service limit or report an empty inbox on overflow.
+An ordered index cannot make 24 near-limit articles fit in one query. Test this separately from the limit-one comparison. If the requested rows and their previews cannot fit, stop for an approved pagination or summary contract before rollout. Do not truncate the queue, drop previews, reduce the service limit or report an empty inbox on overflow.
 
 **Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts` and `APP_ENV=test vp test convex/pdfCapture.test.ts convex/pdfCaptureLifecycle.test.ts` pass. Record byte totals and the oversized-page decision, not wall-clock timing.
 

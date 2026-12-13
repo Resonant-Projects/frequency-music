@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/workflows.ts convex/extract.ts convex/extractInternal.ts convex/shared/sourceText.ts convex/shared/sourceText.test.ts convex/workflows.test.ts convex/queuedTranscript.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/workflows.ts convex/extract.ts convex/extractInternal.ts convex/sources.ts convex/shared/sourceText.ts convex/shared/sourceText.test.ts convex/workflows.test.ts convex/queuedTranscript.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
@@ -86,6 +86,7 @@ Only modify the files below and your status row in `plans/README.md`. All other 
 
 - `convex/workflows.ts`: existing.
 - `convex/extract.ts`: existing.
+- `convex/sources.ts`: existing, 53,025 bytes maximum. Limit changes to the operator export verdict and shared import.
 - `convex/extractInternal.ts`: existing, 35,062 bytes maximum. Keep the quality rule in the shared module.
 - `convex/shared/sourceText.ts` and `convex/shared/sourceText.test.ts`: existing.
 - `convex/workflows.test.ts`: existing.
@@ -111,7 +112,7 @@ Import `extractSourceWorkflow` beside the other workflow in `convex/workflows.te
 
 A 30-word transcript ending in `...` currently fails the feed excerpt test in `convex/shared/sourceText.ts`. First add paired tests for a speaker trailing off and a feed teaser with identical text. In the shared module, give the extraction check the Source type and effective field. Only for a YouTube Source using its transcript, allow a bare terminal `...` or `…` as speech punctuation. Separate that marker from the bracketed and HTML markers. Keep checking bot walls, minimum word count, feed footers, calls to action and explicit truncation markers. Do not use the broader `allowExcerpt` override.
 
-Use a shared wrapper taking the stored Source and checked content at `convex/extractInternal.ts:416,822,875` so preparation, operator storage and parking agree. Derive the selected field from the same raw-text-first rule as hashing. Preserve the existing behavior of all other callers, including raw text on a YouTube Source. Keep the distinction out of workflow arguments.
+Use a shared wrapper taking the stored Source and checked content at `convex/extractInternal.ts:416,822,875` and in `operatorExtractionPage` at `convex/sources.ts:129-145` so preparation, operator export, storage and parking agree. Check the full effective text before truncating the exported content. Keep the operator identity requirement, content limit, input hash and empty-text verdict. Replace the inline reason-building closure with the shared check and a conditional spread to stay within the file budget. Derive the selected field from the same raw-text-first rule as hashing. Preserve the existing behavior of all other callers, including raw text on a YouTube Source. Keep the distinction out of workflow arguments.
 
 In `convex/extract.ts`, move the code after the public writer check into a private helper shared by `extractSource` and a new `internalAction` named `extractQueuedSource`. Leave the public arguments, `requireAuth`, optional force flag and result validator intact. The internal action accepts only Source ID and optional model, never force, identity or a secret. Use the same default model, admission mutation, skip handling and `executeAttempt`. Only the authorized starter can schedule the new workflow. Keep the existing service and user checks at that starter. Do not read a credential from the environment to impersonate a caller.
 
@@ -131,6 +132,8 @@ Seed a collaborator as in `convex/decisionSignerRuntime.test.ts:48-54`. As that 
 
 In a fresh fixture paste 30 words ending in `...` and require one completed attempt. Repeat with `…`. Use identical text in an RSS Source's `rawText` as a negative control in a separate database. Require `review_needed`, no attempt and zero provider calls. Check short transcripts, a bot wall, bracketed ellipses and a feed footer still fail the shared check.
 
+For #327, in `convex/queuedTranscript.test.ts` seed the two `text_ready` rows before dispatch, following `convex/operatorExtraction.test.ts:1035-1052`. Read `api.sources.operatorExtractionPage` with the inert operator identity and pass the returned `page` array and test model and chunk size to `buildChunks` in `scripts/lib/operator-extraction.ts`. Only the transcript should enter a chunk. Only the RSS row should carry an `unextractable` reason. Verify unchanged content and input hashes. Use independent fixtures for storage and parking to avoid changing the rows under test.
+
 In a fresh fixture also exercise `api.sources.createFromUrlAndQueue` with usable text.
 
 Exercise the real public `api.extract.extractSource` on a separate ready Source. An anonymous call without a secret must fail before admission. A collaborator must reach the mocked provider. Require anonymous and follower calls to the queue and starter to fail without paid work. Test the internal action with no user identity on another ready Source, even if the test scheduler inherits identity. Check the internal function is absent from the public API type, not by probing the runtime proxy. Keep an authorized service case using only inert test configuration.
@@ -141,7 +144,7 @@ Separately start `api.workflows.startSingleSourceExtraction` on a textless `inge
 
 ## Test plan
 
-The workflow and queue tests must preserve pending capture. Run `APP_ENV=test vp test convex/transcriptCapture.test.ts` too. Retain the real text-quality tests in `convex/shared/sourceText.test.ts`. Test the workflow with a short or unusable row and an action stub returning `skipped: true`, not a paid model. A usable raw-text row still reaches admission once. Restore timers, identity stubs and console spies.
+The workflow and queue tests must preserve pending capture. Run `APP_ENV=test vp test convex/transcriptCapture.test.ts convex/operatorExtraction.test.ts scripts/lib/operator-extraction.test.ts` too. Retain the real text-quality tests in `convex/shared/sourceText.test.ts`. Test the workflow with a short or unusable row and an action stub returning `skipped: true`, not a paid model. A usable raw-text row still reaches admission once. Restore timers, identity stubs and console spies.
 
 ## Done criteria
 
