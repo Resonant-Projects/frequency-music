@@ -104,7 +104,7 @@ Run `git ls-files 'web/src/*.test.ts'` from root. At the audited commit expect `
 
 Add `test:unit` to `web/package.json` using `APP_ENV=test vp test --environment node src` once step 1 passes. In root `package.json` add `test:web` running `cd web && vp run test:unit`. Chain `vp run test:web` into `verify` after the harness step without removing any task. In `.github/workflows/ci.yml`, add `- run: vp run test:unit` after the web typecheck and before the verification build. The job already changes directory. Do not invoke the root wrapper there.
 
-**Verify.** `vp run test:web` and `(cd web && vp run test:unit)` exit 0 and report the same suites. `git diff --name-only -- '*bun.lock'` is empty.
+**Verify.** `vp run test:web` and `(cd web && vp run test:unit)` exit 0 and report the same suites. Both `git diff --name-only -- '*bun.lock'` and `git diff --cached --name-only -- '*bun.lock'` produce no paths. Check `git status --short` for untracked lockfiles too.
 
 ### 3. Guard the integration
 

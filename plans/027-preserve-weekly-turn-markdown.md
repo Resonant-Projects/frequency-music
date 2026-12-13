@@ -89,7 +89,9 @@ Move `NotionRichText`, `NotionBlock`, `chunkText` and `markdownToNotionBlocks` i
 
 Separate fenced blocks from prose before formatting. Use the existing Markdown lexer for block recognition where practical. Read the original source slices to preserve indentation, delimiters, trailing spaces, blank lines and line endings. Token text alone loses formatting. For list items, account for the marker and padding before testing the fence indentation. End an unterminated span at its container boundary or end of input.
 
-Flush preceding prose and emit the fenced span as literal paragraphs. Split rich text into pieces of at most 2,000 UTF-16 units without breaking a surrogate pair. Group at most 100 pieces per paragraph with no inserted separators. Resume the existing prose conversion after the fence. Keep the single request and 100-block cap until 031.
+Flush preceding prose and emit the fenced span as literal paragraphs. Split rich text into pieces of at most 2,000 UTF-16 units without breaking a surrogate pair. Group at most 100 pieces per paragraph with no inserted separators. Resume the existing prose conversion after the fence.
+
+Return the complete ordered block list. Remove the converter's slice. Until 031, enforce both limits in `publishToNotion` before the single create request. Serialize the complete create body once, including parent, properties and children. Send that exact string only if it has at most 100 children and at most 500,000 UTF-8 bytes. On overflow, report that the Turn exceeds single-page request limits. Leave the brief unchanged and send nothing. Never finalize a truncated page.
 
 **Verify.** `APP_ENV=test vp test convex/briefMarkdownExport.test.ts` passes both cases with one mocked page creation each. `rg -n 'stripTrailingFencedBlock' convex/weeklyBriefs.ts convex/weeklyNotion.ts` finds no matches. `vp run typecheck:scripts` exits 0.
 
@@ -97,16 +99,18 @@ Flush preceding prose and emit the fenced span as literal paragraphs. Split rich
 
 After `- item`, indent an opening fence, heading, blank line, bullet and matching closer by four spaces. Compare the literal span including indentation and confirm that a dedented heading converts normally. Check ordinary bullets outside the example. Exercise a 200,001-letter ASCII span and an emoji crossing the chunk boundary. Reassemble each span from all its paragraphs and compare it with the input.
 
-**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts harness/weeklyBriefs.harness.test.ts` passes. The long example spans multiple paragraphs within the rich-text limits. No fixture needs a second page request.
+**Verify.** `APP_ENV=test vp test convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts harness/weeklyBriefs.harness.test.ts` passes. The long example spans multiple paragraphs within the rich-text limits. Each successful fixture needs one request. Oversized fixtures send none.
 
 ## Test plan
+
+Check 98 headings, two adjacent short text fences and a final heading. The old converter merges the examples into one paragraph. Separating them creates 101 blocks. Assert the converter retains the last heading and the action rejects the oversized request. Repeat with 90 headings of 1,500 emoji each, which exceed 500,000 bytes even without the page properties. Check both limits independently, including exact fits and overflow caused by the properties. On refusal assert zero fetches and unchanged visibility, publication time and page ID. Plan 031 will convert these refusal tests to successful batched delivery tests.
 
 Include CRLF, tilde fences, a longer closing run with trailing whitespace, literal shorter runs, an unterminated example and an inline backtick span before an ordinary heading. Assert exact example content and the surrounding block types. Keep the tests independent of future page batching.
 
 ## Done criteria
 
 - [x] Generation preserves examples and extracts the supported terminal footer in #321.
-- [ ] Export preserves the full examples, intervening prose and ordinary formatting in the mocked page request.
+- [ ] Export preserves the full examples, intervening prose and ordinary formatting in the mocked page request. Oversized Turns remain unpublished with an explicit error.
 - [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
 - [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
 - [ ] Update the 027 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.

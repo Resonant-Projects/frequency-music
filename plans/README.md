@@ -41,7 +41,7 @@ These plans cover the twelve selected findings in audit order. Priority describe
 | [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | L | MED | none | TODO |
 | [033](./033-protect-full-arxiv-text.md) | Keep RSS abstracts from replacing full arXiv text | P2 | M | MED | [025](./025-preserve-source-text.md) | TODO |
 | [034](./034-show-recorded-atlas-mentions.md) | Show recorded Source mentions in the atlas | P2 | M | MED | none | DONE 2026-12-13 |
-| [035](./035-project-search-titles.md) | Use title projections for global search | P3 | M | LOW | [029](./029-run-web-unit-tests.md) | TODO |
+| [035](./035-project-search-titles.md) | Use title projections for global search | P3 | M | MED | [029](./029-run-web-unit-tests.md) | TODO |
 | [036](./036-restore-deferred-docket-audio.md) | Restore private docket playback after deferral | P3 | M | MED | none | TODO |
 
 Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for blocked or rejected work. Record the date and validation evidence on completion. Each plan includes its own commands, examples, file limits and stop conditions.
@@ -55,10 +55,10 @@ Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for
 ### Dependency graph and shared files
 
 - **025 before 033.** Both change external intake. Work on the extracted helper after blank normalization lands. Explicit full-text and summary delivery must share the same hash and indexing decision.
-- **027 before 031.** Preserve fenced examples in the converter before changing delivery. Plan 027 moves conversion into `convex/weeklyNotion.ts`. Plan 031 extends that module to send and verify every block.
+- **027 before 031.** Preserve fenced examples in the converter before changing delivery. Plan 027 moves conversion into `convex/weeklyNotion.ts` and refuses oversized requests before publication. Plan 031 delivers and verifies every block in bounded requests.
 - **029 before 030 and 035.** Run the web regression files in CI before changing subscriptions or search.
-- **034 is complete.** Keep the live mention checks in `web/src/routes/zodiac-3d.tsx` independent of inspector retries in 030. Change only the palette’s data sources in 035.
-- **028** keeps authorization at the public starter and uses an internal action for scheduled work. **031** requires approval of single-writer recovery before implementing page retries. **032** starts with a read-budget test. Its proposed Source rank needs approval for the shared Source projection, writer changes, migration and oversized pages before implementation. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
+- **034 is complete.** Keep the live mention checks in `web/src/routes/zodiac-3d.tsx` independent of inspector retries in 030. Plan 035 preserves the selected item’s sector and keeps existing search reads in developer bypass mode.
+- **028** keeps authorization at the public starter and uses an internal action for scheduled work. **031** requires approval of single-writer recovery before changing delivery code. **032** starts with a read-budget test. Its proposed Source rank needs approval for the shared Source projection, writer changes, migration and oversized pages before implementation. **035** introduces registered queries. Coordinate backend readiness with the operator before releasing dependent web changes. None of these plans authorizes deployment, live tests, historical repair or paid work.
 
 ### Scope decisions
 

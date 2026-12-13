@@ -21,7 +21,7 @@ The Notion converter returns only the first 100 blocks. A successful page creati
 
 ## Current state
 
-`convex/weeklyBriefs.ts:1013-1132` converts headings, bullets and paragraphs and chunks rich text. An offline conversion of 101 numbered headings returned only 100. Plan 027 moves this converter to `convex/weeklyNotion.ts` and retains the cap.
+`convex/weeklyBriefs.ts:1013-1132` converts headings, bullets and paragraphs and chunks rich text. An offline conversion of 101 numbered headings returned only 100. Plan 027 moves the converter to `convex/weeklyNotion.ts` and replaces truncation with a single-request size check in the action.
 
 `convex/weeklyBriefs.ts:1128-1132`
 
@@ -111,11 +111,11 @@ Use the assigned implementation branch or `advisor/031-publish-complete-weekly-t
 
 Create `convex/weeklyNotion.test.ts`. Seed a private Turn with 101 numbered headings using `convexTest(schema, modules)`. Stub Notion configuration and intercept all fetch calls. Return a fake page ID for creation and collect the children of every write. Call the real action as a test writer. Check the complete ordered heading list, not only the page response. Reset stubs after each test.
 
-**Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. The new case receives only 100 headings. Existing Markdown tests pass and no external calls occur.
+**Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. After 027 the new success case fails with a size error and zero requests. The existing rejection tests pass. No external calls occur.
 
 ### 2. Separate complete conversion from bounded delivery
 
-In `convex/weeklyNotion.ts`, make `markdownToNotionBlocks` return all blocks. Add page and child request helpers without registering Convex functions. Preserve the page parent, title, date, model and auth headers.
+Before changing production code, confirm approval for the single-writer and manual recovery policy in step 3. Keep the complete block list returned by 027. In `convex/weeklyNotion.ts`, add page and child request helpers without registering Convex functions. Preserve the page parent, title, date, model and auth headers.
 
 Pack ordered children into `POST /v1/pages`, then sequential `PATCH /v1/blocks/{pageId}/children` calls. Use at most 100 blocks and a conservative 500,000 bytes per request. Measure the UTF-8 bytes of the exact JSON string sent, including escaping, the create properties or the append envelope. Check each rich-text array has at most 100 entries.
 
@@ -123,7 +123,7 @@ Preflight the entire delivery before creating a page. If the first block fits on
 
 Add helper tests for 0, 1, 99, 100, 101, 200 and 201 blocks. For short blocks verify `201` produces ordered sizes `100,100,1`. Follow 100 short headings with 100 headings of 1,500 emoji each. Require multiple appends, bounded byte lengths and exact ordered text. Test escaped strings, the larger create envelope and an impossible single block with zero calls.
 
-Keep this intermediate change local. Wire the complete delivery path in step 3 before committing.
+Keep the single-request guard in place until step 3 wires the complete delivery path. Then replace it with the per-request checks and update the 027 overflow fixtures to require successful, ordered delivery across bounded requests. Retain the zero-call rejection of an impossible envelope or block.
 
 **Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts -t 'batch boundaries'` passes the new helper group named `batch boundaries`. `vp run typecheck:scripts` exits 0.
 
@@ -139,7 +139,7 @@ Require the same owner and digest for every progress write, release and finaliza
 
 For #315, record the intended range before each append. On a caught timeout or lost reply, release the owner but retain the unresolved range. An unresolved range permits inspection only. A retry can acknowledge it if the whole range matches the remote prefix. If any part is missing, require operator confirmation that the request has settled before resending. Do not treat a short prefix as proof of rejection. Never automatically take over an abandoned claim. An operator must verify the writer has stopped and reconcile the remote page before releasing it.
 
-On an explicit retry with a pending ID and newly acquired ownership, verify the digest and read the page's children in order using `GET /v1/blocks/{pageId}/children`, following `start_cursor`. Bound reads by expected length plus one and reject non-advancing cursors. Compare the supported block type and joined plain text against the intended prefix, ignoring server-generated IDs. Resume at the first missing block only for an exact prefix.
+On an explicit retry with a pending ID and newly acquired ownership, verify the digest and read the page's children in order using `GET /v1/blocks/{pageId}/children`, following `start_cursor`. Bound reads by expected length plus one and reject non-advancing cursors. Compare each supported block type and its rich text against the intended prefix. Ignore generated IDs. The exporter writes plain text. Require text runs with matching content, no link or href, default color and no bold, italic, underline, strikethrough or code annotations. Normalize absent defaults and null links. Join adjacent equivalent runs so harmless splitting compares equal. Reject mentions, equations or unexpected formatting even when the displayed text matches. Use this comparison for both resume and final verification. Resume at the first missing block only for an exact prefix.
 
 All exported blocks are leaves. Reject `has_children: true`, missing child flags, divergent, extra or unreadable content. Never delete a collaborator's additions. Do not infer progress from an attempted PATCH alone. Preserve pending state on failure.
 
@@ -160,6 +160,8 @@ In `docs/weekly-notion-recovery.md`, distinguish a confirmed rejection from an u
 ## Test plan
 
 Use the registered action with a fake fetch that records pages and can commit a batch before returning an error. Pause one retry after it reads the pending prefix. Start a second retry and verify it exits busy before calling Notion. Resume the first and assert one append per missing batch, one finalization and exact ordered content. A stale token cannot release or finalize a newer attempt.
+
+Add a hyperlink to a paragraph without changing its visible text. Repeat with bold text. Test both changes before resume and again before final verification. Require reconciliation with no further writes and no finalization. A server response splitting plain text into equivalent runs with explicit default annotations must pass.
 
 Make an initial block disappear between creation and a successful final append. In separate cases add a nested child under an unchanged paragraph before resume and before final verification. Require no finalization, no overwrite and an intact pending ID. Delay a timed-out append's commit until after the next prefix read. Assert no duplicate request and exactly one copy after reconciliation.
 
