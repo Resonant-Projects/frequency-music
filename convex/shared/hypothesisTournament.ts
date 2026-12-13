@@ -426,7 +426,6 @@ void [sameSeed, sameClaim, samePair, sameEvent];
 export const hypothesisCandidateRowZ = tournamentCandidateZ.extend({
   updatedAt: z.number(),
 });
-export type HypothesisCandidateRow = z.infer<typeof hypothesisCandidateRowZ>;
 export const hypothesisCandidateRowValidator = zodToConvex(
   hypothesisCandidateRowZ,
 );

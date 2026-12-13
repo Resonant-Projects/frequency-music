@@ -50,10 +50,3 @@ export const listConceptCorrespondencesArgsZ = z.object({
 });
 
 export type CorrespondenceStatus = z.infer<typeof correspondenceStatusZ>;
-export type EvidenceStance = z.infer<typeof evidenceStanceZ>;
-export type UpsertCorrespondenceArgs = z.infer<
-  typeof upsertCorrespondenceArgsZ
->;
-export type AddCorrespondenceEvidenceArgs = z.infer<
-  typeof addCorrespondenceEvidenceArgsZ
->;

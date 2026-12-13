@@ -1,5 +1,4 @@
 "use node";
-/* eslint-disable no-underscore-dangle -- Convex vector results use `_id` and `_score`. */
 // Metered embeddings for the hypothesis tournament. Unlike embedTexts, each
 // call is one provider attempt and reports provider usage, because the
 // tournament budget sums real token usage and must never guess it.

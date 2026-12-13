@@ -12,8 +12,6 @@ export const AUDIO_ARTIFACT_KINDS = [
   "blurb",
   "probe",
 ] as const;
-export type AudioArtifactKind = (typeof AUDIO_ARTIFACT_KINDS)[number];
-
 export const audioArtifactKindZ = z.enum(AUDIO_ARTIFACT_KINDS);
 export const audioArtifactRoleZ = z.enum([
   "masterRaw",
@@ -30,8 +28,6 @@ export const audioEncodingZ = z.object({
   sampleRate: z.number().int().positive(),
   channels: z.number().int().min(1).max(2),
 });
-export type AudioEncoding = z.infer<typeof audioEncodingZ>;
-
 export const audioAnalysisZ = z.object({
   version: z.string().min(1),
   roughnessMedian: z.number().optional(),
@@ -112,7 +108,6 @@ export const BLIND_GROUP_PURPOSES = [
   "studyFamily",
   "studioComparison",
 ] as const;
-export type BlindGroupPurpose = (typeof BLIND_GROUP_PURPOSES)[number];
 export const blindGroupPurposeValidator = zodToConvex(
   z.enum(BLIND_GROUP_PURPOSES),
 );

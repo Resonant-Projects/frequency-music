@@ -175,6 +175,15 @@ export const COVERAGE_GROUPS: readonly CoverageGroup[] = Object.freeze([
     components: [],
   },
   {
+    id: "atlas-mentions",
+    description:
+      "Verify a discovered Source-to-concept mention beyond the Atlas sample",
+    functions: fn("dashboard", "hasAtlasMention"),
+    httpRoutes: [],
+    crons: [],
+    components: [],
+  },
+  {
     // Undeployed candidate: reported missing until its own release ships.
     // The sources.pdfStorageId field and index ship in the same schema push.
     id: "pdf-capture",

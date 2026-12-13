@@ -49,7 +49,7 @@
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.137",
     "convex": "^1.48.0",
-    "convex-helpers": "^0.1.128",
+    "convex-helpers": "0.1.136",
     "langsmith": "0.9.0",
     "marked": "^18.1.0",
     "midi-file": "^1.2.4",
@@ -72,7 +72,8 @@
   },
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "convex-helpers": "0.1.136"
   },
   "devEngines": {
     "packageManager": {

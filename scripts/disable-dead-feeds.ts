@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 /** Verify the six named feeds once, then archive-disable confirmed failures. */
 import "varlock/auto-load";
 import { api } from "../convex/_generated/api";

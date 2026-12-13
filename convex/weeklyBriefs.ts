@@ -1,3 +1,4 @@
+import { weeklyMetadataFooter } from "./shared/weeklyMetadataFooter";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
@@ -396,12 +397,13 @@ export function selectRecentBriefInputs(args: {
 
 export function parseBriefResponse(text: string): ParsedBriefMetadata {
   let todo: string[] = [];
-  let studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
+  const studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
 
-  const jsonMatch = text.match(/```json\s*(\{[\s\S]*?\})\s*```/);
-  if (jsonMatch) {
+  let cleanBodyMd = text.trimEnd();
+  const footer = weeklyMetadataFooter(text);
+  if (footer) {
     try {
-      const parsed = JSON.parse(jsonMatch[1] ?? "{}") as {
+      const parsed = JSON.parse(footer.json) as {
         todo?: unknown;
         studioPrompts?: Partial<StudioPromptVariants>;
       };
@@ -410,28 +412,20 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
         parsed.todo.every((item) => typeof item === "string")
       ) {
         todo = parsed.todo;
+        cleanBodyMd = footer.body;
       } else if (typeof parsed.todo === "string") {
         todo = [parsed.todo];
+        cleanBodyMd = footer.body;
       }
 
-      if (parsed.studioPrompts && typeof parsed.studioPrompts === "object") {
-        studioPrompts = {
-          tenMinuteMd:
-            typeof parsed.studioPrompts.tenMinuteMd === "string" &&
-            parsed.studioPrompts.tenMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.tenMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.tenMinuteMd,
-          thirtyMinuteMd:
-            typeof parsed.studioPrompts.thirtyMinuteMd === "string" &&
-            parsed.studioPrompts.thirtyMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.thirtyMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.thirtyMinuteMd,
-          ninetyMinuteMd:
-            typeof parsed.studioPrompts.ninetyMinuteMd === "string" &&
-            parsed.studioPrompts.ninetyMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.ninetyMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.ninetyMinuteMd,
-        };
+      for (const key of Object.keys(DEFAULT_STUDIO_PROMPTS) as Array<
+        keyof StudioPromptVariants
+      >) {
+        const prompt = parsed.studioPrompts?.[key];
+        if (typeof prompt === "string" && prompt.trim()) {
+          cleanBodyMd = footer.body;
+          studioPrompts[key] = prompt;
+        }
       }
     } catch {
       // Ignore parse errors and fall back to defaults.
@@ -441,7 +435,7 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
   return {
     todo,
     studioPrompts,
-    cleanBodyMd: stripTrailingFencedBlock(text),
+    cleanBodyMd,
   };
 }
 

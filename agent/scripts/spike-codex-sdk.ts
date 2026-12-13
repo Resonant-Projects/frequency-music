@@ -7,7 +7,7 @@
  *     auth.json exists under CODEX_HOME (default ~/.codex).
  *   - OPENAI_API_KEY / CODEX_API_KEY UNSET, so the SDK reuses login state.
  *
- * Run: `bun scripts/spike-codex-sdk.ts`
+ * Run: `vpx tsx scripts/spike-codex-sdk.ts`
  *
  * Prints ONLY: parsed JSON, thread id, and usage. Never prints token or
  * auth.json contents.

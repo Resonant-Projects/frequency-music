@@ -1,5 +1,4 @@
 "use node";
-/* eslint-disable no-underscore-dangle -- Convex vector results use `_id` and `_score`. */
 
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
