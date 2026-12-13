@@ -146,4 +146,4 @@ Stop if exact dedupe lookup cannot find the completed fixture, if restoring play
 
 ## Maintenance notes
 
-Voice, prompt or renderer changes can alter the dedupe key. Review the input builder and matching fixture together. This fix runs on the next eligible preparation, not at the instant the deferral expires, and does not repair unrelated historical key formats.
+A renderer upgrade during deferral changes the job key while the content and voice signature stays the same. The earlier recording can remain unavailable. Test this case with no automatic attachment or new job. Give the operator the card and job IDs to compare the original input, renderer, delivery and current eligibility. Leave playback withheld pending a separate compatibility and recovery decision. Never clear admission or start another paid job as a workaround. This fix runs on the next eligible preparation, not at the instant the deferral expires, and does not repair unrelated historical key formats.
