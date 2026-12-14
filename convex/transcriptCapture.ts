@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { insertQueuedRun } from "./agentRuns";
-import { schedulePassageIndex } from "./passages";
+import { patchSourceText } from "./sourceTextStore";
 import {
   TRANSCRIPT_MAX_CHARS,
   TRANSCRIPT_MIN_CHARS,
@@ -134,26 +134,28 @@ export const recordTranscriptCapture = internalMutation({
         );
       }
       if (!args.model) throw new Error("A captured transcript names its model");
-      await ctx.db.patch("sources", source._id, {
-        transcript,
-        rawTextSha256: await sha256Hex(transcript),
-        status: "text_ready",
-        blockedReason: undefined,
-        blockedDetails: undefined,
-        metadata: {
-          ...metadata,
-          transcriptCapture: {
-            audio: "yt-dlp",
-            transcriber: "groq",
-            model: args.model,
-            ...(args.language ? { language: args.language } : {}),
-            agentRunId: args.agentRunId,
-            capturedAt: now,
+      await patchSourceText(
+        ctx,
+        source,
+        { transcript },
+        {
+          status: "text_ready",
+          blockedReason: undefined,
+          blockedDetails: undefined,
+          metadata: {
+            ...metadata,
+            transcriptCapture: {
+              audio: "yt-dlp",
+              transcriber: "groq",
+              model: args.model,
+              ...(args.language ? { language: args.language } : {}),
+              agentRunId: args.agentRunId,
+              capturedAt: now,
+            },
           },
         },
-        updatedAt: advanceSourceVersion(source.updatedAt, now),
-      });
-      await schedulePassageIndex(ctx, source._id);
+        now,
+      );
       return { updated: true };
     }
     const previousAttempts =
@@ -242,13 +244,3 @@ export const enqueueIfNeeded = internalMutation({
     return null;
   },
 });
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
