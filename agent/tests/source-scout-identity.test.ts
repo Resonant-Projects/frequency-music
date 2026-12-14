@@ -1,7 +1,10 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { generateDedupeKey } from "../../convex/sourceUtils";
 import { createIngestSourcesNode } from "../src/graphs/source-scout/nodes";
-import { MAX_INGESTS_PER_RUN } from "../src/graphs/source-scout/config";
+import {
+  MAX_INGESTS_PER_RUN,
+  MAX_PREFLIGHT_URLS,
+} from "../src/graphs/source-scout/config";
 import type { ScoutJudgment } from "../src/state/sourceScoutState";
 
 const NATURE = "https://www.nature.com/articles/nature18635";
@@ -199,5 +202,74 @@ describe("source scout selects one candidate per Dedupe Key", () => {
     expect(calls("ingestScoutedSource").map(({ url }) => url)).toEqual(
       unrelated,
     );
+  });
+  test("ingests under another alias's provider spelling when a Source keys on it", async () => {
+    const tracked = `${NATURE}?utm_source=rss`;
+    const { callTool, crawl, calls } = harness([
+      { url: tracked, needsText: false },
+    ]);
+    await createIngestSourcesNode(
+      callTool,
+      crawl,
+    )({
+      agentRunId: "run-scout",
+      judgments: [
+        judged(NATURE, "a"),
+        judged(NATURE_DOI, "a", { providerUrl: tracked }),
+      ],
+    });
+
+    expect(calls("findExistingSourceUrls")).toEqual([
+      { urls: [NATURE, tracked] },
+    ]);
+    expect(crawl).not.toHaveBeenCalled();
+    expect(calls("ingestScoutedSource")).toEqual([
+      expect.objectContaining({ url: tracked }),
+    ]);
+  });
+
+  test("prefers the article page over a PDF alias judged first", async () => {
+    const { callTool, crawl, calls } = harness();
+    await createIngestSourcesNode(
+      callTool,
+      crawl,
+    )({
+      agentRunId: "run-scout",
+      judgments: [
+        judged(`${NATURE}.pdf`, "a"),
+        judged(NATURE_DOI, "a"),
+        judged(NATURE, "b"),
+      ],
+    });
+
+    expect(calls("ingestScoutedSource").map(({ url }) => url)).toEqual([
+      NATURE,
+    ]);
+  });
+
+  test("bounds the preflight to the tool's URL limit and checks each work's own spellings first", async () => {
+    const { callTool, crawl, calls } = harness();
+    const aliases = Array.from({ length: 30 }, (_, index) =>
+      judged(`${NATURE}?page=${index}`, "a", {
+        providerUrl: `${NATURE}?page=${index}&utm_source=x`,
+      }),
+    );
+    for (const alias of aliases) alias.searchHit.result.url = NATURE;
+    await createIngestSourcesNode(
+      callTool,
+      crawl,
+    )({
+      agentRunId: "run-scout",
+      judgments: [...aliases, ...DISTINCT.map((url) => judged(url, "b"))],
+    });
+
+    const [preflight] = calls("findExistingSourceUrls");
+    const urls = preflight?.urls as string[];
+    expect(urls).toHaveLength(MAX_PREFLIGHT_URLS);
+    expect(urls.slice(0, 2 + DISTINCT.length)).toEqual([
+      NATURE,
+      `${NATURE}?page=0&utm_source=x`,
+      ...DISTINCT,
+    ]);
   });
 });

@@ -1,28 +1,45 @@
 import { generateDedupeKey } from "../../../../convex/shared/sourceIdentity.js";
 import type { ScoutJudgment } from "../../state/sourceScoutState.js";
-import { MAX_INGESTS_PER_RUN } from "./config.js";
+import { MAX_INGESTS_PER_RUN, MAX_PREFLIGHT_URLS } from "./config.js";
 
 export type SourceJudgment = Extract<ScoutJudgment, { verdict: object }>;
 
 export type SourceSelection = {
   candidates: SourceJudgment[];
+  // Per candidate: its URL, then provider spellings any alias carried. They
+  // can key differently from the URL, so preflight checks each of them.
+  spellings: Array<[string, ...string[]]>;
   // Judged URLs set aside because a selected candidate names the same work.
   mergedAliases: Array<{ url: string; aliases: string[] }>;
 };
 
-function isDoiResolver(url: string): boolean {
+// Lower is a better representative: a publisher page, then a PDF the HTML
+// crawler cannot read, then a DOI resolver link.
+function usability(url: string): number {
   try {
-    const host = new URL(url).hostname.toLowerCase();
-    return host === "doi.org" || host === "dx.doi.org";
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (host === "doi.org" || host === "dx.doi.org") return 2;
+    return /\.pdf$/i.test(parsed.pathname) ? 1 : 0;
   } catch {
-    return false;
+    return 0;
   }
 }
 
 /**
+ * Preflight URLs for the selected works, bounded by the tool's limit: every
+ * candidate's own spellings first, then its aliases' provider spellings.
+ */
+export function preflightUrls(spellings: SourceSelection["spellings"]) {
+  const primary = spellings.flatMap((urls) => urls.slice(0, 2));
+  const aliases = spellings.flatMap((urls) => urls.slice(2));
+  return [...new Set([...primary, ...aliases])].slice(0, MAX_PREFLIGHT_URLS);
+}
+
+/**
  * The run's Source candidates: one per Dedupe Key, so aliases of one work use
- * one ingest slot. A publisher page represents its work over a DOI resolver
- * link. Each distinct gap gets a slot before any gap gets a second one.
+ * one ingest slot. The most usable alias represents the work, the first judged
+ * among equals. Each distinct gap gets a slot before any gap gets a second.
  */
 export function selectSourceCandidates(
   judgments: ScoutJudgment[],
@@ -46,8 +63,8 @@ export function selectSourceCandidates(
     }
     work.aliases.push(judgment);
     if (
-      isDoiResolver(work.chosen.searchHit.result.url) &&
-      !isDoiResolver(judgment.searchHit.result.url)
+      usability(judgment.searchHit.result.url) <
+      usability(work.chosen.searchHit.result.url)
     )
       work.chosen = judgment;
   }
@@ -66,6 +83,17 @@ export function selectSourceCandidates(
   }
   return {
     candidates: selected.map((work) => work.chosen),
+    spellings: selected.map(({ aliases, chosen: { searchHit } }) => [
+      searchHit.result.url,
+      ...new Set(
+        [searchHit, ...aliases.map((alias) => alias.searchHit)].flatMap(
+          ({ result }) =>
+            result.providerUrl && result.providerUrl !== searchHit.result.url
+              ? [result.providerUrl]
+              : [],
+        ),
+      ),
+    ]),
     mergedAliases: selected.flatMap(({ aliases, chosen }) => {
       const url = chosen.searchHit.result.url;
       const others = [

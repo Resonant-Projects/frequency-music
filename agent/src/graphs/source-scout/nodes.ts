@@ -50,7 +50,7 @@ import {
   resultJudgePrompt,
   targetGapLabels,
 } from "./prompts.js";
-import { selectSourceCandidates } from "./selectCandidates.js";
+import { preflightUrls, selectSourceCandidates } from "./selectCandidates.js";
 
 const scoutQuerySchema = z.object({
   query: z.string().trim().min(1),
@@ -368,7 +368,7 @@ export function createIngestSourcesNode(
       throw new Error("source-scout requires agentRunId provenance");
     const sourceWrites: ScoutWriteResult[] = [];
     const auditEvents: AgentAuditEvent[] = [];
-    const { candidates, mergedAliases } = selectSourceCandidates(
+    const { candidates, spellings, mergedAliases } = selectSourceCandidates(
       state.judgments,
     );
     for (const merged of mergedAliases)
@@ -381,21 +381,11 @@ export function createIngestSourcesNode(
           merged,
         )),
       );
-    const known = await existingSourceUrls(callTool, [
-      ...new Set(
-        candidates.flatMap(({ searchHit: { result } }) =>
-          result.providerUrl ? [result.url, result.providerUrl] : [result.url],
-        ),
-      ),
-    ]);
-    // Intake keys the URL verbatim. When a Source already exists under the
+    const known = await existingSourceUrls(callTool, preflightUrls(spellings));
+    // Intake keys the URL verbatim. When a Source already exists under a
     // provider's original spelling, ingest that spelling so it dedupes.
-    const intakeUrls = candidates.map(({ searchHit: { result } }) =>
-      !known.has(result.url) &&
-      result.providerUrl &&
-      known.has(result.providerUrl)
-        ? result.providerUrl
-        : result.url,
+    const intakeUrls = spellings.map(
+      (urls) => urls.find((url) => known.has(url)) ?? urls[0],
     );
     // Duplicate intake stores text only for a scout URL-only Source whose
     // earlier capture failed, so every other known URL skips the crawl.
