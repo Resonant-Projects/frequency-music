@@ -1,7 +1,6 @@
 #!/usr/bin/env -S vpx tsx
 
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { mkdir, writeFile } from "node:fs/promises";
 import {
   createEvalQuery,
@@ -10,20 +9,15 @@ import {
   withPlaceholderTheses,
   type Row,
 } from "./lib/eval-dataset-helpers";
-import { getDevBypassSecret } from "./lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 
-const convexUrl = process.env.CONVEX_URL ?? process.env.CONVEX_SELF_HOSTED_URL;
 const agentSecret = process.env.AGENT_TOOL_SECRET;
-
-if (!convexUrl) {
-  throw new Error("CONVEX_URL or CONVEX_SELF_HOSTED_URL is required");
-}
 
 if (!agentSecret) {
   throw new Error("AGENT_TOOL_SECRET is required");
 }
 
-const client = new ConvexHttpClient(convexUrl);
+const client = getConvexClient();
 const query = createEvalQuery(client, getDevBypassSecret());
 
 function toJsonl(rows: unknown[]) {

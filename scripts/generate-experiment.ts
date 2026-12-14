@@ -8,13 +8,10 @@
  */
 
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { getConvexClient } from "./lib/convexClient";
 
-const CONVEX_URL =
-  process.env.CONVEX_URL || "https://righteous-marmot-892.convex.cloud";
-
-const client = new ConvexHttpClient(CONVEX_URL);
+const client = getConvexClient();
 
 async function main() {
   const args = process.argv.slice(2);

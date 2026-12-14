@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { resolveConvexSiteUrl } from "../worker/config.js";
 
 // Keep the existing timeout policy; claims and arbitrary research writes have
 // no new retry or deadline policy in this migration.
@@ -28,7 +29,11 @@ export function convexRequest(
   signal?: AbortSignal,
 ) {
   return Effect.gen(function* () {
-    const convexUrl = process.env.CONVEX_SITE_URL;
+    const convexUrl = yield* Effect.try({
+      try: () => resolveConvexSiteUrl(),
+      catch: (error) =>
+        error instanceof Error ? error : new Error(String(error)),
+    });
     const secret = process.env.AGENT_TOOL_SECRET;
     if (!convexUrl)
       return yield* Effect.fail(new Error("CONVEX_SITE_URL is required"));

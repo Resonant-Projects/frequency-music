@@ -3,6 +3,8 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   DEFAULT_WORKER_POLL_INTERVAL_MS,
   normalizeConvexSiteUrlEnv,
+  PRODUCTION_CONVEX_QUERY_ORIGIN,
+  resolveConvexSiteUrl,
   resolveWorkerPollIntervalMs,
 } from "../src/worker/config";
 
@@ -24,7 +26,7 @@ describe("worker runner config", () => {
     );
   });
 
-  test("normalizes Convex URL aliases into CONVEX_SITE_URL", () => {
+  test("never copies a Convex query URL into CONVEX_SITE_URL", () => {
     const originalSiteUrl = process.env.CONVEX_SITE_URL;
     const originalUrl = process.env.CONVEX_URL;
     const originalSelfHostedUrl = process.env.CONVEX_SELF_HOSTED_URL;
@@ -34,11 +36,16 @@ describe("worker runner config", () => {
       process.env.CONVEX_URL = "https://convex.example";
       process.env.CONVEX_SELF_HOSTED_URL = "https://self-hosted.example";
       normalizeConvexSiteUrlEnv();
-      expect(process.env.CONVEX_SITE_URL).toBe("https://convex.example");
+      expect(process.env.CONVEX_SITE_URL).toBeUndefined();
 
-      process.env.CONVEX_SITE_URL = "https://site.example";
+      process.env.CONVEX_SITE_URL = " https://site.example ";
       normalizeConvexSiteUrlEnv();
       expect(process.env.CONVEX_SITE_URL).toBe("https://site.example");
+
+      process.env.CONVEX_SITE_URL = "https://convex.example/";
+      expect(() => normalizeConvexSiteUrlEnv()).toThrow(
+        "CONVEX_SITE_URL (https://convex.example) is a Convex query origin",
+      );
     } finally {
       if (originalSiteUrl === undefined) delete process.env.CONVEX_SITE_URL;
       else process.env.CONVEX_SITE_URL = originalSiteUrl;
@@ -51,5 +58,72 @@ describe("worker runner config", () => {
         Reflect.deleteProperty(process.env, "CONVEX_SELF_HOSTED_URL");
       else process.env.CONVEX_SELF_HOSTED_URL = originalSelfHostedUrl;
     }
+  });
+});
+
+describe("resolveConvexSiteUrl", () => {
+  const none = {
+    CONVEX_SITE_URL: undefined,
+    CONVEX_URL: undefined,
+    CONVEX_SELF_HOSTED_URL: undefined,
+  };
+
+  test("routes HTTP tools to the production HTTP actions origin", () => {
+    expect(
+      resolveConvexSiteUrl({
+        ...none,
+        CONVEX_SITE_URL: "https://convex-http.resonantprojects.art",
+        CONVEX_URL: PRODUCTION_CONVEX_QUERY_ORIGIN,
+        CONVEX_SELF_HOSTED_URL: PRODUCTION_CONVEX_QUERY_ORIGIN,
+      }),
+    ).toBe("https://convex-http.resonantprojects.art");
+  });
+
+  test("refuses the production query origin even when no query URL is set", () => {
+    expect(() =>
+      resolveConvexSiteUrl({
+        ...none,
+        CONVEX_SITE_URL: PRODUCTION_CONVEX_QUERY_ORIGIN,
+      }),
+    ).toThrow("is a Convex query origin");
+  });
+
+  test("does not fall back to CONVEX_URL or CONVEX_SELF_HOSTED_URL", () => {
+    expect(
+      resolveConvexSiteUrl({
+        ...none,
+        CONVEX_URL: PRODUCTION_CONVEX_QUERY_ORIGIN,
+        CONVEX_SELF_HOSTED_URL: PRODUCTION_CONVEX_QUERY_ORIGIN,
+      }),
+    ).toBeUndefined();
+    expect(resolveConvexSiteUrl({ ...none, CONVEX_SITE_URL: "  " })).toBe(
+      undefined,
+    );
+  });
+
+  test("keeps an explicit isolated local HTTP actions origin", () => {
+    expect(
+      resolveConvexSiteUrl({
+        CONVEX_SITE_URL: "http://127.0.0.1:3211",
+        CONVEX_URL: "http://127.0.0.1:3210",
+        CONVEX_SELF_HOSTED_URL: "http://127.0.0.1:3210",
+      }),
+    ).toBe("http://127.0.0.1:3211");
+  });
+
+  test("refuses a site URL that equals the configured local query origin", () => {
+    expect(() =>
+      resolveConvexSiteUrl({
+        ...none,
+        CONVEX_SITE_URL: "http://127.0.0.1:3210",
+        CONVEX_SELF_HOSTED_URL: "http://127.0.0.1:3210",
+      }),
+    ).toThrow("is a Convex query origin");
+  });
+
+  test("rejects an unparseable site URL", () => {
+    expect(() =>
+      resolveConvexSiteUrl({ ...none, CONVEX_SITE_URL: "not a url" }),
+    ).toThrow("CONVEX_SITE_URL is not a valid URL.");
   });
 });

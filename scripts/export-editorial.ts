@@ -15,18 +15,13 @@ import "varlock/auto-load";
 import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import {
   buildExportEntry,
   PUBLIC_EDITORIAL_EXPORT_VERSION,
 } from "../convex/editorialArtifacts";
+import { getConvexClient } from "./lib/convexClient";
 
-const CONVEX_URL = process.env.CONVEX_URL || process.env.CONVEX_SELF_HOSTED_URL;
-if (!CONVEX_URL) {
-  console.error("CONVEX_URL or CONVEX_SELF_HOSTED_URL env var is required");
-  process.exit(1);
-}
 const DEV_BYPASS_SECRET = process.env.DEV_BYPASS_SECRET;
 if (!DEV_BYPASS_SECRET) {
   console.error("DEV_BYPASS_SECRET env var is required");
@@ -49,9 +44,9 @@ function parseArgs(): { outputDir: string } {
 
 async function main() {
   const { outputDir } = parseArgs();
-  const client = new ConvexHttpClient(CONVEX_URL!);
+  const client = getConvexClient();
 
-  console.log(`Querying published editorial artifacts from ${CONVEX_URL}...`);
+  console.log("Querying published editorial artifacts...");
 
   const exportBundle = await client.query(
     api.editorialArtifacts.getPublicExportBundle,

@@ -16,7 +16,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
-import { getDevBypassSecret } from "./lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 import {
   jaccardSimilarity,
   normalizedScore,
@@ -2171,15 +2171,7 @@ async function main() {
   }
 
   const { mode, args } = parseModeAndArgs(argv);
-  const convexUrl =
-    process.env.CONVEX_URL || process.env.CONVEX_SELF_HOSTED_URL;
-  if (!convexUrl) {
-    fail(
-      "Missing Convex URL. Set CONVEX_URL or CONVEX_SELF_HOSTED_URL before running this script.",
-    );
-  }
-
-  const client = new ConvexHttpClient(convexUrl);
+  const client = getConvexClient();
 
   if (mode === "collect") {
     const options = parseCollectOptions(args);
