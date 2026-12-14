@@ -67,12 +67,12 @@ test("returns a distinct Source before a higher-scoring repeated hit", async () 
     ]),
     runAction: vi.fn(async () => ({
       entries,
-      // Component order differs from score order; the tie between the
-      // repeated hit and the transcript keeps component order.
+      // Component order differs from score order, and the repeated hit
+      // outscores the transcript.
       results: [
         { entryId: "entry-b", score: 0.8, text: "transcript" },
         { entryId: "entry-c", score: 0.95, text: "archived" },
-        { entryId: "entry-a-repeat", score: 0.8, text: "repeat" },
+        { entryId: "entry-a-repeat", score: 0.85, text: "repeat" },
         { entryId: "entry-a", score: 0.9, text: "article" },
       ].map(({ text, ...result }) => ({
         ...result,
