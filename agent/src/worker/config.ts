@@ -18,18 +18,23 @@ type ConvexSiteEnv = Readonly<
   >
 >;
 
-function originOf(value: string | undefined): string | undefined {
+function parseUrl(value: string | undefined): URL | undefined {
   if (!value?.trim()) return undefined;
   try {
-    return new URL(value.trim()).origin;
+    return new URL(value.trim());
   } catch {
     return undefined;
   }
 }
 
+/** Origin plus path, so a local proxy may serve both APIs under one origin. */
+function endpointBase(url: URL): string {
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+}
+
 /**
  * HTTP actions, including /agent-tools/*, are served only from CONVEX_SITE_URL.
- * CONVEX_URL and CONVEX_SELF_HOSTED_URL name the query origin, which never
+ * CONVEX_URL and CONVEX_SELF_HOSTED_URL name the query endpoint, which never
  * serves them, so they are not fallbacks and the site URL may not equal them.
  */
 export function resolveConvexSiteUrl(
@@ -37,16 +42,18 @@ export function resolveConvexSiteUrl(
 ): string | undefined {
   const siteUrl = env.CONVEX_SITE_URL?.trim();
   if (!siteUrl) return undefined;
-  const siteOrigin = originOf(siteUrl);
-  if (!siteOrigin) throw new Error("CONVEX_SITE_URL is not a valid URL.");
-  const queryOrigins = [
-    PRODUCTION_CONVEX_QUERY_ORIGIN,
-    originOf(env.CONVEX_URL),
-    originOf(env.CONVEX_SELF_HOSTED_URL),
-  ];
-  if (queryOrigins.includes(siteOrigin)) {
+  const site = parseUrl(siteUrl);
+  if (!site) throw new Error("CONVEX_SITE_URL is not a valid URL.");
+  const queryBases = [env.CONVEX_URL, env.CONVEX_SELF_HOSTED_URL]
+    .map(parseUrl)
+    .filter((url) => url !== undefined)
+    .map(endpointBase);
+  if (
+    site.origin === PRODUCTION_CONVEX_QUERY_ORIGIN ||
+    queryBases.includes(endpointBase(site))
+  ) {
     throw new Error(
-      `CONVEX_SITE_URL (${siteOrigin}) is a Convex query origin. Set it to the HTTP actions origin, such as https://convex-http.resonantprojects.art.`,
+      `CONVEX_SITE_URL (${site.origin}) is a Convex query origin. Set it to the HTTP actions origin, such as https://convex-http.resonantprojects.art.`,
     );
   }
   return siteUrl;

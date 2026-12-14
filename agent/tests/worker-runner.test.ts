@@ -121,6 +121,23 @@ describe("resolveConvexSiteUrl", () => {
     ).toThrow("is a Convex query origin");
   });
 
+  test("keeps a local proxy that serves both APIs under one origin", () => {
+    expect(
+      resolveConvexSiteUrl({
+        CONVEX_SITE_URL: "http://127.0.0.1:8080/actions",
+        CONVEX_URL: "http://127.0.0.1:8080/convex",
+        CONVEX_SELF_HOSTED_URL: undefined,
+      }),
+    ).toBe("http://127.0.0.1:8080/actions");
+    expect(() =>
+      resolveConvexSiteUrl({
+        CONVEX_SITE_URL: "http://127.0.0.1:8080/convex/",
+        CONVEX_URL: "http://127.0.0.1:8080/convex",
+        CONVEX_SELF_HOSTED_URL: undefined,
+      }),
+    ).toThrow("is a Convex query origin");
+  });
+
   test("rejects an unparseable site URL", () => {
     expect(() =>
       resolveConvexSiteUrl({ ...none, CONVEX_SITE_URL: "not a url" }),

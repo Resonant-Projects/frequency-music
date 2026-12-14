@@ -1,11 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-} from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
@@ -16,19 +10,16 @@ const clientModule = join(repoRoot, "scripts", "lib", "convexClient.ts");
 /**
  * The child loads `varlock/auto-load` for real against copies of the committed
  * `.env.schema` and `.env.test`. Running it from a scratch directory keeps a
- * developer's `.env.local` out of resolution, and the inherited environment
- * loses every `.env.test` name and both Convex target names, so only the
- * committed schema defaults and each case's settings apply.
+ * developer's `.env.local` out of resolution, and the child gets only the
+ * variables it needs to start plus each case's settings, so no inherited
+ * credential, Convex target or preload option reaches it.
  */
+const LAUNCH_VARS = new Set(["PATH", "HOME", "TMPDIR", "LANG", "TERM"]);
+
 function inertEnv(overrides: Record<string, string>): typeof process.env {
-  const declared = readFileSync(join(repoRoot, ".env.test"), "utf8")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"))
-    .map((line) => line.slice(0, line.indexOf("=")).trim());
   const env = { ...process.env };
-  for (const name of [...declared, "CONVEX_URL", "CONVEX_SELF_HOSTED_URL"]) {
-    Reflect.deleteProperty(env, name);
+  for (const name of Object.keys(env)) {
+    if (!LAUNCH_VARS.has(name)) Reflect.deleteProperty(env, name);
   }
   return { ...env, APP_ENV: "test", ...overrides };
 }
