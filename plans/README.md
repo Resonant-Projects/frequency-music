@@ -7,7 +7,7 @@ starting, honor its STOP conditions, and update your row when done.
 - **Wave 2 (2026-07-15)** at `86f0751`, plans 011–015. All DONE 2026-07-18.
 - **Wave 3 (2026-11-09)** at `cf4a8174`, plans 017–024. All DONE 2026-11-10. (016 was
   used informally for a lint cleanup; the number is skipped.)
-- **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. Ten plans remain TODO. Plan 027 is in progress and 034 is done.
+- **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. Nine plans remain TODO. Plan 027 is in progress. Plans 025 and 034 are done.
 
 Waves 1 and 2 are archived verbatim:
 [status ledger](./archive/ledger-waves-1-2.md) and
@@ -31,7 +31,7 @@ These plans cover the twelve selected findings in audit order. Priority describe
 
 | Plan | Title | Priority | Effort | Risk | Depends on | Status |
 |------|-------|----------|--------|------|------------|--------|
-| [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | TODO |
+| [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | DONE 2026-12-14 in [#340](https://github.com/Resonant-Projects/frequency-music/pull/340). All 28 new tests and `vp run verify` passed. A local Scout run preserved all 1,831 characters on blank resubmission and removed the indexed Passage on reset. |
 | [026](./026-normalize-generated-recipes.md) | Return the same recipe protocol that was saved | P1 | S | LOW | none | TODO |
 | [027](./027-preserve-weekly-turn-markdown.md) | Preserve authored Markdown in Weekly Turns | P1 | S | LOW | none | IN PROGRESS |
 | [028](./028-extract-pasted-transcripts.md) | Run immediate extraction for pasted transcripts | P1 | M | MED | none | TODO |
