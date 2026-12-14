@@ -86,6 +86,14 @@ describe("resolveConvexSiteUrl", () => {
         CONVEX_SITE_URL: PRODUCTION_CONVEX_QUERY_ORIGIN,
       }),
     ).toThrow("is a Convex query origin");
+    for (const siteUrl of [
+      "http://convex.resonantprojects.art",
+      "https://convex.resonantprojects.art:8443/actions",
+    ]) {
+      expect(() =>
+        resolveConvexSiteUrl({ ...none, CONVEX_SITE_URL: siteUrl }),
+      ).toThrow("is a Convex query origin");
+    }
   });
 
   test("does not fall back to CONVEX_URL or CONVEX_SELF_HOSTED_URL", () => {

@@ -49,7 +49,7 @@ export function resolveConvexSiteUrl(
     .filter((url) => url !== undefined)
     .map(endpointBase);
   if (
-    site.origin === PRODUCTION_CONVEX_QUERY_ORIGIN ||
+    site.hostname === new URL(PRODUCTION_CONVEX_QUERY_ORIGIN).hostname ||
     queryBases.includes(endpointBase(site))
   ) {
     throw new Error(
