@@ -215,4 +215,54 @@ describe("nonblank external deliveries", () => {
     expect(row.status).toBe("text_ready");
     expect(await passageJobs(t)).toHaveLength(1);
   });
+
+  test("a transcript under a whitespace article reindexes even when its hash was stored", async () => {
+    const t = convexTest(schema, modules);
+    const id = await t.run(async (ctx) =>
+      ctx.db.insert("sources", {
+        type: "url",
+        dedupeKey: deliveries.url.dedupeKey,
+        rawText: " ",
+        transcript,
+        rawTextSha256: await sha256(transcript),
+        status: "review_needed",
+        blockedReason: "no_text",
+        visibility: "private",
+        createdBy: "system",
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+    );
+    const result = await upsert(t, { ...deliveries.url, transcript });
+    expect(result.contentChanged).toBe(true);
+    const row = await stored(t, id);
+    expect(row.rawText).toBeUndefined();
+    expect(row.status).toBe("text_ready");
+    expect(row.blockedReason).toBeUndefined();
+    expect(await passageJobs(t)).toHaveLength(1);
+  });
+
+  test("a shadowed transcript leaves an ingested, blocked article row alone", async () => {
+    const t = convexTest(schema, modules);
+    const { id } = await upsert(t, { ...deliveries.url, rawText: article });
+    await t.run((ctx) =>
+      ctx.db.patch("sources", id, {
+        status: "ingested",
+        blockedReason: "no_text",
+        rawTextSha256: undefined,
+      }),
+    );
+    const jobs = await passageJobs(t);
+    const result = await upsert(t, { ...deliveries.url, transcript });
+    expect(result.contentChanged).toBe(false);
+    const row = await stored(t, id);
+    expect(row).toMatchObject({
+      rawText: article,
+      transcript,
+      status: "ingested",
+      blockedReason: "no_text",
+    });
+    expect(row.rawTextSha256).toBeUndefined();
+    expect(await passageJobs(t)).toEqual(jobs);
+  });
 });

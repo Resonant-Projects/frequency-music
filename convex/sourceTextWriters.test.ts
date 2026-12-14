@@ -87,6 +87,7 @@ describe("Source text plan", () => {
       },
       changed: true,
       hasText: false,
+      suppliesBody: false,
     });
   });
 });

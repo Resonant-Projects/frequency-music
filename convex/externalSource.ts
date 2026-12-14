@@ -79,8 +79,7 @@ export async function upsertExternalSource(
     { rawText, transcript },
     (plan) => {
       contentChanged =
-        plan.fields.rawTextSha256 !== undefined &&
-        (plan.changed || existing.status === "ingested");
+        plan.suppliesBody && (plan.changed || existing.status === "ingested");
       return {
         ...defined,
         status: contentChanged ? "text_ready" : existing.status,

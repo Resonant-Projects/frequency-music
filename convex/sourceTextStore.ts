@@ -23,9 +23,11 @@ export type SourceTextWrite = Partial<TextFields> & {
 export type SourceTextPlan = {
   /** The text fields and hash to persist, with removals as undefined. */
   fields: Partial<TextFields> & { rawTextSha256?: string };
-  /** The effective body differs from the stored hash. */
+  /** The effective body or its stored hash changed, so passages reindex. */
   changed: boolean;
   hasText: boolean;
+  /** The supplied text is the effective body, not shadowed by stored rawText. */
+  suppliesBody: boolean;
 };
 
 export async function sha256Hex(text: string): Promise<string> {
@@ -70,13 +72,14 @@ export async function planSourceText(
     const had = Boolean(
       stored && (effectiveText(stored) || stored.rawTextSha256),
     );
-    return { fields, changed: had, hasText: false };
+    return { fields, changed: had, hasText: false, suppliesBody: false };
   }
   if (!rawText && !transcript)
     return {
       fields: stored ? {} : { rawText: undefined, transcript: undefined },
       changed: false,
       hasText: Boolean(stored && effectiveText(stored)),
+      suppliesBody: false,
     };
   const fields: SourceTextPlan["fields"] = stored
     ? {}
@@ -91,12 +94,19 @@ export async function planSourceText(
   if (!rawText && stored?.rawText !== undefined && !nonblank(stored.rawText))
     fields.rawText = undefined;
   const merged = { ...stored, ...fields };
+  // A transcript under a retained article is saved, but the body, its hash
+  // and its passages stay the article's.
+  if (!rawText && merged.rawText)
+    return { fields, changed: false, hasText: true, suppliesBody: false };
   const body = effectiveText(merged);
   fields.rawTextSha256 = await sha256Hex(body);
   return {
     fields,
-    changed: fields.rawTextSha256 !== stored?.rawTextSha256,
+    changed:
+      fields.rawTextSha256 !== stored?.rawTextSha256 ||
+      body !== effectiveText(stored ?? {}),
     hasText: true,
+    suppliesBody: true,
   };
 }
 
