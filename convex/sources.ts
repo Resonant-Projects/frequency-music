@@ -464,7 +464,8 @@ export const updateText = mutation({
           "Source was archived or recovered; discard this capture result.",
       });
     }
-    // Blank text never erases a body; an explicit clear is not offered here.
+    // An explicit capture replaces the body with the supplied text. Blank
+    // text never erases one, and no clear is offered here.
     if (!suppliesText(args))
       throw new ConvexError({
         code: "INVALID_TEXT",
@@ -473,7 +474,7 @@ export const updateText = mutation({
     await patchSourceText(
       ctx,
       source,
-      { rawText: args.rawText, transcript: args.transcript },
+      { rawText: args.rawText, transcript: args.transcript, exclusive: true },
       {
         status: "text_ready",
         ...(isMissingTextBlock(source.blockedReason)

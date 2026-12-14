@@ -93,20 +93,22 @@ describe("Source text plan", () => {
 });
 
 describe("Source text writers", () => {
-  test("updateText keeps an omitted field, hashes the effective body and skips unchanged text", async () => {
+  test("updateText makes the supplied text the whole body and skips unchanged text", async () => {
     vi.setSystemTime(3);
     const t = convexTest(schema, modules);
     await seedUser(t, "writer");
     const writer = t.withIdentity({ subject: "writer" });
-    const id = await insert(t, { type: "youtube", transcript: spoken });
-    await writer.mutation(api.sources.updateText, { id, rawText: article });
+    const id = await insert(t, { type: "youtube", rawText: article });
+    // Fabric's transcript fetch supplies only the transcript.
+    await writer.mutation(api.sources.updateText, { id, transcript: spoken });
     const written = await stored(t, id);
-    expect(written).toMatchObject({ rawText: article, transcript: spoken });
-    expect(written.rawTextSha256).toBe(await sha256Hex(article));
+    expect(written.rawText).toBeUndefined();
+    expect(written.transcript).toBe(spoken);
+    expect(written.rawTextSha256).toBe(await sha256Hex(spoken));
     // A clock behind the stored version still advances it.
     expect(written.updatedAt).toBe(6);
     expect(await passageJobs(t)).toEqual([{ sourceId: id }]);
-    await writer.mutation(api.sources.updateText, { id, rawText: article });
+    await writer.mutation(api.sources.updateText, { id, transcript: spoken });
     expect(await passageJobs(t)).toHaveLength(1);
     expect((await stored(t, id)).updatedAt).toBe(7);
   });
