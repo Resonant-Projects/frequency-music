@@ -15,7 +15,7 @@ Any path by which a source enters the system — RSS cron polling, HTTP ingest r
 _Avoid_: ingestion pipeline (ambiguous with extraction)
 
 **Dedupe Key**:
-The canonical identity of a source. Two intake paths that compute it differently create duplicate sources; only `sourceUtils` may compute it.
+The canonical identity of a source. Every intake path and the Source Scout compute it from one shared definition, so two spellings of one work share a key and two intake paths cannot create duplicate sources. A Source Scout run spends at most one ingest slot on each key.
 _Avoid_: unique key, hash
 
 **Extraction**:
