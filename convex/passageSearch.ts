@@ -1,13 +1,14 @@
 // Bounded passage retrieval over the existing source index. Index creation and
-// lifecycle stay in passages.ts; this module owns candidate selection and context.
+// lifecycle stay in passages.ts, and final selection is in shared/passageSelection.ts;
+// this module owns retrieval, live eligibility and context windows.
 import type { RAG } from "@convex-dev/rag";
 import { embed } from "ai";
 import { ConvexError } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
+import { selectPassages } from "./shared/passageSelection";
 import {
-  packPassages,
   clampPassageLimit,
   passageContextWindow,
   PASSAGE_CHUNK_CONTEXT,
@@ -108,22 +109,10 @@ export async function searchPassages(
       chunkText.get(`${entryId}:${order - 1}`),
       chunkText.get(`${entryId}:${order + 1}`),
     );
+  // Rank eligible hits best first; selection puts each Source's best passage
+  // ahead of repeated hits from the same Source.
   const hits: PassageHit<Id<"sources">>[] = [];
-  const seenSources = new Set<string>();
-  const repeated = [];
-  const diverse = [];
   for (const result of results.toSorted((a, b) => b.score - a.score)) {
-    const key = keyByEntry.get(result.entryId);
-    if (!key) continue;
-    if (seenSources.has(key)) repeated.push(result);
-    else {
-      seenSources.add(key);
-      diverse.push(result);
-    }
-  }
-  // Consider each source's best passage before additional overlapping hits
-  // from the same source can consume the result count and character budget.
-  for (const result of [...diverse, ...repeated]) {
     const key = keyByEntry.get(result.entryId);
     const source = key ? live.get(key) : undefined;
     // Live status, never the at-index-time status; archived sources drop out.
@@ -140,12 +129,5 @@ export async function searchPassages(
       order: result.order,
     });
   }
-  const packed = packPassages(hits);
-  const passages = packed.passages.slice(0, limit);
-  const omitted = packed.omitted + packed.passages.length - passages.length;
-  return {
-    passages,
-    omitted,
-    truncated: packed.truncated || omitted > 0,
-  };
+  return selectPassages(hits, limit);
 }
