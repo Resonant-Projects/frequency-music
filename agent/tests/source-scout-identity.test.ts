@@ -272,4 +272,26 @@ describe("source scout selects one candidate per Dedupe Key", () => {
       ...DISTINCT,
     ]);
   });
+  test.each([
+    "https://www.tandfonline.com/doi/pdf/10.1080/17459737.2025.2465976",
+    "https://www.tandfonline.com/doi/epdf/10.1080/17459737.2025.2465976",
+  ])(
+    "prefers the article page over the publisher PDF route %s",
+    async (pdf) => {
+      const article =
+        "https://www.tandfonline.com/doi/full/10.1080/17459737.2025.2465976";
+      const { callTool, crawl, calls } = harness();
+      await createIngestSourcesNode(
+        callTool,
+        crawl,
+      )({
+        agentRunId: "run-scout",
+        judgments: [judged(pdf, "a"), judged(article, "a")],
+      });
+
+      expect(calls("ingestScoutedSource").map(({ url }) => url)).toEqual([
+        article,
+      ]);
+    },
+  );
 });

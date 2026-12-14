@@ -20,7 +20,8 @@ function usability(url: string): number {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase();
     if (host === "doi.org" || host === "dx.doi.org") return 2;
-    return /\.pdf$/i.test(parsed.pathname) ? 1 : 0;
+    // A .pdf file or a publisher PDF route such as /doi/pdf/ or /doi/epdf/.
+    return /\.pdf$|\/e?pdf(?:\/|$)/i.test(parsed.pathname) ? 1 : 0;
   } catch {
     return 0;
   }
