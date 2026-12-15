@@ -21,7 +21,7 @@
     "@ark-ui/solid": "file:vendor/ark-ui-solid-d4c7d42",
     "@clerk/clerk-js": "6.50.4",
     "@park-ui/panda-preset": "^0.43.1",
-    "@resonant-projects/clerk-solidjs": "file:vendor/clerk-solidjs-5.0.0-next.0-c3971ae.tgz",
+    "@resonant-projects/clerk-solidjs": "5.0.0-next.0",
     "@resonant-projects/convex-solidjs": "file:vendor/convex-solidjs-2.0.0-rc.1-75e4e58.tgz",
     "@solidjs/web": "2.0.5",
     "@tanstack/markdown": "1.2.2",
