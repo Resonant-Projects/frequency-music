@@ -2,9 +2,9 @@
 
 [Surface crosswalk](surfaces.md) · [Feature map](../feature-map.md)
 
-Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)).
+Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole table was re-checked at `0701052d` on 2026-12-15; `dashboard.hasAtlasMention` is the one addition.
 
-46 modules / 250 declarations (including `readerQuery`; re-counted at `0701052d`, 2026-12-15). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
+46 modules / 250 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
 
 | Module / feature | Declared public functions |
 | --- | --- |
