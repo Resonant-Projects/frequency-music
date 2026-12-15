@@ -52,6 +52,17 @@ describe("worker HTTP tool routing", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  test("rejects site credentials before fetch can echo them in an error", async () => {
+    vi.stubEnv("CONVEX_SITE_URL", "http://user:synthetic@127.0.0.1:3211");
+    vi.stubEnv("AGENT_TOOL_SECRET", "synthetic-test-secret");
+    const fetchMock = stubFetch();
+
+    await expect(callConvex("getAgentRun", { runId: "run-1" })).rejects.toThrow(
+      /^CONVEX_SITE_URL must not contain credentials\.$/,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   test("keeps an explicit isolated local HTTP actions origin", async () => {
     vi.stubEnv("CONVEX_SITE_URL", "http://127.0.0.1:3211");
     vi.stubEnv("CONVEX_URL", "http://127.0.0.1:3210");

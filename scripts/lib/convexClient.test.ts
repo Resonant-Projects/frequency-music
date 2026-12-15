@@ -33,10 +33,12 @@ function restore() {
 }
 
 describe("getConvexUrl", () => {
+  const stderr = vi.fn(() => true);
   beforeEach(() => {
+    stderr.mockClear();
     Reflect.deleteProperty(process.env, "CONVEX_SELF_HOSTED_URL");
     Reflect.deleteProperty(process.env, "CONVEX_URL");
-    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(stderr);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -54,6 +56,17 @@ describe("getConvexUrl", () => {
       "https://convex.resonantprojects.art",
     );
   });
+
+  test.each(["CONVEX_SELF_HOSTED_URL", "CONVEX_URL"])(
+    "rejects credentials in %s before handing the URL to a client",
+    (name) => {
+      process.env[name] = WITH_CREDENTIALS;
+      expect(() => getConvexUrl()).toThrow(
+        /^Convex API URL must not contain credentials\.$/,
+      );
+      expect(stderr).not.toHaveBeenCalled();
+    },
+  );
 
   test("uses CONVEX_URL when it is the only one set", () => {
     process.env.CONVEX_URL = "http://only-url.example";

@@ -1,6 +1,7 @@
 import {
   parseConvexEndpoint,
   PRODUCTION_CONVEX_QUERY_ORIGIN,
+  rejectEndpointCredentials,
 } from "../../../convex/shared/convexEndpoint.js";
 
 export { PRODUCTION_CONVEX_QUERY_ORIGIN };
@@ -47,6 +48,7 @@ export function resolveConvexSiteUrl(
   if (!siteUrl) return undefined;
   const site = parseUrl(siteUrl);
   if (!site) throw new Error("CONVEX_SITE_URL is not a valid URL.");
+  rejectEndpointCredentials(site, "CONVEX_SITE_URL");
   const queryBases = [env.CONVEX_URL, env.CONVEX_SELF_HOSTED_URL]
     .map(parseUrl)
     .filter((url) => url !== undefined)

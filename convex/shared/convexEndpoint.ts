@@ -8,3 +8,10 @@ export function parseConvexEndpoint(value: string): URL {
   if (url.hostname.endsWith(".")) url.hostname = url.hostname.slice(0, -1);
   return url;
 }
+
+// Fetch rejects userinfo and includes the entire URL in its error message.
+export function rejectEndpointCredentials(url: URL, label: string): void {
+  if (url.username || url.password) {
+    throw new Error(`${label} must not contain credentials.`);
+  }
+}

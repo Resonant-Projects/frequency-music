@@ -4,6 +4,7 @@ import { ConvexHttpClient } from "convex/browser";
 import {
   parseConvexEndpoint,
   PRODUCTION_CONVEX_QUERY_ORIGIN as SELF_HOSTED_PRODUCTION_URL,
+  rejectEndpointCredentials,
 } from "../../convex/shared/convexEndpoint";
 
 export { SELF_HOSTED_PRODUCTION_URL };
@@ -111,6 +112,7 @@ function announce(target: ConvexTarget): void {
 
 export function getConvexUrl(options: ConvexClientOptions = {}): string {
   const target = resolveConvexTarget(process.env, options);
+  rejectEndpointCredentials(new URL(target.url), "Convex API URL");
   announce(target);
   return target.url;
 }
