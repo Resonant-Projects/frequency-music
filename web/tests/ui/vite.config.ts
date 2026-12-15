@@ -42,14 +42,6 @@ export default defineConfig({
       "tests/ui/agent-runs.html",
       "tests/ui/search.html",
     ],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     host: "127.0.0.1",

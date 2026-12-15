@@ -1,8 +1,10 @@
-import type { JSX } from "solid-js";
-import { SolidMarkdown } from "solid-markdown";
+import type { BlockNode, InlineNode, TableNode } from "@tanstack/markdown";
+import { parseMarkdown } from "@tanstack/markdown/parser";
+import { createMemo, For, type JSX } from "solid-js";
 import { css } from "../../../styled-system/css";
+import { focusRingStyle } from "./detail-styles";
 
-const components = {
+const prose = {
   h1: (props: JSX.HTMLAttributes<HTMLHeadingElement>) => (
     <h1
       class={css({
@@ -94,7 +96,7 @@ const components = {
       {...props}
     />
   ),
-  ol: (props: JSX.HTMLAttributes<HTMLOListElement>) => (
+  ol: (props: JSX.OlHTMLAttributes<HTMLOListElement>) => (
     <ol
       class={css({
         listStyleType: "decimal",
@@ -179,12 +181,218 @@ const components = {
   ),
 };
 
-export function Markdown(props: { content: string }) {
-  // Prose measure cap: the serif body face needs a short line. Consumers that
-  // already cap narrower keep their own width; this is the floor for the rest.
+const headings = {
+  1: prose.h1,
+  2: prose.h2,
+  3: prose.h3,
+  4: prose.h4,
+  5: (props: JSX.HTMLAttributes<HTMLHeadingElement>) => <h5 {...props} />,
+  6: (props: JSX.HTMLAttributes<HTMLHeadingElement>) => <h6 {...props} />,
+};
+
+function renderInlines(nodes: InlineNode[]): JSX.Element {
+  return <For each={nodes}>{renderInline}</For>;
+}
+
+function renderInline(node: InlineNode): JSX.Element {
+  switch (node.type) {
+    case "text":
+      return node.value;
+    case "inlineCode":
+      return <prose.code>{node.value}</prose.code>;
+    case "strong":
+      return <prose.strong>{renderInlines(node.children)}</prose.strong>;
+    case "emphasis":
+      return <prose.em>{renderInlines(node.children)}</prose.em>;
+    case "link":
+      return (
+        <prose.a href={node.href} title={node.title} target="_self">
+          {renderInlines(node.children)}
+        </prose.a>
+      );
+    case "image":
+      return (
+        <img src={node.src || undefined} alt={node.alt} title={node.title} />
+      );
+    case "break":
+      return <br />;
+    case "inlineHtml":
+    case "strike":
+    case "footnoteReference":
+    case "inlineComponent":
+      return null;
+  }
+}
+
+function renderBlock(node: BlockNode, tight = false): JSX.Element {
+  switch (node.type) {
+    case "heading": {
+      const Heading = headings[node.depth];
+      return <Heading>{renderInlines(node.children)}</Heading>;
+    }
+    case "paragraph":
+      return tight ? (
+        renderInlines(node.children)
+      ) : (
+        <prose.p>{renderInlines(node.children)}</prose.p>
+      );
+    case "code":
+      return (
+        <prose.pre>
+          <prose.code classList={{ [`language-${node.lang}`]: !!node.lang }}>
+            {node.value ? `${node.value}\n` : ""}
+          </prose.code>
+        </prose.pre>
+      );
+    case "blockquote":
+      return (
+        <prose.blockquote>
+          <For each={node.children}>{(block) => renderBlock(block)}</For>
+        </prose.blockquote>
+      );
+    case "list": {
+      const items = (
+        <For each={node.items}>
+          {(item) => (
+            <prose.li>
+              <For each={item.children}>
+                {(block) => renderBlock(block, !node.loose)}
+              </For>
+            </prose.li>
+          )}
+        </For>
+      );
+      return node.ordered ? (
+        <prose.ol start={node.start === 1 ? undefined : node.start}>
+          {items}
+        </prose.ol>
+      ) : (
+        <prose.ul>{items}</prose.ul>
+      );
+    }
+    case "thematicBreak":
+      return <prose.hr />;
+    case "table":
+      return <MarkdownTable node={node} />;
+    case "html":
+    case "footnotes":
+    case "callout":
+    case "component":
+      return null;
+  }
+}
+
+function MarkdownTable(props: { node: TableNode }) {
+  const alignment = props.node.align.map((explicit, column) => {
+    if (explicit) return explicit;
+    const numeric =
+      props.node.rows.length > 0 &&
+      props.node.rows.every((row) => {
+        const [value, ...rest] = row[column].children;
+        return (
+          rest.length === 0 &&
+          value?.type === "text" &&
+          /^[+−-]?\d[\d,]*(?:\.\d+)?%?$/.test(value.value)
+        );
+      });
+    return numeric ? "right" : "left";
+  });
+
   return (
-    <div class={css({ maxW: "measure" })}>
-      <SolidMarkdown children={props.content} components={components} />
+    <div
+      role="region"
+      aria-label="Scrollable table"
+      tabIndex={0}
+      class={css({
+        maxW: "full",
+        overflowX: "auto",
+        mb: "3",
+        ...focusRingStyle,
+      })}
+    >
+      <table
+        class={css({
+          minW: "full",
+          w: "max-content",
+          borderCollapse: "collapse",
+          color: "zodiac.cream/82",
+          fontFamily: "display",
+          fontSize: "md",
+          lineHeight: "dense",
+          fontVariantNumeric: "tabular-nums",
+          "& th, & td": {
+            maxW: "xs",
+            overflowWrap: "anywhere",
+            px: "3",
+            py: "2",
+            verticalAlign: "top",
+            borderBottom: "hairline",
+            borderBottomColor: "zodiac.gold/22",
+          },
+          "& th": {
+            color: "zodiac.cream",
+            fontWeight: "bold",
+          },
+        })}
+      >
+        <thead>
+          <tr>
+            <For each={props.node.header}>
+              {(cell, index) => (
+                <th scope="col" style={{ "text-align": alignment[index()] }}>
+                  {renderInlines(cell.children)}
+                </th>
+              )}
+            </For>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={props.node.rows}>
+            {(row) => (
+              <tr>
+                <For each={row}>
+                  {(cell, index) => (
+                    <td style={{ "text-align": alignment[index()] }}>
+                      {renderInlines(cell.children)}
+                    </td>
+                  )}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Markdown(props: { content: string }) {
+  let entityDecoder: HTMLTemplateElement | undefined;
+  const documentTree = createMemo(() =>
+    parseMarkdown(props.content, {
+      frontmatter: false,
+      headingIds: false,
+      footnoteSyntax: false,
+      strikethrough: false,
+      taskLists: false,
+      allowHtml: true,
+      decodeEntity(reference) {
+        // Attribute parsing preserves unknown names that start with a known
+        // entity. The parser supplies one reference and no literal quotes.
+        entityDecoder ??= document.createElement("template");
+        entityDecoder.innerHTML = `<i data-reference="${reference}"></i>`;
+        return (
+          entityDecoder.content.firstElementChild?.getAttribute(
+            "data-reference",
+          ) ?? reference
+        );
+      },
+    }),
+  );
+
+  return (
+    <div class={css({ maxW: "measure", minW: "0" })}>
+      <For each={documentTree().children}>{(block) => renderBlock(block)}</For>
     </div>
   );
 }

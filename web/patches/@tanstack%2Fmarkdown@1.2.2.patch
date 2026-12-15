@@ -1,0 +1,384 @@
+diff --git a/node_modules/@tanstack/markdown/.bun-tag-1988d402764d26b7 b/.bun-tag-1988d402764d26b7
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/@tanstack/markdown/.bun-tag-3de5432aac5617eb b/.bun-tag-3de5432aac5617eb
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/@tanstack/markdown/.bun-tag-f7ae09769346d92b b/.bun-tag-f7ae09769346d92b
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/inline.js b/dist/inline.js
+index aaf550a329c025abc0d8b6836c2b9a8b033623cf..86fcdeca7c2ae1d3876db4102e239653094365ea 100644
+--- a/dist/inline.js
++++ b/dist/inline.js
+@@ -17,7 +17,7 @@ function hasLink(node) {
+ }
+ const maxInlineDepth = 32;
+ const scansPerCharacter = 16;
+-const inlineMarker = /[\\`!\[_*~<]/g;
++const inlineMarker = /[\\`!\[_*~<&]| {2,}/g;
+ function parseInlineRaw(value, options, budget, inLink = false) {
+     if (budget.depth >= maxInlineDepth)
+         return value ? [{ type: 'text', value }] : [];
+@@ -86,15 +86,16 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+             const parsed = parseLinkish(value, index + Number(image), options, budget);
+             if (parsed) {
+                 const links = budget.links;
+-                const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image);
++                const children = parseInlineRaw(parsed.label, image ? { references: options.references, decodeEntity: options.decodeEntity, strikethrough: options.strikethrough } : options, budget, !image);
+                 const nested = !image && budget.links !== links;
+-                const defaultUrl = sanitizeUrl(parsed.href);
+-                const href = options.urlTransform ? options.urlTransform(parsed.href, image ? 'image' : 'link', defaultUrl) : defaultUrl;
++                const destination = decodeEntities(parsed.href, options);
++                const defaultUrl = sanitizeUrl(destination);
++                const href = options.urlTransform ? options.urlTransform(destination, image ? 'image' : 'link', defaultUrl) : defaultUrl;
+                 if (href !== null && (image || (!nested && (href || !parsed.href)))) {
+                     pushText();
+                     nodes.push({
+                         ...(image ? { type: 'image', src: href, alt: plainText(children) } : { type: 'link', href, children }),
+-                        ...(parsed.title ? { title: parsed.title } : {}),
++                        ...(parsed.title ? { title: decodeEntities(parsed.title, options) } : {}),
+                     });
+                 }
+                 else {
+@@ -115,7 +116,7 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+                 continue;
+             }
+         }
+-        if (char === '*' && next === '*' && value[index + 2] === '*') {
++        if (char === '*' && next === '*' && value[index + 2] === '*' && canOpenAsterisk(value, index, 3)) {
+             const close = findDelimiter(value, index + 3, '***', budget);
+             if (close !== -1) {
+                 pushText();
+@@ -133,9 +134,12 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+             index += run;
+             continue;
+         }
+-        if (char === '*' || char === '_' || char === '~') {
++        if (char === '*' || char === '_' || (char === '~' && options.strikethrough !== false)) {
+             const size = next === char ? 2 : 1;
+-            const close = char === '_' && !canUseUnderscore(value, index, size, true) ? -1 : findDelimiter(value, index + size, char.repeat(size), budget);
++            const canOpen = char === '*'
++                ? canOpenAsterisk(value, index, size)
++                : char !== '_' || canUseUnderscore(value, index, size, true);
++            const close = canOpen ? findDelimiter(value, index + size, char.repeat(size), budget) : -1;
+             if (close !== -1) {
+                 pushText();
+                 nodes.push({
+@@ -150,14 +154,46 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+             }
+             continue;
+         }
+-        if (char === '<' && options.allowHtml) {
+-            const close = findCharacter(value, index + 1, '>', budget);
+-            if (close !== -1 && isInlineHtml(value.slice(index, close + 1))) {
++        if (char === '<') {
++            const auto = readAutolink(value, index);
++            if (auto && !inLink) {
++                const href = sanitizeUrl(auto.href);
++                if (href) {
++                    pushText();
++                    nodes.push({ type: 'link', href, children: [{ type: 'text', value: auto.label }] });
++                    budget.links++;
++                    index += auto.label.length + 2;
++                    continue;
++                }
++            }
++            const tag = options.allowHtml && readInlineHtml(value, index);
++            if (tag) {
++                pushText();
++                nodes.push({ type: 'inlineHtml', value: tag });
++                index += tag.length;
++                continue;
++            }
++        }
++        if (char === '&' && options.decodeEntity) {
++            entityAt.lastIndex = index;
++            const reference = entityAt.exec(value)?.[0];
++            if (reference) {
++                text += options.decodeEntity(reference);
++                index += reference.length;
++                continue;
++            }
++        }
++        if (char === ' ' && next === ' ') {
++            const size = countRun(value, index, ' ');
++            if (value[index + size] === '\n') {
+                 pushText();
+-                nodes.push({ type: 'inlineHtml', value: value.slice(index, close + 1) });
+-                index = close + 1;
++                nodes.push({ type: 'break' });
++                index += size + 1;
+                 continue;
+             }
++            text += value.slice(index, index + size);
++            index += size;
++            continue;
+         }
+         // After extensions, so one registered for `\` can claim backslash syntax (LaTeX `\(…\)`) before it is unescaped.
+         if (char === '\\') {
+@@ -241,8 +277,21 @@ function parseLinkish(value, open, options, budget) {
+     }
+     return undefined;
+ }
+-function isInlineHtml(value) {
+-    return /^<(?:!--(?:[\s\S]*--|-?)|\?[\s\S]*\?|![A-Z][\s\S]*|!\[CDATA\[[\s\S]*\]\]|\/[A-Za-z][\w:-]*\s*|[A-Za-z][\w:-]*(?:\s+[A-Za-z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?)>$/.test(value);
++const htmlTag = /<(?:!--(?:[\s\S]*?--|-?)|\?[\s\S]*?\?|!\[CDATA\[[\s\S]*?\]\]|![A-Z][^>]*|\/[A-Za-z][A-Za-z0-9-]*\s*|[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?)>/y;
++export function readInlineHtml(value, index) {
++    htmlTag.lastIndex = index;
++    return htmlTag.exec(value)?.[0];
++}
++const autolink = /<(?:([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\u0000-\u0020]*)|([A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+))>/y;
++function readAutolink(value, index) {
++    autolink.lastIndex = index;
++    const match = autolink.exec(value);
++    if (match && !/[<>]/.test(match[1] ?? ''))
++        return match[2] ? { href: 'mailto:' + match[2], label: match[2] } : { href: match[1], label: match[1] };
++}
++const entityAt = /&(?:#[0-9]{1,7}|#[xX][\dA-Fa-f]{1,6}|[A-Za-z][\dA-Za-z]{1,31});/y;
++function decodeEntities(value, options) {
++    return options.decodeEntity ? value.replace(new RegExp(entityAt.source, 'g'), options.decodeEntity) : value;
+ }
+ function findBalanced(value, openIndex, open, close, budget) {
+     // Reject missing closers with a native search, charging the same shared budget.
+@@ -285,7 +334,9 @@ function findClosingRun(value, start, char, count, budget) {
+     }
+     return -1;
+ }
+-function findDelimiter(value, start, delimiter, budget) {
++function findDelimiter(value, start, delimiter, budget, depth = 0) {
++    if (depth >= maxInlineDepth)
++        return -1;
+     if (delimiter === '~' && /[\s\d]/.test(value[start] ?? ''))
+         return -1;
+     for (let index = start; index < value.length; index++) {
+@@ -305,12 +356,21 @@ function findDelimiter(value, start, delimiter, budget) {
+         }
+         else if (value[index + 1] === delimiter) {
+             const size = countRun(value, index, delimiter, budget);
+-            const close = findDelimiter(value, index + size, delimiter.repeat(size), budget);
++            const close = findDelimiter(value, index + size, delimiter.repeat(size), budget, depth + 1);
+             if (close > index + size) {
+                 index = close + size - 1;
+                 continue;
+             }
+         }
++        if (delimiter[0] === '*' && !canCloseAsterisk(value, index, delimiter.length)) {
++            const size = countRun(value, index, '*', budget);
++            if (size && canOpenAsterisk(value, index, size)) {
++                const nestedClose = findDelimiter(value, index + size, '*'.repeat(size), budget, depth + 1);
++                if (nestedClose !== -1)
++                    index = nestedClose + size - 1;
++            }
++            continue;
++        }
+         if (delimiter[0] === '_' && !canUseUnderscore(value, index, delimiter.length, false))
+             continue;
+         return index;
+@@ -324,6 +384,17 @@ function findCharacter(value, start, character, budget) {
+     budget.scans -= (index < 0 ? value.length : index + 1) - start;
+     return budget.scans < 0 ? -1 : index;
+ }
++const punctuation = /[\p{P}\p{S}]/u;
++function canOpenAsterisk(value, index, size) {
++    const inside = value[index + size] ?? ' ';
++    const outside = value[index - 1] ?? ' ';
++    return !/\s/.test(inside) && (!punctuation.test(inside) || /\s/.test(outside) || punctuation.test(outside));
++}
++function canCloseAsterisk(value, index, size) {
++    const inside = value[index - 1] ?? ' ';
++    const outside = value[index + size] ?? ' ';
++    return !/\s/.test(inside) && (!punctuation.test(inside) || /\s/.test(outside) || punctuation.test(outside));
++}
+ function canUseUnderscore(value, index, size, opening) {
+     const inside = value[opening ? index + size : index - 1];
+     const outside = value[opening ? index - 1 : index + size];
+diff --git a/dist/parser.js b/dist/parser.js
+index 158a3f2eee4bc9ba8bedcf7a24b050914228fa43..e37931253b673d1ca6f44b9f7e6c1ee9e968e13f 100644
+--- a/dist/parser.js
++++ b/dist/parser.js
+@@ -1,4 +1,4 @@
+-import { parseInline } from './inline.js';
++import { parseInline, readInlineHtml } from './inline.js';
+ import { createSlugger, footnoteId, isBlank, normalizeInput, normalizeReferenceLabel, parseDestination, plainText, stripIndent } from './utils.js';
+ const maxBlockDepth = 64;
+ const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/;
+@@ -12,7 +12,7 @@ export function parseMarkdown(markdown, options = {}) {
+             lines = lines.slice(end + 1);
+         }
+     }
+-    const { lines: content, references, footnotes } = extractDefinitions(lines);
++    const { lines: content, references, footnotes } = extractDefinitions(lines, options.footnoteSyntax !== false);
+     const footnoteOrder = [];
+     const footnoteCounts = Object.create(null);
+     const hasReferences = Object.keys(references).length;
+@@ -66,6 +66,7 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+                     parseHeading() ??
+                     parseThematicBreak() ??
+                     parseBlockquote() ??
++                    parseIndentedCode() ??
+                     parseList())) ??
+                 parseTable() ??
+                 parseHtmlBlock() ??
+@@ -121,6 +122,21 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+             ...parseCodeInfo(info),
+         };
+     }
++    function parseIndentedCode() {
++        if (!/^(?: {4}| {0,3}\t)/.test(current()))
++            return undefined;
++        const code = [];
++        while (cursor < inputLines.length) {
++            const line = current();
++            if (!/^(?: {4}| {0,3}\t)/.test(line) && !isBlank(line))
++                break;
++            code.push(line.replace(/^(?: {4}| {0,3}\t)/, ''));
++            cursor++;
++        }
++        while (code.length && isBlank(code.at(-1)))
++            code.pop();
++        return { type: 'code', value: code.join('\n') };
++    }
+     function parseHeading() {
+         const match = current().match(/^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$/);
+         if (!match)
+@@ -172,7 +188,7 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+             if (!marker || marker.marker !== first.marker || marker.indent !== baseIndent)
+                 break;
+             let firstLine = marker.content;
+-            const task = firstLine.match(/^\[([ xX])\]\s+(.*)$/);
++            const task = options.taskLists !== false && firstLine.match(/^\[([ xX])\]\s+(.*)$/);
+             const checked = task ? task[1].toLowerCase() === 'x' : undefined;
+             if (task)
+                 firstLine = task[2];
+@@ -254,17 +270,17 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+     function parseHtmlBlock() {
+         if (!options.allowHtml)
+             return;
+-        const startTag = /^ {0,3}<(?:[A-Za-z]|(!--)|\/[A-Za-z])/.exec(current());
+-        if (!startTag)
++        const end = htmlBlockEnd(current());
++        if (!end)
+             return;
+         const start = cursor;
+-        if (startTag[1]) {
+-            while (cursor < inputLines.length && !inputLines[cursor++].includes('-->')) { }
+-        }
+-        else {
++        if (end === true) {
+             while (cursor < inputLines.length && !isBlank(current()))
+                 cursor++;
+         }
++        else {
++            while (cursor < inputLines.length && !end.test(inputLines[cursor++])) { }
++        }
+         return { type: 'html', value: inputLines.slice(start, cursor).join('\n') };
+     }
+     function parseParagraph() {
+@@ -273,14 +289,23 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+             const line = current();
+             if (isBlank(line))
+                 break;
+-            if (lines.length > 0 && isBlockStart(line, next()))
+-                break;
+-            lines.push(line.trim());
++            if (lines.length > 0) {
++                const underline = /^ {0,3}(=+|-+)[ \t]*$/.exec(line);
++                if (underline) {
++                    cursor++;
++                    const children = parseInline(lines.join('\n').trimEnd(), options);
++                    const id = createHeadingId(children);
++                    return { type: 'heading', depth: underline[1][0] === '=' ? 1 : 2, ...(id && { id }), children };
++                }
++                if (isBlockStart(line, next()) || (options.allowHtml && htmlBlockEnd(line, true)))
++                    break;
++            }
++            lines.push(line.endsWith('  ') ? line.trimStart() : line.trim());
+             cursor++;
+         }
+         return {
+             type: 'paragraph',
+-            children: parseInline(lines.join('\n'), options),
++            children: parseInline(lines.join('\n').trimEnd(), options),
+         };
+     }
+     function createHeadingId(children) {
+@@ -298,6 +323,30 @@ function createBlockParser(inputLines, options, slugger, budget = { depth: 0 })
+         return inputLines[cursor + 1];
+     }
+ }
++function htmlBlockEnd(line, interruptParagraph = false) {
++    const content = /^ {0,3}(?=<)/.exec(line);
++    if (!content)
++        return;
++    const html = line.slice(content[0].length);
++    const rawText = /^<(script|pre|style|textarea)(?=[\t >]|$)/i.exec(html);
++    if (rawText)
++        return new RegExp('</' + rawText[1] + '>', 'i');
++    if (html.startsWith('<!--'))
++        return /-->/;
++    if (html.startsWith('<?'))
++        return /\?>/;
++    if (html.startsWith('<![CDATA['))
++        return /\]\]>/;
++    if (/^<![A-Z]/i.test(html))
++        return />/;
++    if (/^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=[\t />]|$)/i.test(html))
++        return true;
++    if (!interruptParagraph) {
++        const tag = readInlineHtml(html, 0);
++        if (tag && isBlank(html.slice(tag.length)))
++            return true;
++    }
++}
+ function parseCodeInfo(info) {
+     const langMatch = info.match(/^([A-Za-z0-9_+.#-]+)/);
+     const lang = langMatch?.[1];
+@@ -314,7 +363,7 @@ function parseCodeInfo(info) {
+         ...(highlightLines.length && { highlightLines }),
+     };
+ }
+-function extractDefinitions(lines) {
++function extractDefinitions(lines, footnoteSyntax) {
+     const references = Object.create(null);
+     const footnotes = Object.create(null);
+     const footnoteIds = createSlugger(footnoteId);
+@@ -331,7 +380,7 @@ function extractDefinitions(lines) {
+                 activeFence = '';
+         }
+         else if (!activeFence) {
+-            const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/);
++            const footnote = footnoteSyntax && line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/);
+             if (footnote) {
+                 const label = footnote[1];
+                 const content = [footnote[2] ?? ''];
+diff --git a/dist/types.d.ts b/dist/types.d.ts
+index d935581ae8168973778095a68ec35f0f5d34d562..a1fc6f00df1d014104e75aee1a3d9307143b69df 100644
+--- a/dist/types.d.ts
++++ b/dist/types.d.ts
+@@ -186,6 +186,10 @@ export interface ParseOptions {
+     allowHtml?: boolean;
+     urlTransform?: UrlTransform;
+     frontmatter?: boolean;
++    footnoteSyntax?: boolean;
++    strikethrough?: boolean;
++    taskLists?: boolean;
++    decodeEntity?: (reference: string) => string;
+     headingIds?: boolean | ((text: string, index: number) => string);
+     extensions?: MarkdownExtension[];
+     references?: Record<string, LinkReferenceDefinition>;
+diff --git a/dist/utils.js b/dist/utils.js
+index 9052f0524a5c9d2e8a7cd64940d237b3dcd0293e..ca19b56472e71c0562a1218351d71b0a5614b43c 100644
+--- a/dist/utils.js
++++ b/dist/utils.js
+@@ -61,7 +61,9 @@ function headingSlug(value) {
+ }
+ export function sanitizeUrl(value) {
+     const trimmed = value.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+-    return /^(?!https?:|mailto:|tel:)[a-z][a-z0-9+.-]*:/i.test(trimmed) ? '' : trimmed;
++    if (/^(?!https?:|mailto:|tel:|ftp:)[a-z][a-z0-9+.-]*:/i.test(trimmed))
++        return '';
++    return value.replace(/[\u0000-\u001F\u007F\s]/g, encodeURIComponent);
+ }
+ export function parseDestination(value) {
+     const match = value.match(/^(?:<([^<>\n]*)>|([^<>\s]*?))(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?$/);

@@ -27,14 +27,6 @@ export default defineConfig({
   optimizeDeps: {
     entries: ["tests/auth/index.html"],
     exclude: ["@clerk/clerk-js"],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     host: "127.0.0.1",
