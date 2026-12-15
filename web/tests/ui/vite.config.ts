@@ -30,14 +30,6 @@ export default defineConfig({
       "tests/ui/drafts.html",
       "tests/ui/agent-runs.html",
     ],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     host: "127.0.0.1",

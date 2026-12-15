@@ -25,14 +25,6 @@ export default defineConfig({
   ],
   optimizeDeps: {
     entries: ["tests/feedback/index.html"],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     host: "127.0.0.1",

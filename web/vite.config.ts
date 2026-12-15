@@ -74,16 +74,6 @@ export default defineConfig({
   resolve: {
     dedupe: ["convex"],
   },
-  optimizeDeps: {
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
-  },
   server: {
     port: 4173,
     // Match the same-origin RSS rewrite used by Vercel in production.
