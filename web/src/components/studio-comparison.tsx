@@ -25,6 +25,7 @@ import {
 import { MAX_UPLOAD_BYTES } from "../../../convex/shared/uploadLimits";
 import { css, cx } from "../../styled-system/css";
 import { createKeyedRows } from "../lib/keyed-rows";
+import { parseScore } from "../lib/rating";
 import {
   createAction,
   createMutation,
@@ -124,12 +125,6 @@ const definitionClass = css({
 });
 const slotClass = css({ display: "contents" });
 const listClass = css({ display: "flex", flexDirection: "column", gap: "1" });
-
-function parseScore(raw: string): number | null | undefined {
-  if (raw.trim() === "") return undefined;
-  const value = Number(raw);
-  return Number.isInteger(value) && value >= 0 && value <= 5 ? value : null;
-}
 
 async function sha256Hex(file: File): Promise<string> {
   const digest = await crypto.subtle.digest(
