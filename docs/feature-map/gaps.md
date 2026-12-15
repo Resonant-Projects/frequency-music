@@ -9,6 +9,10 @@ all other questions remain open. No production state or product gate was changed
 or environment choice open. An absent UI for an intentionally operator-only
 capability is not automatically a product defect.
 
+## Upkeep, 2026-12-15
+
+[Receipt](verification-20261215.md) at `0701052d`. Maps [#321](https://github.com/Resonant-Projects/frequency-music/pull/321), [#335](https://github.com/Resonant-Projects/frequency-music/pull/335), [#339](https://github.com/Resonant-Projects/frequency-music/pull/339) and [#340](https://github.com/Resonant-Projects/frequency-music/pull/340) to their rows. Focused local tests pass. No status, gap class or product gate changed.
+
 ## Follow-up, 2026-11-26
 
 [Receipt](verification-20261126.md) at `342f79c0`. Pool CI for the listen suite is green on main (M06). Live trace URLs resolve through the LangSmith API (O01). Production `scoutTargets` still returns the pre-#264 census, so R06 needs a deploy, then the same read. G15 surfacing was observed locally, and the /ingest notice-placement bug was reported on #258. No status changed.
