@@ -1,8 +1,12 @@
 import "varlock/auto-load";
 import { ConvexHttpClient } from "convex/browser";
 
-/** Query, mutation and action origin of the one self-hosted production backend. */
-export const SELF_HOSTED_PRODUCTION_URL = "https://convex.resonantprojects.art";
+import {
+  parseConvexEndpoint,
+  PRODUCTION_CONVEX_QUERY_ORIGIN as SELF_HOSTED_PRODUCTION_URL,
+} from "../../convex/shared/convexEndpoint";
+
+export { SELF_HOSTED_PRODUCTION_URL };
 
 interface ConvexClientOptions {
   useCurrentDeploymentDefault?: boolean;
@@ -28,7 +32,7 @@ function setting(value: string | undefined): string | undefined {
 
 function parseTarget(name: string, value: string): URL {
   try {
-    return new URL(value);
+    return parseConvexEndpoint(value);
   } catch {
     throw new Error(`${name} is not a valid URL.`);
   }

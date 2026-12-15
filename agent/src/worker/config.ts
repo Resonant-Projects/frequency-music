@@ -1,3 +1,10 @@
+import {
+  parseConvexEndpoint,
+  PRODUCTION_CONVEX_QUERY_ORIGIN,
+} from "../../../convex/shared/convexEndpoint.js";
+
+export { PRODUCTION_CONVEX_QUERY_ORIGIN };
+
 export const DEFAULT_WORKER_POLL_INTERVAL_MS = 15000;
 
 export function resolveWorkerPollIntervalMs(value: string | undefined): number {
@@ -8,10 +15,6 @@ export function resolveWorkerPollIntervalMs(value: string | undefined): number {
     : DEFAULT_WORKER_POLL_INTERVAL_MS;
 }
 
-/** Query, mutation and action origin of the self-hosted production backend. */
-export const PRODUCTION_CONVEX_QUERY_ORIGIN =
-  "https://convex.resonantprojects.art";
-
 type ConvexSiteEnv = Readonly<
   Partial<
     Record<"CONVEX_SITE_URL" | "CONVEX_URL" | "CONVEX_SELF_HOSTED_URL", string>
@@ -21,7 +24,7 @@ type ConvexSiteEnv = Readonly<
 function parseUrl(value: string | undefined): URL | undefined {
   if (!value?.trim()) return undefined;
   try {
-    return new URL(value.trim());
+    return parseConvexEndpoint(value.trim());
   } catch {
     return undefined;
   }

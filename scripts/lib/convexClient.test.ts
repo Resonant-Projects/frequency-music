@@ -111,6 +111,17 @@ describe("resolveConvexTarget", () => {
     ).toEqual({ url: PRODUCTION, kind: "production", safeOrigin: PRODUCTION });
   });
 
+  test("recognizes the production host with a DNS root dot", () => {
+    const dotted = PRODUCTION + ".";
+    expect(kindOf(dotted)).toBe("production");
+    expect(
+      resolveConvexTarget({
+        CONVEX_SELF_HOSTED_URL: dotted,
+        CONVEX_URL: PRODUCTION,
+      }),
+    ).toEqual({ url: dotted, kind: "production", safeOrigin: PRODUCTION });
+  });
+
   test("treats blank and whitespace values as unset", () => {
     expect(
       resolveConvexTarget({

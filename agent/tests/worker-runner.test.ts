@@ -109,6 +109,22 @@ describe("resolveConvexSiteUrl", () => {
     );
   });
 
+  test("a DNS root dot does not turn a query endpoint into an HTTP actions site", () => {
+    expect(() =>
+      resolveConvexSiteUrl({
+        ...none,
+        CONVEX_SITE_URL: PRODUCTION_CONVEX_QUERY_ORIGIN + ".",
+      }),
+    ).toThrow("is a Convex query origin");
+    expect(() =>
+      resolveConvexSiteUrl({
+        ...none,
+        CONVEX_SITE_URL: "http://localhost.:3210",
+        CONVEX_URL: "http://localhost:3210",
+      }),
+    ).toThrow("is a Convex query origin");
+  });
+
   test("keeps an explicit isolated local HTTP actions origin", () => {
     expect(
       resolveConvexSiteUrl({
