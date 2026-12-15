@@ -64,6 +64,10 @@ function essayIndexPlugin() {
 export default defineConfig({
   fmt: {},
   lint: { options: { typeAware: true, typeCheck: true } },
+  test: {
+    environment: "node",
+    include: ["{src,tests}/**/*.test.{ts,tsx}"],
+  },
   plugins: [solid(), essayIndexPlugin()],
   appType: "spa",
   // The app imports the root-level convex/_generated/api.js (via ../../../convex),
