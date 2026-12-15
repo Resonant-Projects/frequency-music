@@ -31,7 +31,7 @@ These plans cover the twelve selected findings in audit order. Priority describe
 
 | Plan | Title | Priority | Effort | Risk | Depends on | Status |
 |------|-------|----------|--------|------|------------|--------|
-| [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | DONE 2026-12-14 in [#340](https://github.com/Resonant-Projects/frequency-music/pull/340). All 28 new tests and `vp run verify` passed. A local Scout run preserved all 1,831 characters on blank resubmission and removed the indexed Passage on reset. |
+| [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | DONE 2026-12-14 in [#340](https://github.com/Resonant-Projects/frequency-music/pull/340). All 34 new tests and `vp run verify` passed. A local Scout run preserved all 1,831 characters on blank resubmission and removed the indexed Passage on reset. |
 | [026](./026-normalize-generated-recipes.md) | Return the same recipe protocol that was saved | P1 | S | LOW | none | TODO |
 | [027](./027-preserve-weekly-turn-markdown.md) | Preserve authored Markdown in Weekly Turns | P1 | S | LOW | none | IN PROGRESS |
 | [028](./028-extract-pasted-transcripts.md) | Run immediate extraction for pasted transcripts | P1 | M | MED | none | TODO |

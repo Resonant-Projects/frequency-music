@@ -84,22 +84,31 @@ describe("blank external deliveries preserve stored Source text", () => {
         expect(await passageJobs(t)).toEqual(jobs);
       });
 
-  for (const blank of [undefined, ...BLANKS])
-    test(`a blank first insert (${JSON.stringify(blank)}) stays private and ingested without hash or job`, async () => {
-      const t = convexTest(schema, modules);
-      const result = await upsert(t, {
-        ...deliveries.url,
-        rawText: blank,
-        transcript: blank,
+  const firstDeliveries: Upsert[] = [
+    deliveries.url,
+    deliveries.notion,
+    { dedupeKey: "youtube:v", type: "youtube" },
+  ];
+  for (const base of firstDeliveries)
+    for (const blank of [undefined, ...BLANKS])
+      test(`${base.type} blank first insert (${JSON.stringify(blank)}) stays private and ingested without hash or job`, async () => {
+        const t = convexTest(schema, modules);
+        const result = await upsert(t, {
+          ...base,
+          rawText: base.type === "youtube" ? undefined : blank,
+          transcript: base.type === "notion" ? undefined : blank,
+        });
+        expect(result).toMatchObject({ created: true, contentChanged: false });
+        const row = await stored(t, result.id);
+        expect(row).toMatchObject({
+          status: "ingested",
+          visibility: "private",
+        });
+        expect(row.rawText).toBeUndefined();
+        expect(row.transcript).toBeUndefined();
+        expect(row.rawTextSha256).toBeUndefined();
+        expect(await passageJobs(t)).toEqual([]);
       });
-      expect(result).toMatchObject({ created: true, contentChanged: false });
-      const row = await stored(t, result.id);
-      expect(row).toMatchObject({ status: "ingested", visibility: "private" });
-      expect(row.rawText).toBeUndefined();
-      expect(row.transcript).toBeUndefined();
-      expect(row.rawTextSha256).toBeUndefined();
-      expect(await passageJobs(t)).toEqual([]);
-    });
 
   test("transcript-only YouTube blank repeats keep the transcript", async () => {
     const t = convexTest(schema, modules);
