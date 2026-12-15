@@ -51,7 +51,7 @@ import { downloadTo } from "../../media/src/download";
 import type { JobContext, NewArtifact } from "../../media/src/jobs/types";
 import { runOnce } from "../../media/src/runner";
 import { chunkForLimit } from "../../media/src/tts/chunk";
-import { type VoiceKey, synthesize, voiceFor } from "./voices";
+import { type VoiceKey, requireEnv, synthesize, voiceFor } from "./voices";
 import { wordErrorRate } from "./wer";
 import { assertNewSources, reservedSources } from "./history";
 import {
@@ -68,14 +68,6 @@ const PROMPT_VERSION = "essay-audio-edition-20261006.1";
 const RENDERER = "essay-audio-20261006.1";
 const MEDIA_HOST = "ai-5090-02";
 const MEDIA_CONTAINER = "frequency-media-media-1";
-
-// ── Voices ──────────────────────────────────────────────────────────────
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set`);
-  return value;
-}
 
 // ── Speech recognition check (optional) ─────────────────────────────────
 

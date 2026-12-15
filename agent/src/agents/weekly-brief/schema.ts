@@ -51,5 +51,3 @@ export const weeklyBriefOutputSchema = z.object({
     })
     .optional(),
 });
-
-export type WeeklyBriefOutput = z.infer<typeof weeklyBriefOutputSchema>;
