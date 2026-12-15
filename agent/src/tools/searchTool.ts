@@ -4,7 +4,7 @@ import {
   appendRemoteAuditEvent,
   type ToolCaller,
 } from "../graphs/shared/audit.js";
-import { capturePriority } from "../shared/capturePriority.js";
+import { searchResultSlot } from "../shared/capturePriority.js";
 import { redactError } from "../shared/redactError.js";
 import { callConvex } from "./convexTools.js";
 import { arxivIdForUrl } from "../../../convex/shared/arxiv.js";
@@ -523,18 +523,10 @@ export function createWebSearch(
         const result = ranked[providerIndex]?.[rank];
         if (!result) continue;
         const key = canonicalKey(result.url);
-        // Even after the cap, a later arXiv page can replace a PDF in place.
-        const slot = slots.get(key) ?? results.length;
-        if (slot >= maxResults) continue;
-        const prior = results[slot];
-        if (
-          prior &&
-          (!key.startsWith("arxiv:") ||
-            capturePriority(result.url) >= capturePriority(prior.url))
-        )
-          continue;
-        slots.set(key, slot);
         const url = canonicalUrl(result.url);
+        const slot = searchResultSlot(results, maxResults, url, slots.get(key));
+        if (slot < 0) continue;
+        slots.set(key, slot);
         results[slot] = {
           ...result,
           url,

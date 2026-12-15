@@ -334,3 +334,18 @@ describe("source scout selects one candidate per Dedupe Key", () => {
     ]);
   });
 });
+
+test("www.doi.org is a resolver even when judged before the publisher", async () => {
+  const { callTool, crawl } = harness();
+  await createIngestSourcesNode(
+    callTool,
+    crawl,
+  )({
+    agentRunId: "run-scout",
+    judgments: [
+      judged("https://www.doi.org/10.1038/nature18635", "a"),
+      judged(NATURE, "a"),
+    ],
+  });
+  expect(crawl.mock.calls.map(([url]) => url)).toEqual([NATURE]);
+});

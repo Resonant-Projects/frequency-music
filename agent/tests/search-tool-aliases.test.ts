@@ -88,3 +88,49 @@ test("an arXiv HTML page replaces an earlier PDF in the same search slot", async
     { url: "https://doi.org/10.1234/study" },
   ]);
 });
+
+test("a publisher page can replace its DOI link after the provider mix fills the cap", async () => {
+  const publisher = "https://www.nature.com/articles/nature18635";
+  const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.includes("firecrawl.dev"))
+      return Response.json({
+        data: {
+          web: [
+            {
+              title: "Other",
+              url: "https://example.org/other",
+              description: "Another work",
+            },
+            { title: "Article", url: publisher, description: "Readable" },
+          ],
+        },
+      });
+    if (url.includes("openalex.org"))
+      return Response.json({
+        results: [{ title: "DOI", doi: "10.1038/nature18635" }],
+      });
+    return Response.json({ resultList: { result: [] } });
+  });
+  const callTool = vi.fn(async () => ({}));
+  const results = await createWebSearch({
+    apiKey: "fixture-key",
+    fetchImpl,
+    callTool,
+  })({ query: "nature", maxResults: 2 }, { agentRunId: "run-scout" });
+  expect(results).toMatchObject([
+    { url: "https://example.org/other" },
+    { title: "Article", url: publisher },
+  ]);
+  expect(callTool).toHaveBeenCalledWith(
+    "appendAgentRunEvent",
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        resultProviders: [
+          { url: "https://example.org/other", provider: "firecrawl" },
+          { url: publisher, provider: "firecrawl" },
+        ],
+      }),
+    }),
+  );
+});
