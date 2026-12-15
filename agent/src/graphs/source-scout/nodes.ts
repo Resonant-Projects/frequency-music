@@ -37,7 +37,6 @@ import {
 } from "../shared/judge.js";
 import {
   MAX_FEED_PROPOSALS_PER_RUN,
-  MAX_INGESTS_PER_RUN,
   MAX_BACKLOG_PAGES,
   MAX_RECAPTURES_PER_RUN,
   MAX_RESULTS_PER_SEARCH,
@@ -51,6 +50,7 @@ import {
   resultJudgePrompt,
   targetGapLabels,
 } from "./prompts.js";
+import { preflightUrls, selectSourceCandidates } from "./selectCandidates.js";
 
 const scoutQuerySchema = z.object({
   query: z.string().trim().min(1),
@@ -368,45 +368,24 @@ export function createIngestSourcesNode(
       throw new Error("source-scout requires agentRunId provenance");
     const sourceWrites: ScoutWriteResult[] = [];
     const auditEvents: AgentAuditEvent[] = [];
-    const seenUrls = new Set<string>();
-    const eligible = state.judgments
-      .filter(
-        (judgment): judgment is Extract<ScoutJudgment, { verdict: object }> =>
-          judgment.verdict?.kind === "source",
-      )
-      .filter((judgment) => {
-        const url = judgment.searchHit.result.url;
-        if (seenUrls.has(url)) return false;
-        seenUrls.add(url);
-        return true;
-      });
-    const candidates: typeof eligible = [];
-    const selectedGaps = new Set<string>();
-    for (const candidate of eligible) {
-      if (selectedGaps.has(candidate.verdict.targetGap)) continue;
-      candidates.push(candidate);
-      selectedGaps.add(candidate.verdict.targetGap);
-      if (candidates.length === MAX_INGESTS_PER_RUN) break;
-    }
-    for (const candidate of eligible) {
-      if (candidates.length === MAX_INGESTS_PER_RUN) break;
-      if (!candidates.includes(candidate)) candidates.push(candidate);
-    }
-    const known = await existingSourceUrls(callTool, [
-      ...new Set(
-        candidates.flatMap(({ searchHit: { result } }) =>
-          result.providerUrl ? [result.url, result.providerUrl] : [result.url],
-        ),
-      ),
-    ]);
-    // Intake keys the URL verbatim. When a Source already exists under the
+    const { candidates, spellings, mergedAliases } = selectSourceCandidates(
+      state.judgments,
+    );
+    for (const merged of mergedAliases)
+      auditEvents.push(
+        ...(await appendRemoteAuditEvent(
+          callTool,
+          state.agentRunId,
+          "decision",
+          "Source scout merged judged aliases of one source",
+          merged,
+        )),
+      );
+    const known = await existingSourceUrls(callTool, preflightUrls(spellings));
+    // Intake keys the URL verbatim. When a Source already exists under a
     // provider's original spelling, ingest that spelling so it dedupes.
-    const intakeUrls = candidates.map(({ searchHit: { result } }) =>
-      !known.has(result.url) &&
-      result.providerUrl &&
-      known.has(result.providerUrl)
-        ? result.providerUrl
-        : result.url,
+    const intakeUrls = spellings.map(
+      (urls) => urls.find((url) => known.has(url)) ?? urls[0],
     );
     // Duplicate intake stores text only for a scout URL-only Source whose
     // earlier capture failed, so every other known URL skips the crawl.
