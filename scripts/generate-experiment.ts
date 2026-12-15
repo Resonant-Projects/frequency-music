@@ -58,8 +58,8 @@ async function main() {
     extractionId = args[0];
   } else {
     console.log("Usage:");
-    console.log("  bun scripts/generate-experiment.ts <extractionId>");
-    console.log("  bun scripts/generate-experiment.ts --auto");
+    console.log("  vpx tsx scripts/generate-experiment.ts <extractionId>");
+    console.log("  vpx tsx scripts/generate-experiment.ts --auto");
     process.exit(1);
   }
 

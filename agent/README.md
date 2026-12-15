@@ -51,7 +51,7 @@ Run the Codex SDK spike (proves subscription auth + structured output) with:
 
 ```bash
 cd agent
-bun scripts/spike-codex-sdk.ts
+vpx tsx scripts/spike-codex-sdk.ts
 ```
 
 Prereqs: the `codex` CLI installed with `codex login` completed, and `OPENAI_API_KEY`/`CODEX_API_KEY` unset so the SDK reuses login state. The spike prints only parsed JSON, thread id, and usage — never token or `auth.json` contents.

@@ -514,7 +514,7 @@ export async function createReviewDraftNode(
   const outcome = await createSpecialistOutcome(specialistInput);
   const draft = outcome.draft;
 
-  // Per-model-call quota audit trail called for in 00-master-sequence.md:
+  // Per-model-call quota audit trail:
   // provider used, model, usage, and threadId when Codex answered.
   const modelCallEvents = outcome.modelCall
     ? await appendRemoteAuditEvent(

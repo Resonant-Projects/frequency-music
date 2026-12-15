@@ -7,7 +7,7 @@ import { effectiveText } from "./sourceTextStore";
 
 // ============================================================================
 // YOUTUBE TRANSCRIPT FETCHING
-// Direct fetch from YouTube's transcript API
+// Supadata first, then Tactiq when Supadata fails
 // ============================================================================
 
 interface TranscriptSegment {
@@ -219,7 +219,6 @@ export const fetchTranscriptForSource = action({
   ),
   handler: async (ctx, args): Promise<TranscriptForSourceResult> => {
     await requireAuth(ctx, args);
-    // Get the source
     const source: Doc<"sources"> | null = await ctx.runQuery(
       internal.sourceReads.get,
       {
@@ -234,7 +233,6 @@ export const fetchTranscriptForSource = action({
       throw new Error("Source is not a YouTube video");
     }
 
-    // Extract video ID
     const videoId =
       source.youtubeVideoId || extractVideoId(source.canonicalUrl || "");
     if (!videoId) {
@@ -242,7 +240,6 @@ export const fetchTranscriptForSource = action({
     }
 
     try {
-      // Fetch transcript
       const segments = await fetchYouTubeTranscript(videoId);
       const transcript = segments.map((seg) => seg.text).join(" ");
 
@@ -252,7 +249,6 @@ export const fetchTranscriptForSource = action({
           error: "Transcript refresh returned no text.",
         };
 
-      // Update source with transcript
       await ctx.runMutation(api.sources.updateText, {
         id: args.sourceId,
         expectedUpdatedAt: source.updatedAt,
@@ -268,7 +264,6 @@ export const fetchTranscriptForSource = action({
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
-      // Update source with error
       await ctx.runMutation(api.sources.updateStatus, {
         id: args.sourceId,
         expectedUpdatedAt: source.updatedAt,

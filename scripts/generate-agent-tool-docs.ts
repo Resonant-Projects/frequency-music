@@ -17,7 +17,7 @@ try {
 if (process.argv.includes("--check")) {
   if (next !== current) {
     console.error(
-      `${DOC} is stale. Run: bun scripts/generate-agent-tool-docs.ts`,
+      `${DOC} is stale. Run: vpx tsx scripts/generate-agent-tool-docs.ts`,
     );
     process.exit(1);
   }
