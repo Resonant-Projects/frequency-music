@@ -2,7 +2,7 @@
 
 [Feature map](../feature-map.md) · [Evidence](../evidence/feature-map-20261022/README.md)
 
-Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)); counts re-checked at `170bcfc2` on 2026-11-24 (41 tables, 46 modules / 249 declarations, unchanged; `scoutCensus` added as a helper module). Mechanically enumerated from current source, with human-assigned feature IDs. This is a coverage crosswalk, not runtime proof. Public query/mutation/action declarations are counted; pure helper exports, generated files and internal functions are not counted as public APIs. Component-owned tables (for example RAG/workflow internals) are outside root schema-table counts.
+Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)); counts re-checked at `170bcfc2` on 2026-11-24 (41 tables, 46 modules / 249 declarations, unchanged; `scoutCensus` added as a helper module). Re-checked at `0701052d` on 2026-12-15: 41 tables, 46 modules / **250** declarations (`dashboard.hasAtlasMention` added in [#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) and five new helper modules. Mechanically enumerated from current source, with human-assigned feature IDs. This is a coverage crosswalk, not runtime proof. Public query/mutation/action declarations are counted; pure helper exports, generated files and internal functions are not counted as public APIs. Component-owned tables (for example RAG/workflow internals) are outside root schema-table counts.
 
 ## Routes and entry ownership
 
@@ -89,7 +89,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 
 ## Public backend APIs
 
-The [API declaration inventory](apis.md) maps all **46 public modules / 249 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
+The [API declaration inventory](apis.md) maps all **46 public modules / 250 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
 
 ## Public capabilities without a direct web call
 
@@ -108,10 +108,20 @@ Source scan of `api.<module>.<function>` across `web/src` finds no caller for th
 
 ## Internal support modules
 
-These non-public backend modules were included in the source inventory. Their responsibilities attach to the feature domains above; they are not independent missing screens. Tests and generated modules are excluded.
+These non-public backend modules were included in the source inventory. Their responsibilities attach to the feature domains above; they are not independent missing screens. Tests, test helpers and generated modules are excluded; `schema` has its own section above.
 
 
-`agentDraftPromotion`, `agentToolRegistry`, `agentTools`, `agentToolsHttp`, `auth.config`, `auth`, `components`, `conceptClassification`, `conceptClassifierInternal`, `conceptDomainNormalization`, `convex.config`, `correspondenceCandidates`, `crons`, `creatorIdentity`, `decisionIdentity`, `decisionIntentsMigrations`, `decisionSignerDelivery`, `decisionSignerParsing`, `decisionSignerRuntime`, `decisionSignerTransport`, `discordInteractions`, `docketBlurbs`, `domainMappings`, `draftTargetExclusions`, `editorialExports`, `embeddingsStore`, `episodes`, `extractInternal`, `http`, `hypothesesInternal`, `hypothesisLinks`, `hypothesisPayload`, `hypothesisTournament`, `hypothesisTournamentNode`, `llm`, `llmNode`, `maintenance`, `mediaJobEffects`, `mediaJobs`, `mediaSweeper`, `mediaToolsInternal`, `narration`, `narrationPrompt`, `passageSearch`, `pdfCaptureNode`, `phase2`, `publicQueryAllowlist`, `recipesInternal`, `readerQuery`, `recoveryWorkflows`, `scoutCensus`, `sourceReads`, `sourceUtils`, `telegramWebhook`, `tracing`, `transcriptCapture`, `weeklyBriefsInternal`.
+`agentDraftPromotion`, `agentToolRegistry`, `agentTools`, `agentToolsHttp`, `atlasMentionRelations`, `atlasVisibility`, `auth.config`, `auth`, `components`, `conceptClassification`, `conceptClassifierInternal`, `conceptDomainNormalization`, `conceptProjection`, `convex.config`, `correspondenceCandidates`, `crons`, `creatorIdentity`, `decisionIdentity`, `decisionIntentsMigrations`, `decisionSignerDelivery`, `decisionSignerParsing`, `decisionSignerRuntime`, `decisionSignerTransport`, `discordInteractions`, `docketBlurbs`, `domainMappings`, `draftTargetExclusions`, `editorialExports`, `embeddingsStore`, `episodes`, `externalSource`, `extractInternal`, `http`, `hypothesesInternal`, `hypothesisLinks`, `hypothesisPayload`, `hypothesisTournament`, `hypothesisTournamentNode`, `llm`, `llmNode`, `maintenance`, `mediaJobEffects`, `mediaJobs`, `mediaSweeper`, `mediaToolsInternal`, `narration`, `narrationPrompt`, `passageSearch`, `pdfCaptureNode`, `phase2`, `publicQueryAllowlist`, `recipesInternal`, `readerQuery`, `recoveryWorkflows`, `scoutCensus`, `sourceReads`, `sourceTextStore`, `sourceUtils`, `telegramWebhook`, `tracing`, `transcriptCapture`, `validators`, `weeklyBriefsInternal`.
+
+Added since 2026-12-08, none exporting a Convex function:
+
+| Module | Responsibility | Feature |
+| --- | --- | --- |
+| `atlasMentionRelations` | Reads recorded Source–concept mentions ([#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) | R11 |
+| `atlasVisibility` | Workbench/public read scope for atlas records ([#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) | R11 |
+| `conceptProjection` | Concept rows without embedding fields ([#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) | R11 graph reads; S03 and R13 use the separate `convex/shared/conceptProjection.ts` |
+| `externalSource` | External intake upsert ([#340](https://github.com/Resonant-Projects/frequency-music/pull/340)) | R01, R02, R04–R06 |
+| `sourceTextStore` | Stored text, hash and reindex decision ([#340](https://github.com/Resonant-Projects/frequency-music/pull/340)) | R01–R07, R14 |
 
 ## HTTP ingress and external consumers
 
