@@ -39,5 +39,5 @@ A script matched `export const … = (query|readerQuery|mutation|action)(` in no
 
 - The direct `ctx.db` patches and inserts on `sources` outside `sourceTextStore.ts` were listed and inspected. None writes `rawText`, `transcript` or `rawTextSha256`.
 - `stripTrailingFencedBlock` and the 100-block slice are still in `convex/weeklyBriefs.ts`, so the export parts of plans 027 and 031 have not shipped.
-- `startSingleSourceExtraction` still returns early without `rawText` (plan 028).
+- `startSingleSourceExtraction` starts `extractSourceWorkflow`, which still returns without extracting when the Source has no `rawText` or fewer than 100 characters of it (plan 028).
 - The map and the skill do not describe operator-script environment setup, so #341 needed no operations edit.
