@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { requireAuth } from "./auth";
+import { effectiveText } from "./sourceTextStore";
 
 // ============================================================================
 // YOUTUBE TRANSCRIPT FETCHING
@@ -245,6 +246,12 @@ export const fetchTranscriptForSource = action({
       const segments = await fetchYouTubeTranscript(videoId);
       const transcript = segments.map((seg) => seg.text).join(" ");
 
+      if (!transcript.trim() && effectiveText(source).trim())
+        return {
+          success: false,
+          error: "Transcript refresh returned no text.",
+        };
+
       // Update source with transcript
       await ctx.runMutation(api.sources.updateText, {
         id: args.sourceId,
@@ -430,6 +437,8 @@ export const fetchArticleForSource = action({
       }
 
       const text = await response.text();
+      if (!text.trim() && effectiveText(source).trim())
+        return { success: false, error: "Article refresh returned no text." };
 
       await ctx.runMutation(api.sources.updateText, {
         id: args.sourceId,

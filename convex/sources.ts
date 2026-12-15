@@ -18,7 +18,16 @@ import {
   settleCaptureFailures,
   settleExtractionFailures,
 } from "./operationFailures";
-import { schedulePassageIndex, schedulePassageRemoval } from "./passages";
+import { schedulePassageRemoval } from "./passages";
+import {
+  type ExternalUpsertResult,
+  upsertExternalSource,
+} from "./externalSource";
+import {
+  insertSourceWithText,
+  patchSourceText,
+  suppliesText,
+} from "./sourceTextStore";
 import {
   looksLikeBotChallenge,
   SCOUTED_CONTENT_PROVIDERS,
@@ -345,20 +354,13 @@ export const create = mutation({
       return { id: existing._id, created: false, reason: "duplicate" };
     }
 
-    const createText = createArgs.rawText || createArgs.transcript;
-    const rawTextSha256 = createText ? await sha256Hex(createText) : undefined;
-
-    const id = await ctx.db.insert("sources", {
+    const { id } = await insertSourceWithText(ctx, {
       ...createArgs,
-      rawTextSha256,
-      status:
-        createArgs.rawText || createArgs.transcript ? "text_ready" : "ingested",
       visibility: "private",
       createdBy: await creatorOf(ctx, identity),
       createdAt: now,
       updatedAt: now,
     });
-    if (rawTextSha256) await schedulePassageIndex(ctx, id);
 
     return { id, created: true };
   },
@@ -462,28 +464,24 @@ export const updateText = mutation({
           "Source was archived or recovered; discard this capture result.",
       });
     }
-    const text = args.rawText || args.transcript || "";
-
-    // Compute hash
-    const encoder = new TextEncoder();
-    const data = encoder.encode(text);
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const rawTextSha256 = hashArray
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-
-    await ctx.db.patch("sources", args.id, {
-      rawText: args.rawText,
-      transcript: args.transcript,
-      rawTextSha256,
-      status: "text_ready",
-      ...(isMissingTextBlock(source.blockedReason) && text.trim()
-        ? { blockedReason: undefined, blockedDetails: undefined }
-        : {}),
-      updatedAt: advanceSourceVersion(source.updatedAt),
-    });
-    await schedulePassageIndex(ctx, args.id);
+    // An explicit capture replaces the body with the supplied text. Blank
+    // text never erases one, and no clear is offered here.
+    if (!suppliesText(args))
+      throw new ConvexError({
+        code: "INVALID_TEXT",
+        message: "Provide nonblank rawText or transcript.",
+      });
+    await patchSourceText(
+      ctx,
+      source,
+      { rawText: args.rawText, transcript: args.transcript, exclusive: true },
+      {
+        status: "text_ready",
+        ...(isMissingTextBlock(source.blockedReason)
+          ? { blockedReason: undefined, blockedDetails: undefined }
+          : {}),
+      },
+    );
     return null;
   },
 });
@@ -627,37 +625,35 @@ export const provideRecoveryText = mutation({
             ? "Supplied transcript. Visual content, diagrams and scores are not covered by the transcript."
             : "Supplied article text. Coverage is limited to the text below.";
     const capturedText = `Capture supplied during source recovery. ${coverage}\n${provenanceUrl ? `Evidence URL: ${provenanceUrl}\n` : ""}${note ? `Coverage note: ${note}\n` : ""}\n${text}${args.kind === "excerpt" ? "\n\n[End of supplied excerpt. Full text was not supplied.]" : ""}`;
-    const hash = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(capturedText),
-    );
     const now = advanceSourceVersion(source.updatedAt);
-    await ctx.db.patch("sources", source._id, {
-      rawText: args.kind === "transcript" ? undefined : capturedText,
-      transcript: args.kind === "transcript" ? capturedText : undefined,
-      rawTextSha256: Array.from(new Uint8Array(hash))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join(""),
-      status: "text_ready",
-      blockedReason: undefined,
-      blockedDetails: undefined,
-      updatedAt: now,
-      metadata: {
-        ...source.metadata,
-        sourceRecovery: {
-          ...source.metadata?.sourceRecovery,
-          kind: args.kind,
-          provenanceUrl,
-          note,
-          providedAt: now,
-          providedBy: identity.subject,
-          previousBlock:
-            source.metadata?.sourceRecovery?.previousBlock ??
-            source.blockedDetails,
+    await patchSourceText(
+      ctx,
+      source,
+      {
+        [args.kind === "transcript" ? "transcript" : "rawText"]: capturedText,
+        exclusive: true,
+      },
+      {
+        status: "text_ready",
+        blockedReason: undefined,
+        blockedDetails: undefined,
+        metadata: {
+          ...source.metadata,
+          sourceRecovery: {
+            ...source.metadata?.sourceRecovery,
+            kind: args.kind,
+            provenanceUrl,
+            note,
+            providedAt: now,
+            providedBy: identity.subject,
+            previousBlock:
+              source.metadata?.sourceRecovery?.previousBlock ??
+              source.blockedDetails,
+          },
         },
       },
-    });
-    await schedulePassageIndex(ctx, source._id);
+      now,
+    );
     // Reuse the canonical completion check and bounded settlement. A
     // transcript-only recovery does not satisfy Scout's raw-text contract.
     await ctx.runMutation(internal.operationFailures.settleCaptured, {
@@ -745,110 +741,10 @@ export const requestSourceRecovery = mutation({
   },
 });
 
-type ExternalUpsertArgs = {
-  dedupeKey: string;
-  type: "notion" | "rss" | "url" | "youtube" | "pdf" | "podcast";
-  title?: string;
-  canonicalUrl?: string;
-  publishedAt?: number;
-  notionPageId?: string;
-  rssGuid?: string;
-  feedUrl?: string;
-  youtubeVideoId?: string;
-  rawText?: string;
-  transcript?: string;
-  tags?: string[];
-  topics?: string[];
-  metadata?: unknown;
-  createdBy?: Id<"users"> | "system";
-};
-
-type ExternalUpsertResult = {
-  id: Id<"sources">;
-  created: boolean;
-  contentChanged: boolean;
-};
-
 type QueuedSourceResult = ExternalUpsertResult & {
   queued: boolean;
   workflowId?: string;
 };
-
-async function sha256Hex(text: string): Promise<string> {
-  const hashBuffer = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-async function upsertExternalSource(
-  ctx: MutationCtx,
-  args: ExternalUpsertArgs,
-): Promise<ExternalUpsertResult> {
-  const now = Date.now();
-
-  const existing = await ctx.db
-    .query("sources")
-    .withIndex("by_dedupeKey", (q) => q.eq("dedupeKey", args.dedupeKey))
-    .first();
-
-  // Unversioned intake cannot undo a human recovery or an archive, including
-  // by replacing metadata that carries the recovery's ownership/provenance.
-  if (
-    existing &&
-    (existing.status === "archived" ||
-      existing.metadata?.sourceRecovery?.providedAt !== undefined ||
-      existing.metadata?.sourceRecovery?.accessChangedAt !== undefined)
-  )
-    return { id: existing._id, created: false, contentChanged: false };
-
-  const text = args.rawText || args.transcript;
-  const rawTextSha256 = text ? await sha256Hex(text) : undefined;
-
-  if (!existing) {
-    const id = await ctx.db.insert("sources", {
-      ...args,
-      rawTextSha256,
-      status: text ? "text_ready" : "ingested",
-      visibility: "private",
-      createdBy: args.createdBy ?? "system",
-      createdAt: now,
-      updatedAt: now,
-    });
-    if (text) await schedulePassageIndex(ctx, id);
-    return { id, created: true, contentChanged: Boolean(text) };
-  }
-
-  const contentChanged = Boolean(
-    text &&
-      rawTextSha256 &&
-      (rawTextSha256 !== existing.rawTextSha256 ||
-        existing.status === "ingested"),
-  );
-
-  const { createdBy: _createdBy, type: _type, ...supplied } = args;
-  const defined = Object.fromEntries(
-    Object.entries(supplied).filter(([, value]) => value !== undefined),
-  ) as Partial<typeof supplied>;
-  await ctx.db.patch("sources", existing._id, {
-    ...defined,
-    rawTextSha256: rawTextSha256 ?? existing.rawTextSha256,
-    status: contentChanged
-      ? "text_ready"
-      : existing.status === "archived"
-        ? "archived"
-        : existing.status,
-    blockedReason: contentChanged ? undefined : existing.blockedReason,
-    updatedAt: advanceSourceVersion(existing.updatedAt, now),
-  });
-  if (text && rawTextSha256 !== existing.rawTextSha256)
-    await schedulePassageIndex(ctx, existing._id);
-
-  return { id: existing._id, created: false, contentChanged };
-}
 
 /**
  * Upsert a source for external ingest pipelines (n8n / HTTP endpoints).
@@ -937,17 +833,18 @@ export const resetScoutCapture = mutation({
       capturedByAgentRunId: _capturedBy,
       ...scoutProvenance
     } = scoutedBy;
-    await ctx.db.patch("sources", args.id, {
-      rawText: undefined,
-      rawTextSha256: undefined,
-      status: "ingested",
-      blockedReason: "no_text",
-      blockedDetails: args.reason,
-      metadata: { ...metadata, scoutedBy: scoutProvenance },
-      updatedAt: advanceSourceVersion(source.updatedAt),
-    });
-    // Cleared text removes the bot wall's passages.
-    await schedulePassageIndex(ctx, args.id);
+    // Cleared text schedules removal of the bot wall's passages.
+    await patchSourceText(
+      ctx,
+      source,
+      { clearText: true },
+      {
+        status: "ingested",
+        blockedReason: "no_text",
+        blockedDetails: args.reason,
+        metadata: { ...metadata, scoutedBy: scoutProvenance },
+      },
+    );
     return null;
   },
 });
@@ -1141,24 +1038,26 @@ export const createScoutedSource = internalMutation({
       }
       const metadata = existing.metadata as { scoutedBy: object };
       const capturedAt = Date.now();
-      await ctx.db.patch("sources", existing._id, {
-        rawText,
-        rawTextSha256: await sha256Hex(rawText),
-        status: "text_ready",
-        // A reset capture was marked no_text; real text clears that block.
-        blockedReason: undefined,
-        blockedDetails: undefined,
-        metadata: {
-          ...metadata,
-          scoutedBy: {
-            ...metadata.scoutedBy,
-            contentProvider,
-            capturedByAgentRunId: args.agentRunId,
+      await patchSourceText(
+        ctx,
+        existing,
+        { rawText },
+        {
+          status: "text_ready",
+          // A reset capture was marked no_text; real text clears that block.
+          blockedReason: undefined,
+          blockedDetails: undefined,
+          metadata: {
+            ...metadata,
+            scoutedBy: {
+              ...metadata.scoutedBy,
+              contentProvider,
+              capturedByAgentRunId: args.agentRunId,
+            },
           },
         },
-        updatedAt: advanceSourceVersion(existing.updatedAt, capturedAt),
-      });
-      await schedulePassageIndex(ctx, existing._id);
+        capturedAt,
+      );
       await settleCaptureFailures(ctx, { dedupeKey, capturedAt });
       return { id: existing._id, created: false, enriched: true };
     }
