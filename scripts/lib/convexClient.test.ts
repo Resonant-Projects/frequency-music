@@ -172,6 +172,15 @@ describe("resolveConvexTarget", () => {
     expect(kindOf("http://10.0.0.5:3210")).toBe("other");
   });
 
+  test("does not claim an unknown endpoint is self-hosted", () => {
+    const target = resolveConvexTarget({
+      CONVEX_URL: "https://example.convex.cloud",
+    });
+    expect(describeConvexTarget(target)).toBe(
+      "[convex] target: custom endpoint https://example.convex.cloud",
+    );
+  });
+
   test("rejects an unparseable URL without echoing it", () => {
     expect(resolveUnparseable).toThrow(
       "CONVEX_SELF_HOSTED_URL is not a valid URL.",

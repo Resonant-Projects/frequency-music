@@ -93,7 +93,7 @@ export function resolveConvexTarget(
 const TARGET_LABEL: Record<ConvexTargetKind, string> = {
   production: "self-hosted production",
   local: "isolated local",
-  other: "non-production self-hosted",
+  other: "custom endpoint",
 };
 
 export function describeConvexTarget(target: ConvexTarget): string {
