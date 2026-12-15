@@ -21,17 +21,22 @@ describe("research pipeline smoke planning", () => {
     }
   });
 
-  test("prefers CONVEX_SITE_URL and falls back to Convex URL names", () => {
+  test("uses only CONVEX_SITE_URL for HTTP actions", () => {
     expect(
       getConvexSiteUrlFromEnv({ CONVEX_SITE_URL: "https://site.example" }),
     ).toBe("https://site.example");
     expect(
       getConvexSiteUrlFromEnv({ CONVEX_URL: "https://convex.example" }),
-    ).toBe("https://convex.example");
+    ).toBeUndefined();
     expect(
       getConvexSiteUrlFromEnv({
         CONVEX_SELF_HOSTED_URL: "https://self.example",
       }),
-    ).toBe("https://self.example");
+    ).toBeUndefined();
+    expect(() =>
+      getConvexSiteUrlFromEnv({
+        CONVEX_SITE_URL: "https://convex.resonantprojects.art",
+      }),
+    ).toThrow("is a Convex query origin");
   });
 });

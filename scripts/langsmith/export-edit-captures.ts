@@ -6,18 +6,13 @@
  * the canonical data/eval/*-golden.jsonl datasets (plan 05, task 1).
  *
  * Usage:
- *   CONVEX_URL=... AUTH_BYPASS_SECRET=... vpx tsx scripts/langsmith/export-edit-captures.ts
+ *   CONVEX_SELF_HOSTED_URL=... AUTH_BYPASS_SECRET=... vpx tsx scripts/langsmith/export-edit-captures.ts
  */
 import "varlock/auto-load";
 import { appendFile, mkdir } from "node:fs/promises";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
+import { getConvexClient } from "../lib/convexClient";
 
-const CONVEX_URL = process.env.CONVEX_URL ?? process.env.CONVEX_SELF_HOSTED_URL;
-if (!CONVEX_URL) {
-  console.error("Set CONVEX_URL (or CONVEX_SELF_HOSTED_URL).");
-  process.exit(1);
-}
 const devBypassSecret =
   process.env.CONVEX_DEV_BYPASS_SECRET ?? process.env.AUTH_BYPASS_SECRET;
 
@@ -29,7 +24,7 @@ const ENTITY_FILE: Record<string, string> = {
 };
 
 async function main() {
-  const client = new ConvexHttpClient(CONVEX_URL as string);
+  const client = getConvexClient();
   const rows = await client.query(api.editCaptures.listUnexported, {
     limit: 500,
     devBypassSecret,

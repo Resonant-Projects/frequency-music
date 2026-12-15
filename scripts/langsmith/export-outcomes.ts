@@ -9,17 +9,19 @@
  * dataset "studio-outcomes", and prints an outcome-rate table grouped by the
  * extraction promptVersion.
  *
- * Live Convex + LangSmith calls are gated behind env: CONVEX_URL must be set.
+ * Live Convex + LangSmith calls are gated behind env: CONVEX_SELF_HOSTED_URL
+ * (or its alias CONVEX_URL) must be set.
  * If no LangSmith API key is present (or --dry-run is passed) the dataset push
  * is skipped and the table is still printed.
  *
  * Usage:
- *   CONVEX_URL=... LANGSMITH_API_KEY=... vpx tsx scripts/langsmith/export-outcomes.ts [--limit N] [--dry-run]
+ *   CONVEX_SELF_HOSTED_URL=... LANGSMITH_API_KEY=... vpx tsx scripts/langsmith/export-outcomes.ts [--limit N] [--dry-run]
  */
 import "varlock/auto-load";
 import { Client } from "langsmith";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
+import { getConvexClient } from "../lib/convexClient";
 import {
   type OutcomeRow,
   formatOutcomeTable,
@@ -32,14 +34,6 @@ const DATASET_NAME = "studio-outcomes";
 const DATASET_DESCRIPTION =
   "Studio composition outcomes (expand | repeat | no_expand | failure_archived) as eval labels, keyed by extraction promptVersion/model.";
 const LINEAGE_BATCH_SIZE = 20;
-
-const CONVEX_URL = process.env.CONVEX_URL ?? process.env.CONVEX_SELF_HOSTED_URL;
-if (!CONVEX_URL) {
-  console.error(
-    "CONVEX_URL (or CONVEX_SELF_HOSTED_URL) is not set. This script makes live Convex calls; refusing to run.",
-  );
-  process.exit(1);
-}
 
 function parseLimit(argv: string[], fallback: number): number {
   const idx = argv.indexOf("--limit");
@@ -137,7 +131,7 @@ async function main() {
     process.env.LANGSMITH_API_KEY ?? process.env.LANGCHAIN_API_KEY,
   );
 
-  const convex = new ConvexHttpClient(CONVEX_URL as string);
+  const convex = getConvexClient();
   const rows = await collectOutcomeRows(convex, limit);
 
   if (!rows.length) {

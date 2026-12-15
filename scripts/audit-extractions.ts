@@ -5,11 +5,10 @@
 
 import "varlock/auto-load";
 import { writeFileSync } from "node:fs";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
-import { getDevBypassSecret } from "./lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 
-const client = new ConvexHttpClient(process.env.CONVEX_URL!);
+const client = getConvexClient();
 
 async function main() {
   const devBypassSecret = getDevBypassSecret();

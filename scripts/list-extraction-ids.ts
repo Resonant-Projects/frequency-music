@@ -3,10 +3,10 @@
  * Outputs compact JSON to avoid truncation.
  */
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { getConvexClient } from "./lib/convexClient";
 
-const client = new ConvexHttpClient(process.env.CONVEX_URL!);
+const client = getConvexClient();
 
 interface ExtractionRow {
   _id: string;

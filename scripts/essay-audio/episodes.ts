@@ -9,7 +9,7 @@
 // All commands read production Convex to prevent duplicate essays. prepare
 // and render write only out/essay-audio/. publish stops the idle media worker
 // for the length of the batch, renders nothing, and restarts it.
-import "varlock/auto-load";
+import { getConvexUrl } from "../lib/convexClient";
 import type { Id } from "../../convex/_generated/dataModel";
 import { redactError } from "../../convex/shared/redactError";
 import { execFileSync } from "node:child_process";
@@ -166,8 +166,8 @@ async function essaySlugs(): Promise<string[]> {
 // ── Convex ──────────────────────────────────────────────────────────────
 
 function productionClient(): ConvexHttpClient {
-  if (process.env.CONVEX_URL !== PRODUCTION) {
-    throw new Error(`unexpected CONVEX_URL ${process.env.CONVEX_URL}`);
+  if (getConvexUrl() !== PRODUCTION) {
+    throw new Error("Convex target is not production");
   }
   const client = new ConvexHttpClient(PRODUCTION, { logger: false });
   (

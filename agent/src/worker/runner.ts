@@ -325,7 +325,7 @@ export async function main(): Promise<void> {
 
   if (!hasLiveConfig()) {
     log(
-      "CONVEX_SITE_URL, CONVEX_URL, or CONVEX_SELF_HOSTED_URL plus AGENT_TOOL_SECRET are required to run the worker. Exiting.",
+      "CONVEX_SITE_URL (the HTTP actions origin) and AGENT_TOOL_SECRET are required to run the worker. CONVEX_URL and CONVEX_SELF_HOSTED_URL are not used for HTTP actions. Exiting.",
     );
     return;
   }

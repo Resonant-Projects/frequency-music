@@ -71,7 +71,7 @@ Copy `agent/.env.example` to `agent/.env` for local LangGraph runs, or source th
 
 Required for inference and Convex tools:
 
-- `CONVEX_SITE_URL`
+- `CONVEX_SITE_URL`: the HTTP actions origin, `https://convex-http.resonantprojects.art` in production or an explicit local origin such as `http://127.0.0.1:3211`. The worker never derives it from `CONVEX_URL` or `CONVEX_SELF_HOSTED_URL`, and it refuses a value equal to a Convex query origin.
 - `AGENT_TOOL_SECRET`
 - `ANTHROPIC_API_KEY` from the item referenced in `agent/.env.schema`
 

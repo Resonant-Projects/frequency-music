@@ -2,16 +2,14 @@
  * Find duplicate sources by URL or title similarity.
  * Reports dupes that should be merged or archived.
  *
- * Usage: CONVEX_URL=... vpx tsx scripts/find-dupes.ts [--archive]
+ * Usage: CONVEX_SELF_HOSTED_URL=... vpx tsx scripts/find-dupes.ts [--archive]
  */
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { SourceStatus } from "../convex/shared/statuses";
 import { normalizeUrl } from "../convex/sourceUtils";
+import { getConvexClient } from "./lib/convexClient";
 
-const CONVEX_URL =
-  process.env.CONVEX_URL || "https://convex.resonantprojects.art";
 const BYPASS = process.env.AUTH_BYPASS_SECRET ?? process.env.DEV_BYPASS_SECRET;
 
 function requireBypassSecret(): string {
@@ -34,7 +32,7 @@ function normalizeTitle(title: string): string {
 
 async function main() {
   const doArchive = process.argv.includes("--archive");
-  const client = new ConvexHttpClient(CONVEX_URL);
+  const client = getConvexClient({ useCurrentDeploymentDefault: true });
 
   // Get all non-archived sources
   const statuses: readonly SourceStatus[] = [

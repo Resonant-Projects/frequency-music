@@ -4,17 +4,13 @@
  *   - docs/reference/bibliography.md (human-readable, organized by topic)
  *   - data/bibliography.json (machine-readable for web app)
  *
- * Usage: CONVEX_URL=... vpx tsx scripts/build-bibliography.ts
+ * Usage: CONVEX_SELF_HOSTED_URL=... vpx tsx scripts/build-bibliography.ts
  */
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { SourceStatus } from "../convex/shared/statuses";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { getDevBypassSecret } from "./lib/convexClient";
-
-const CONVEX_URL =
-  process.env.CONVEX_URL || "https://convex.resonantprojects.art";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 
 interface BibEntry {
   id: string;
@@ -114,7 +110,7 @@ function categorize(tags: string[], url: string, title: string): string[] {
 }
 
 async function main() {
-  const client = new ConvexHttpClient(CONVEX_URL);
+  const client = getConvexClient({ useCurrentDeploymentDefault: true });
   const devBypassSecret = getDevBypassSecret();
 
   // Fetch all non-archived sources
