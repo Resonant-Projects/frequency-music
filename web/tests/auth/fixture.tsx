@@ -18,12 +18,14 @@ const convexLog = {
   setAuthCalls: 0,
   tokens: [] as (string | null)[],
 };
+let fetchConvexToken: FetchToken | undefined;
 
 // ConvexProvider only calls `setAuth`; this one fetches a token the way the
 // real client does and records it.
 const fakeConvexClient = {
   setAuth(fetchToken: FetchToken, onChange: (authed: boolean) => void) {
     convexLog.setAuthCalls += 1;
+    fetchConvexToken = fetchToken;
     void fetchToken({ forceRefreshToken: false }).then((token) => {
       convexLog.tokens.push(token);
       onChange(token !== null);
@@ -57,7 +59,16 @@ const ConvexApp = () => (
 );
 
 Object.assign(window, {
-  authFixture: { clerk: fixtureLog, convex: convexLog },
+  authFixture: {
+    clerk: fixtureLog,
+    convex: convexLog,
+    async forceRefreshToken() {
+      if (!fetchConvexToken) throw new Error("Convex has no token fetcher");
+      const token = await fetchConvexToken({ forceRefreshToken: true });
+      convexLog.tokens.push(token);
+      return token;
+    },
+  },
 });
 
 render(

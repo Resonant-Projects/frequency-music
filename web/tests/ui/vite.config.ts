@@ -2,6 +2,9 @@ import { realpathSync } from "node:fs";
 import { defineConfig } from "vite-plus";
 import solid from "vite-plugin-solid";
 
+const essayIndex = "\0virtual:essay-index";
+const mockConvexFor = /\/(agent-drafts|agent-runs|intent-review-binding)\.tsx$/;
+
 // Standalone fixtures never import the app bootstrap, Clerk, or Convex client.
 export default defineConfig({
   plugins: [
@@ -9,9 +12,17 @@ export default defineConfig({
     {
       name: "isolated-review-fixtures",
       enforce: "pre",
-      resolveId(source) {
-        if (source === "../integrations/convex")
+      resolveId(source, importer) {
+        if (source === "virtual:essay-index") return essayIndex;
+        if (
+          source === "../integrations/convex" &&
+          importer &&
+          mockConvexFor.test(importer)
+        )
           return new URL("./convex-fixture.ts", import.meta.url).pathname;
+      },
+      load(id) {
+        if (id === essayIndex) return "export default []";
       },
       configureServer(server) {
         server.middlewares.use((request, _response, next) => {
@@ -29,6 +40,7 @@ export default defineConfig({
       "tests/ui/index.html",
       "tests/ui/drafts.html",
       "tests/ui/agent-runs.html",
+      "tests/ui/search.html",
     ],
     include: [
       "debug",

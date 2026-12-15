@@ -2,7 +2,7 @@
  * Stands in for `@clerk/clerk-js/no-rhc`: the parts of a clerk-js instance
  * the SDK reads, driven by `?scenario=` so each test picks how load goes.
  */
-type Scenario = "signed-in" | "signed-out" | "fail";
+type Scenario = "signed-in" | "pending" | "signed-out" | "fail";
 type Status = "loading" | "ready" | "error";
 type Resources = {
   client: unknown;
@@ -14,7 +14,7 @@ type Listener = (resources: Resources) => void;
 
 interface FakeSession {
   id: string;
-  status: "active";
+  status: "active" | "pending";
   lastActiveToken: { jwt: { claims: Record<string, unknown> } };
   getToken: (options?: {
     template?: string;
@@ -55,18 +55,19 @@ export class Clerk {
     }
     this.client = { sessions: [] };
     this.organization = null;
-    if (scenario === "signed-in") {
+    if (scenario === "signed-in" || scenario === "pending") {
       this.user = { id: "user_fixture" };
       this.session = {
         id: "sess_fixture",
-        status: "active",
+        status: scenario === "pending" ? "pending" : "active",
         // The SDK reads signed-in claims from the session's last token.
         lastActiveToken: {
           jwt: { claims: { sub: "user_fixture", sid: "sess_fixture" } },
         },
         getToken: async (tokenOptions = {}) => {
           fixtureLog.tokenRequests.push(tokenOptions);
-          return `token-for-${tokenOptions.template ?? "session"}`;
+          const token = `token-for-${tokenOptions.template ?? "session"}`;
+          return tokenOptions.skipCache ? `fresh-${token}` : token;
         },
       };
     } else {

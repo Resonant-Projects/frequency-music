@@ -53,6 +53,8 @@ jobs:
       - run: python3 scripts/recovery/tests/test-native-pause-controller.py
 
   web:
+    needs: web-browser
+    if: ${{ !cancelled() }}
     # Enable web first, only after coordinator acceptance of the restricted
     # frequency-arc registration. Unset/false restores GARM; forks stay on GARM.
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_WEB_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
@@ -92,6 +94,10 @@ jobs:
       - run: bun audit --prod
       - run: vpx panda codegen && vpx panda cssgen
       - run: vpx tsc --noEmit
+      - name: Run web unit tests
+        run: vp test
+        env:
+          APP_ENV: test
       # Renovate/verification branches do not create Vercel previews. Keep
       # bundling covered here without credentials or a shared backend.
       - name: Build web with inert verification settings
@@ -100,6 +106,51 @@ jobs:
           VITE_AUTH_BYPASS: "1"
           VITE_E2E_MODE: "0"
           VITE_CONVEX_URL: http://127.0.0.1:9
+      - name: Require the browser fixtures to pass
+        if: ${{ needs.web-browser.result != 'success' }}
+        run: exit 1
+
+  web-browser:
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.2"
+          no-cache: true
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version: "26"
+          cache: false
+          run-install: false
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: .
+      - run: bun install --frozen-lockfile
+      - run: vpx panda codegen && vpx panda cssgen
+      - name: Install Chromium
+        run: vpx playwright install --with-deps chromium
+      - name: Run local browser fixtures
+        run: |
+          vpx playwright test -c tests/auth/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/auth
+          vpx playwright test -c playwright.ui.config.ts --workers=1 --trace=retain-on-failure --output=test-results/review
+          vpx playwright test -c tests/listen/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/listen
+          vpx playwright test -c tests/feedback/playwright.config.ts feedback.spec.ts --workers=1 --trace=retain-on-failure --output=test-results/feedback
+      - name: Upload failed browser traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-browser-traces
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 3
 
   agent:
     # Enable agent only after web acceptance. Roll back each job independently
