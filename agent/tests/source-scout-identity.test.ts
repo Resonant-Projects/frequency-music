@@ -294,4 +294,43 @@ describe("source scout selects one candidate per Dedupe Key", () => {
       ]);
     },
   );
+
+  test("uses a DOI resolver when its only other alias is a direct PDF", async () => {
+    const { callTool, crawl, calls } = harness();
+    await createIngestSourcesNode(
+      callTool,
+      crawl,
+    )({
+      agentRunId: "run-scout",
+      judgments: [judged(`${NATURE}.pdf`, "a"), judged(NATURE_DOI, "a")],
+    });
+    expect(crawl.mock.calls.map(([url]) => url)).toEqual([NATURE_DOI]);
+    expect(calls("ingestScoutedSource")).toMatchObject([{ url: NATURE_DOI }]);
+  });
+
+  test("uses an equally readable alias to cover a gap that no other work covers", async () => {
+    const { callTool, crawl, calls } = harness();
+    const other = "https://nature.com/articles/nature18635";
+    const result = await createIngestSourcesNode(
+      callTool,
+      crawl,
+    )({
+      agentRunId: "run-scout",
+      judgments: [
+        judged(NATURE, "acoustics"),
+        judged(other, "biology"),
+        ...DISTINCT.map((url) => judged(url, "acoustics")),
+      ],
+    });
+    expect(crawl.mock.calls.map(([url]) => url)).toEqual([other, ...DISTINCT]);
+    expect(calls("ingestScoutedSource")[0]).toMatchObject({
+      url: other,
+      query: `query for ${other}`,
+      title: `Title of ${other}`,
+    });
+    expect(result.sourceWrites?.map((write) => write.targetGap)).toEqual([
+      "biology",
+      ...DISTINCT.map(() => "acoustics"),
+    ]);
+  });
 });

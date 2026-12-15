@@ -1,4 +1,5 @@
 import { generateDedupeKey } from "../../../../convex/shared/sourceIdentity.js";
+import { capturePriority } from "../../shared/capturePriority.js";
 import type { ScoutJudgment } from "../../state/sourceScoutState.js";
 import { MAX_INGESTS_PER_RUN, MAX_PREFLIGHT_URLS } from "./config.js";
 
@@ -13,18 +14,43 @@ export type SourceSelection = {
   mergedAliases: Array<{ url: string; aliases: string[] }>;
 };
 
-// Lower is a better representative: a publisher page, then a PDF the HTML
-// crawler cannot read, then a DOI resolver link.
-function usability(url: string): number {
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
-    if (host === "doi.org" || host === "dx.doi.org") return 2;
-    // A .pdf file or a publisher PDF route such as /doi/pdf/ or /doi/epdf/.
-    return /\.pdf$|\/e?pdf(?:\/|$)/i.test(parsed.pathname) ? 1 : 0;
-  } catch {
-    return 0;
+type Work = {
+  chosen: SourceJudgment;
+  aliases: SourceJudgment[];
+};
+
+function priority(judgment: SourceJudgment) {
+  return capturePriority(judgment.searchHit.result.url);
+}
+
+// If a gap is taken, the earlier work can move to an equally readable
+// alias for another gap. Only change its judgment if that frees a slot.
+function assignGap(
+  work: Work,
+  owners: Map<string, Work>,
+  visited = new Set<string>(),
+): boolean {
+  const best = priority(work.chosen);
+  const choices = work.aliases.filter((alias) => priority(alias) === best);
+  const available = choices.find(
+    (alias) => !owners.has(alias.verdict.targetGap),
+  );
+  if (available) {
+    work.chosen = available;
+    owners.set(available.verdict.targetGap, work);
+    return true;
   }
+  for (const alias of choices) {
+    const gap = alias.verdict.targetGap;
+    const owner = owners.get(gap);
+    if (!owner || visited.has(gap)) continue;
+    visited.add(gap);
+    if (!assignGap(owner, owners, visited)) continue;
+    work.chosen = alias;
+    owners.set(gap, work);
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -39,16 +65,13 @@ export function preflightUrls(spellings: SourceSelection["spellings"]) {
 
 /**
  * The run's Source candidates: one per Dedupe Key, so aliases of one work use
- * one ingest slot. The most usable alias represents the work, the first judged
- * among equals. Each distinct gap gets a slot before any gap gets a second.
+ * one ingest slot. Among equally usable aliases, cover distinct research gaps
+ * before spending a second slot on any gap.
  */
 export function selectSourceCandidates(
   judgments: ScoutJudgment[],
 ): SourceSelection {
-  const works = new Map<
-    string,
-    { chosen: SourceJudgment; aliases: SourceJudgment[] }
-  >();
+  const works = new Map<string, Work>();
   const sources = judgments.filter(
     (judgment): judgment is SourceJudgment =>
       judgment.verdict?.kind === "source",
@@ -63,19 +86,14 @@ export function selectSourceCandidates(
       continue;
     }
     work.aliases.push(judgment);
-    if (
-      usability(judgment.searchHit.result.url) <
-      usability(work.chosen.searchHit.result.url)
-    )
-      work.chosen = judgment;
+    if (priority(judgment) < priority(work.chosen)) work.chosen = judgment;
   }
   const representatives = [...works.values()];
   const selected: typeof representatives = [];
-  const selectedGaps = new Set<string>();
+  const owners = new Map<string, Work>();
   for (const work of representatives) {
-    if (selectedGaps.has(work.chosen.verdict.targetGap)) continue;
+    if (!assignGap(work, owners)) continue;
     selected.push(work);
-    selectedGaps.add(work.chosen.verdict.targetGap);
     if (selected.length === MAX_INGESTS_PER_RUN) break;
   }
   for (const work of representatives) {

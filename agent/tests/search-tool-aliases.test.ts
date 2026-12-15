@@ -55,3 +55,36 @@ test("one search keeps a publisher page and its doi.org alias for selection", as
     "https://doi.org/10.1038/nature18635",
   ]);
 });
+
+test("an arXiv HTML page replaces an earlier PDF in the same search slot", async () => {
+  const html = "https://arxiv.org/html/1706.04338v2";
+  const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.includes("firecrawl.dev"))
+      return Response.json({
+        data: {
+          web: [
+            {
+              title: "PDF",
+              url: "https://arxiv.org/pdf/1706.04338.pdf",
+              description: "Download",
+            },
+            { title: "HTML", url: html, description: "Readable" },
+          ],
+        },
+      });
+    if (url.includes("openalex.org"))
+      return Response.json({
+        results: [{ title: "Other", doi: "10.1234/study" }],
+      });
+    return Response.json({ resultList: { result: [] } });
+  });
+  const results = await createWebSearch({ apiKey: "fixture-key", fetchImpl })({
+    query: "music",
+    maxResults: 2,
+  });
+  expect(results).toMatchObject([
+    { url: html, title: "HTML" },
+    { url: "https://doi.org/10.1234/study" },
+  ]);
+});
