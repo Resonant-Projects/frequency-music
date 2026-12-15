@@ -349,3 +349,42 @@ test("www.doi.org is a resolver even when judged before the publisher", async ()
   });
   expect(crawl.mock.calls.map(([url]) => url)).toEqual([NATURE]);
 });
+
+test("redundant DOI spellings leave room for another work's tracked URL", async () => {
+  const article = "https://example.org/known";
+  const tracked = article + "?utm_source=rss";
+  const { callTool, crawl, calls } = harness();
+  callTool.mockImplementation(async (name, args) => {
+    if (name === "findExistingSourceUrls") {
+      const { urls } = args as { urls: string[] };
+      return urls.includes(tracked) ? [{ url: tracked, needsText: false }] : [];
+    }
+    return name === "ingestScoutedSource"
+      ? { id: "source", created: false }
+      : { ok: true };
+  });
+  const aliases = Array.from({ length: MAX_PREFLIGHT_URLS }, (_, index) =>
+    judged(NATURE, "a", {
+      providerUrl: NATURE + "?utm_source=" + index,
+    }),
+  );
+  await createIngestSourcesNode(
+    callTool,
+    crawl,
+  )({
+    agentRunId: "run-scout",
+    judgments: [
+      ...aliases,
+      judged(article, "b", { providerUrl: article + "?utm_source=web" }),
+      judged(article, "b", { providerUrl: tracked }),
+    ],
+  });
+  const preflight = calls("findExistingSourceUrls");
+  expect(preflight).toHaveLength(1);
+  expect(preflight[0]?.urls).toHaveLength(MAX_PREFLIGHT_URLS);
+  expect(crawl.mock.calls.map(([url]) => url)).toEqual([NATURE]);
+  expect(calls("ingestScoutedSource").map(({ url }) => url)).toEqual([
+    NATURE,
+    tracked,
+  ]);
+});

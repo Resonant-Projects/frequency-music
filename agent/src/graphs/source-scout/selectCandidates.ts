@@ -19,6 +19,10 @@ type Work = {
   aliases: SourceJudgment[];
 };
 
+function keyOf(canonicalUrl: string) {
+  return generateDedupeKey("url", { canonicalUrl });
+}
+
 function priority(judgment: SourceJudgment) {
   return capturePriority(judgment.searchHit.result.url);
 }
@@ -60,7 +64,19 @@ function assignGap(
 export function preflightUrls(spellings: SourceSelection["spellings"]) {
   const primary = spellings.flatMap((urls) => urls.slice(0, 2));
   const aliases = spellings.flatMap((urls) => urls.slice(2));
-  return [...new Set([...primary, ...aliases])].slice(0, MAX_PREFLIGHT_URLS);
+  const urls = [...new Set([...primary, ...aliases])];
+  if (urls.length <= MAX_PREFLIGHT_URLS) return urls;
+
+  // Prioritize new keys over extra spellings of a key already checked.
+  const first = new Set(primary);
+  const keys = new Set(primary.map(keyOf));
+  for (const url of aliases) {
+    const key = keyOf(url);
+    if (keys.has(key)) continue;
+    first.add(url);
+    keys.add(key);
+  }
+  return [...new Set([...first, ...urls])].slice(0, MAX_PREFLIGHT_URLS);
 }
 
 /**
@@ -77,9 +93,7 @@ export function selectSourceCandidates(
       judgment.verdict?.kind === "source",
   );
   for (const judgment of sources) {
-    const key = generateDedupeKey("url", {
-      canonicalUrl: judgment.searchHit.result.url,
-    });
+    const key = keyOf(judgment.searchHit.result.url);
     const work = works.get(key);
     if (!work) {
       works.set(key, { chosen: judgment, aliases: [judgment] });
