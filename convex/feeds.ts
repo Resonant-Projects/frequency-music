@@ -1,7 +1,13 @@
 import { requireDecisionUser } from "./decisionIdentity";
 import { nextRevision } from "./shared/decisionIntents";
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import {
+  internalMutation,
+  mutation,
+  type MutationCtx,
+  query,
+} from "./_generated/server";
 import { requireAuth } from "./auth";
 import { MAX_FEED_ENABLE_STATE_IDS } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
@@ -334,10 +340,7 @@ export const seedInitialFeeds = internalMutation({
 });
 
 /** Called only after a human confirmation and its target revision check. */
-export async function applyFeedProposal(
-  ctx: import("./_generated/server").MutationCtx,
-  id: import("./_generated/dataModel").Id<"feeds">,
-) {
+export async function applyFeedProposal(ctx: MutationCtx, id: Id<"feeds">) {
   const feed = await ctx.db.get(id);
   if (
     !feed ||

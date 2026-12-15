@@ -45,7 +45,7 @@ import { admitRenderPlan, renderPlanMemberCount } from "./shared/renderPlan";
 import { stableStringify } from "./shared/stableHash";
 import {
   isSha256Hex,
-  STUDIO_COMPARISON_LABELS,
+  type STUDIO_COMPARISON_LABELS,
   STUDIO_COMPARISON_PURPOSE,
   STUDIO_DURATION_TOLERANCE_SECS,
   STUDIO_ENGINE_NAME,
