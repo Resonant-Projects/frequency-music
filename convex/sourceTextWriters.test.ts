@@ -218,3 +218,57 @@ describe("Source text writers", () => {
     expect(await passageJobs(t)).toEqual([{ sourceId: id }]);
   });
 });
+
+describe("blank Fabric refreshes", () => {
+  for (const type of ["url", "youtube"] as const)
+    test(`a blank ${type} response blocks only a Source without text`, async () => {
+      const t = convexTest(schema, modules);
+      await seedUser(t, "writer");
+      const writer = t.withIdentity({ subject: "writer" });
+      const fetchMock = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(
+          async () =>
+            new Response(
+              type === "url" ? "  " : JSON.stringify({ transcript: [] }),
+            ),
+        );
+      try {
+        for (const hasText of [true, false]) {
+          const id = await insert(t, {
+            type,
+            dedupeKey: `${type}:refresh-${hasText}`,
+            canonicalUrl:
+              type === "url"
+                ? "https://example.org/article"
+                : "https://youtu.be/AAAAAAAAAAA",
+            status: hasText ? "extracted" : "ingested",
+            ...(hasText && {
+              ...(type === "url"
+                ? { rawText: article }
+                : { transcript: spoken }),
+              rawTextSha256: await sha256Hex(type === "url" ? article : spoken),
+            }),
+          });
+          const before = await stored(t, id);
+          const result = await writer.action(
+            type === "url"
+              ? api.fabric.fetchArticleForSource
+              : api.fabric.fetchTranscriptForSource,
+            { sourceId: id },
+          );
+          expect(result.success).toBe(false);
+          const after = await stored(t, id);
+          if (hasText) expect(after).toEqual(before);
+          else
+            expect(after).toMatchObject({
+              status: "review_needed",
+              blockedReason: "no_text",
+            });
+          expect(await passageJobs(t)).toEqual([]);
+        }
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+});
