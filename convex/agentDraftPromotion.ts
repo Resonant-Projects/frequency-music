@@ -1,6 +1,6 @@
 import { ConvexError, type Infer } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import {
+import type {
   agentDraftHypothesisPayloadValidator,
   agentDraftRecipePayloadValidator,
 } from "./schema";

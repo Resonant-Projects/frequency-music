@@ -19,7 +19,7 @@
  */
 import "varlock/auto-load";
 import { Client } from "langsmith";
-import { ConvexHttpClient } from "convex/browser";
+import type { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
 import { getConvexClient } from "../lib/convexClient";
 import {
