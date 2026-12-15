@@ -736,8 +736,7 @@ const loadBriefContextReturnsValidator = v.object({
 });
 
 // Actions have no ctx.db, so brief generation reads all its DB-derived context
-// here (V8 runtime) and receives it over ctx.runQuery. This is the fix for the
-// latent bug where generateBriefCore touched ctx.db from an action context.
+// here (V8 runtime) and receives it over ctx.runQuery.
 export const loadBriefContext = internalQuery({
   args: {},
   returns: loadBriefContextReturnsValidator,
@@ -930,7 +929,6 @@ Theses: ${
 
   const persistedSourceIds = sourceIds.slice(0, 20);
 
-  // Create the brief
   const briefId = await ctx.runMutation(internal.weeklyBriefs.create, {
     weekOf,
     model: modelId,

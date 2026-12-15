@@ -1432,7 +1432,7 @@ async function archiveDedupeCollision(
 }
 
 /**
- * Migration: recompute canonical dedupeKeys (see docs/plans/2026-07-03-01-arch-dedupe-contract.md).
+ * Migration: recompute canonical dedupeKeys (see docs/archive/plan-waves/2026-07-03-01-arch-dedupe-contract.md).
  * Batched via pagination cursor. apply:false reports without writing.
  * Collision rule: older row keeps the key; newer row is archived as duplicate.
  */

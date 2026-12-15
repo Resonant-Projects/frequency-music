@@ -12,7 +12,7 @@ const args = process.argv.slice(2);
 const path = args.find((arg) => !arg.startsWith("--"));
 if (!path) {
   console.error(
-    "Usage: bun run scripts/ingest-manifest.ts <manifest.json> [--apply]",
+    "Usage: vpx tsx scripts/ingest-manifest.ts <manifest.json> [--apply]",
   );
   process.exit(1);
 }

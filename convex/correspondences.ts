@@ -395,8 +395,7 @@ export const setStatus = mutation({
     // full transitions: this includes CLI callers, who authenticate via
     // devBypass and are mapped to subject "system" (see auth.ts), so we key the
     // restriction on agent provenance, NOT on the system subject — otherwise
-    // the documented CLI path (the only manual surface until plan 07's UI) could
-    // never un-retire or override a status.
+    // the documented CLI path could never un-retire or override a status.
     const isAgentCaller = args.agentRunId !== undefined;
     if (
       isAgentCaller &&

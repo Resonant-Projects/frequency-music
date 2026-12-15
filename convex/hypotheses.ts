@@ -459,7 +459,6 @@ export const generateFromExtraction = action({
   }),
   handler: async (ctx, args): Promise<GenerateFromExtractionResult> => {
     await requireAuth(ctx, args);
-    // Get extraction
     const extraction: Doc<"extractions"> | null = await ctx.runQuery(
       api.extractions.get,
       {
@@ -471,7 +470,6 @@ export const generateFromExtraction = action({
       throw new Error("Extraction not found");
     }
 
-    // Get source
     const source: Doc<"sources"> | null = await ctx.runQuery(
       internal.sourceReads.get,
       {
@@ -483,7 +481,6 @@ export const generateFromExtraction = action({
       throw new Error("Source not found");
     }
 
-    // Build prompt
     const claimsText = extraction.claims
       .map(
         (c: Doc<"extractions">["claims"][number], i: number) =>
@@ -522,7 +519,6 @@ export const generateFromExtraction = action({
       },
     );
 
-    // Parse response
     let parsed: GeneratedHypothesisPayload;
     try {
       parsed = projectGeneratedHypothesis(extractJsonObject(text));
@@ -531,7 +527,6 @@ export const generateFromExtraction = action({
       throw new Error(`Failed to parse AI response: ${message}`, { cause: e });
     }
 
-    // Create hypothesis
     const hypothesisId: Id<"hypotheses"> = await ctx.runMutation(
       api.hypotheses.create,
       {

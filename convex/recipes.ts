@@ -443,7 +443,6 @@ export const generateFromHypothesis = action({
   }),
   handler: async (ctx, args): Promise<GeneratedRecipeResult> => {
     await requireAuth(ctx, args);
-    // Get hypothesis
     const hypothesis = await ctx.runQuery(api.hypotheses.get, {
       id: args.hypothesisId,
     });
@@ -452,7 +451,6 @@ export const generateFromHypothesis = action({
       throw new Error("Hypothesis not found");
     }
 
-    // Build prompt
     const prompt = RECIPE_USER_PROMPT.replace("{{title}}", hypothesis.title)
       .replace("{{question}}", hypothesis.question)
       .replace("{{hypothesis}}", hypothesis.hypothesis)
@@ -478,7 +476,6 @@ export const generateFromHypothesis = action({
       },
     );
 
-    // Parse response
     let parsed: ParsedRecipePayload;
     try {
       parsed = validateGeneratedRecipePayload(extractJsonObject(text));
@@ -502,7 +499,6 @@ export const generateFromHypothesis = action({
       };
     }
 
-    // Create recipe
     const recipeId: Id<"recipes"> = await ctx.runMutation(api.recipes.create, {
       hypothesisId: args.hypothesisId,
       title: parsed.title,

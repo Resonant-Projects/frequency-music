@@ -334,9 +334,9 @@ interface NoveltyHistory {
 function usage(): string {
   return [
     "Usage:",
-    "  bun scripts/synthesize-from-convex.ts [collect] [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH]",
-    "  bun scripts/synthesize-from-convex.ts publish --input PATH_TO_FINAL_OUTPUT_JSON",
-    "  bun scripts/synthesize-from-convex.ts full [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH] [--output-name NAME]",
+    "  vpx tsx scripts/synthesize-from-convex.ts [collect] [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH]",
+    "  vpx tsx scripts/synthesize-from-convex.ts publish --input PATH_TO_FINAL_OUTPUT_JSON",
+    "  vpx tsx scripts/synthesize-from-convex.ts full [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH] [--output-name NAME]",
     "",
     "Modes:",
     "  collect (default)  Pull, rank, diversify, and emit synthesis context artifacts.",
