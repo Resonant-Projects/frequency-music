@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/solid-router";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
-import { createKeyedRows } from "../lib/keyed-rows";
 import {
   badgeRowClass,
   fieldLabelClass,
@@ -72,7 +71,7 @@ function truncate(text: string, maxLength: number) {
 }
 
 export function HypothesesPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Hypotheses — Frequency Music";
   });
 
@@ -88,10 +87,6 @@ export function HypothesesPage() {
   }));
   const recentSourceRows = createMemo<Doc<"sources">[]>(
     () => (recentSources() ?? []) as Doc<"sources">[],
-  );
-  // Keyed by id so a live refresh of recent sources keeps a focused checkbox.
-  const sourceRows = createKeyedRows(recentSourceRows, (source) =>
-    String(source._id),
   );
   const thesisRows = createMemo<Doc<"theses">[]>(
     () => (activeTheses() ?? []) as Doc<"theses">[],
@@ -263,23 +258,20 @@ export function HypothesesPage() {
               },
             })}
           >
-            <For each={sourceRows.ids()}>
-              {(id) => (
-                <Show when={sourceRows.byId().get(id)}>
-                  {(source) => (
-                    <label class={sourceOptionClass}>
-                      <input
-                        type="checkbox"
-                        class={checkboxClass}
-                        checked={selectedSources().includes(source()._id)}
-                        onChange={() => toggleSource(source()._id)}
-                      />
-                      <span class={sourceOptionTextClass}>
-                        {source().title ?? "Untitled source"}
-                      </span>
-                    </label>
-                  )}
-                </Show>
+            {/* Keep the focused checkbox mounted through live source updates. */}
+            <For each={recentSourceRows()} keyed={(source) => source._id}>
+              {(source) => (
+                <label class={sourceOptionClass}>
+                  <input
+                    type="checkbox"
+                    class={checkboxClass}
+                    checked={selectedSources().includes(source()._id)}
+                    onChange={() => toggleSource(source()._id)}
+                  />
+                  <span class={sourceOptionTextClass}>
+                    {source().title ?? "Untitled source"}
+                  </span>
+                </label>
               )}
             </For>
           </div>

@@ -1,6 +1,6 @@
-import type { JSX } from "solid-js";
-import { splitProps } from "solid-js";
-import { css, cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { css } from "../../../styled-system/css";
 
 type ButtonVariant = "solid" | "outline" | "ghost";
 
@@ -82,10 +82,10 @@ type UIButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export function UIButton(props: UIButtonProps) {
-  const [local, rest] = splitProps(props, ["variant", "class"]);
-  const variant = () => local.variant ?? "outline";
+  const rest = omit(props, "variant", "class");
+  const variant = () => props.variant ?? "outline";
 
   return (
-    <button {...rest} class={cx(base, variantStyles[variant()], local.class)} />
+    <button {...rest} class={[base, variantStyles[variant()], props.class]} />
   );
 }

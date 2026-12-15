@@ -1,5 +1,6 @@
+import { Markdown } from "../components/ui/markdown";
 import { Link, useParams } from "@tanstack/solid-router";
-import { createEffect, createResource, For, Show } from "solid-js";
+import { createDeferred, createEffect, For, isPending, Show } from "solid-js";
 import { css, cx } from "../../styled-system/css";
 import {
   EssayCard,
@@ -11,7 +12,6 @@ import {
 import {
   backLink,
   collapsedNoticeClass,
-  Markdown,
   metaLabelClass,
   pageClass,
   sectionTitleClass,
@@ -20,7 +20,7 @@ import {
   UIList,
   UINotice,
 } from "../components/ui";
-import { essayLibrary, getEssayBySlug } from "../lib/essays";
+import { type Essay, essayLibrary, getEssayBySlug } from "../lib/essays";
 
 const titleClass = css({ mt: "4" });
 
@@ -63,35 +63,49 @@ const relatedItem = css({ display: "grid" });
 
 export function EssayDetailPage() {
   const params = useParams({ from: "/essays/$essaySlug" });
-  const [essayResult] = createResource(
-    () => params().essaySlug,
-    async (slug) => {
+  const slug = () => params().essaySlug;
+  // Keep the notice mounted and let the route change while the body loads.
+  const result = createDeferred<
+    | {
+        slug: string;
+        entry: Essay | null;
+        failed: boolean;
+      }
+    | undefined
+  >(
+    async () => {
+      const requested = slug();
       try {
-        return { entry: await getEssayBySlug(slug), failed: false };
+        return {
+          slug: requested,
+          entry: await getEssayBySlug(requested),
+          failed: false,
+        };
       } catch (error) {
         console.error("Essay body failed to load:", error);
-        return { entry: null, failed: true };
+        return { slug: requested, entry: null, failed: true };
       }
     },
+    { loadingValue: undefined },
   );
-  // Per-request rather than a shared signal: a request that fails after
-  // navigation started the next one can no longer paint its error over it.
+  const essayResult = () => {
+    if (isPending(result)) return;
+    const loaded = result();
+    return loaded?.slug === slug() ? loaded : undefined;
+  };
   const essay = () => essayResult()?.entry ?? null;
-  const loadFailed = () => essayResult()?.failed ?? false;
+  const loading = () => essayResult() === undefined;
 
-  createEffect(() => {
-    if (essayResult.loading) return;
-    const e = essay();
-    document.title = e
-      ? `${e.title} — Frequency Music`
-      : loadFailed()
+  createEffect(essayResult, (loaded) => {
+    if (!loaded) return;
+    document.title = loaded.entry
+      ? `${loaded.entry.title} — Frequency Music`
+      : loaded.failed
         ? "Essay unavailable — Frequency Music"
         : "Essay not found — Frequency Music";
   });
   const related = () =>
-    essayLibrary
-      .filter((entry) => entry.slug !== params().essaySlug)
-      .slice(0, 3);
+    essayLibrary.filter((entry) => entry.slug !== slug()).slice(0, 3);
 
   return (
     <section class={pageClass}>
@@ -102,20 +116,18 @@ export function EssayDetailPage() {
       </div>
 
       <UINotice
-        class={
-          essayResult.loading || !essay() ? undefined : collapsedNoticeClass
-        }
-        status={essayResult.loading ? "Loading essay..." : null}
+        class={essay() ? collapsedNoticeClass : undefined}
+        status={loading() ? "Loading essay..." : null}
         error={
-          essayResult.loading || essay()
+          loading() || essay()
             ? null
-            : loadFailed()
+            : essayResult()?.failed
               ? "Could not load this essay. Check your connection and try again."
               : "Essay not found."
         }
       />
 
-      <Show when={!essayResult.loading}>
+      <Show when={!loading()}>
         <Show when={essay()}>
           {(entry) => (
             <>

@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/solid-router";
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCardClass } from "../components/entity-card";
-import { createKeyedRows } from "../lib/keyed-rows";
 import {
   badgeRowClass,
   fieldLabelClass,
@@ -28,16 +27,6 @@ import {
 } from "../integrations/convex";
 import { api } from "../../../convex/_generated/api";
 
-type CompositionRow = {
-  _id: string;
-  status: string;
-  artifactType: string;
-  version: string;
-  title: string;
-  revisionParentId?: string;
-  revisionVariable?: string;
-};
-
 const fieldGridClass = css({
   display: "grid",
   gap: "3",
@@ -57,19 +46,13 @@ const rowTitleClass = css({ fontSize: "xl", marginBottom: "2" });
 const revisionOfClass = cx(helperClass, css({ mb: "2" }));
 
 export function CompositionsPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Compositions — Frequency Music";
   });
 
   const compositions = createQueryWithStatus(api.compositions.list, () => ({
     limit: 24,
   }));
-  // Keyed by id: a status change refreshes the list with fresh objects, and
-  // the pressed status button must stay mounted (and focused).
-  const compositionRows = createKeyedRows<CompositionRow>(
-    () => compositions.data(),
-    (row) => String(row._id),
-  );
   const recipes = createQuery(api.recipes.listByStatus, () => ({
     limit: 40,
   }));
@@ -210,7 +193,7 @@ export function CompositionsPage() {
             >
               <option value="">Original composition</option>
               <For each={compositions.data() ?? []}>
-                {(item: CompositionRow) => (
+                {(item) => (
                   <option value={String(item._id)}>
                     {item.title} ({item.version})
                   </option>
@@ -281,87 +264,80 @@ export function CompositionsPage() {
         <Show when={!compositions.isLoading()}>
           <Show when={(compositions.data() ?? []).length > 0}>
             <UIList class={listClass}>
-              <For each={compositionRows.ids()}>
-                {(id) => (
-                  <Show when={compositionRows.byId().get(id)}>
-                    {(item) => {
-                      const revisionParent = () =>
-                        (compositions.data() ?? []).find(
-                          (candidate: { _id: string }) =>
-                            String(candidate._id) ===
-                            String(item().revisionParentId),
-                        ) as { title: string } | undefined;
+              <For each={compositions.data()} keyed={(row) => row._id}>
+                {(item) => {
+                  const revisionParent = () =>
+                    (compositions.data() ?? []).find(
+                      (candidate: { _id: string }) =>
+                        String(candidate._id) ===
+                        String(item().revisionParentId),
+                    ) as { title: string } | undefined;
 
-                      return (
-                        <li data-testid="entity-row" class={entityCardClass}>
-                          <div class={rowBadgesClass}>
-                            <UIBadge tone="gold">{item().status}</UIBadge>
-                            <UIBadge tone="violet">
-                              {item().artifactType}
-                            </UIBadge>
-                            <UIBadge tone="cream">{item().version}</UIBadge>
-                            <Show when={item().revisionVariable}>
-                              <UIBadge tone="gold">
-                                variable: {item().revisionVariable}
-                              </UIBadge>
-                            </Show>
-                          </div>
+                  return (
+                    <li data-testid="entity-row" class={entityCardClass}>
+                      <div class={rowBadgesClass}>
+                        <UIBadge tone="gold">{item().status}</UIBadge>
+                        <UIBadge tone="violet">{item().artifactType}</UIBadge>
+                        <UIBadge tone="cream">{item().version}</UIBadge>
+                        <Show when={item().revisionVariable}>
+                          <UIBadge tone="gold">
+                            variable: {item().revisionVariable}
+                          </UIBadge>
+                        </Show>
+                      </div>
 
-                          <h3 class={rowTitleClass}>
-                            <Link
-                              to="/compositions/$compositionId"
-                              params={{ compositionId: String(item()._id) }}
-                              class={recordLinkClass}
-                            >
-                              {item().title}
-                            </Link>
-                          </h3>
+                      <h3 class={rowTitleClass}>
+                        <Link
+                          to="/compositions/$compositionId"
+                          params={{ compositionId: String(item()._id) }}
+                          class={recordLinkClass}
+                        >
+                          {item().title}
+                        </Link>
+                      </h3>
 
-                          <Show when={item().revisionParentId}>
-                            <p class={revisionOfClass}>
-                              Revision of{" "}
-                              {revisionParent()?.title ??
-                                "an earlier composition"}
-                            </p>
-                          </Show>
+                      <Show when={item().revisionParentId}>
+                        <p class={revisionOfClass}>
+                          Revision of{" "}
+                          {revisionParent()?.title ?? "an earlier composition"}
+                        </p>
+                      </Show>
 
-                          <div class={badgeRowClass}>
-                            <UIButton
-                              variant="outline"
-                              aria-pressed={item().status === "in_progress"}
-                              aria-label={`Set ${item().title} to in progress`}
-                              onClick={() =>
-                                setStatus(String(item()._id), "in_progress")
-                              }
-                            >
-                              In Progress
-                            </UIButton>
-                            <UIButton
-                              variant="outline"
-                              aria-pressed={item().status === "rendered"}
-                              aria-label={`Set ${item().title} to rendered`}
-                              onClick={() =>
-                                setStatus(String(item()._id), "rendered")
-                              }
-                            >
-                              Rendered
-                            </UIButton>
-                            <UIButton
-                              variant="outline"
-                              aria-pressed={item().status === "published"}
-                              aria-label={`Set ${item().title} to published`}
-                              onClick={() =>
-                                setStatus(String(item()._id), "published")
-                              }
-                            >
-                              Published
-                            </UIButton>
-                          </div>
-                        </li>
-                      );
-                    }}
-                  </Show>
-                )}
+                      <div class={badgeRowClass}>
+                        <UIButton
+                          variant="outline"
+                          aria-pressed={`${item().status === "in_progress"}`}
+                          aria-label={`Set ${item().title} to in progress`}
+                          onClick={() =>
+                            setStatus(String(item()._id), "in_progress")
+                          }
+                        >
+                          In Progress
+                        </UIButton>
+                        <UIButton
+                          variant="outline"
+                          aria-pressed={`${item().status === "rendered"}`}
+                          aria-label={`Set ${item().title} to rendered`}
+                          onClick={() =>
+                            setStatus(String(item()._id), "rendered")
+                          }
+                        >
+                          Rendered
+                        </UIButton>
+                        <UIButton
+                          variant="outline"
+                          aria-pressed={`${item().status === "published"}`}
+                          aria-label={`Set ${item().title} to published`}
+                          onClick={() =>
+                            setStatus(String(item()._id), "published")
+                          }
+                        >
+                          Published
+                        </UIButton>
+                      </div>
+                    </li>
+                  );
+                }}
               </For>
             </UIList>
           </Show>

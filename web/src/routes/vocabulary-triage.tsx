@@ -1,9 +1,8 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import { DECISION_NOTE_MAX_LENGTH } from "../../../convex/shared/vocabularyTriage";
 import { css } from "../../styled-system/css";
-import { createKeyedRows } from "../lib/keyed-rows";
 import {
   badgeRowClass,
   createAnnouncer,
@@ -168,6 +167,7 @@ function TriageRow(props: {
     if (busy() || !selected || !canConfirm()) return;
     setBusy(true);
     setError(null);
+    const decidedTerm = term();
     const optionalNote = note().trim() ? { note: note().trim() } : {};
     // The decided row unmounts with the Convex push, which lands before the
     // mutation resolves; hand focus to the next row's heading first and give
@@ -198,7 +198,7 @@ function TriageRow(props: {
           ...optionalNote,
         });
       }
-      props.onDecided(term());
+      props.onDecided(decidedTerm);
     } catch (caught) {
       setError(describeError(caught));
       if (trigger?.isConnected) trigger.focus();
@@ -212,7 +212,7 @@ function TriageRow(props: {
       <div class={triageRowHeaderClass}>
         <div class={stackClass}>
           <div class={badgeRowClass}>
-            <h3 id={headingId()} tabIndex={-1} class={termHeadingClass}>
+            <h3 id={headingId()} tabindex={-1} class={termHeadingClass}>
               {term()}
             </h3>
             <Show when={props.list === "conceptDomain"}>
@@ -229,7 +229,7 @@ function TriageRow(props: {
         <div class={badgeRowClass}>
           <UIButton
             variant="outline"
-            aria-pressed={decision() === "promote"}
+            aria-pressed={decision() === "promote" ? "true" : "false"}
             disabled={busy()}
             onClick={() => chooseDecision("promote")}
           >
@@ -237,7 +237,7 @@ function TriageRow(props: {
           </UIButton>
           <UIButton
             variant="outline"
-            aria-pressed={decision() === "merge"}
+            aria-pressed={decision() === "merge" ? "true" : "false"}
             disabled={busy() || props.knownTargets.length === 0}
             onClick={() => chooseDecision("merge")}
           >
@@ -247,7 +247,7 @@ function TriageRow(props: {
             // Ghost at rest; pressed takes the outline face, which is the one
             // UIButton styles for `aria-pressed`.
             variant={decision() === "reject" ? "outline" : "ghost"}
-            aria-pressed={decision() === "reject"}
+            aria-pressed={decision() === "reject" ? "true" : "false"}
             disabled={busy()}
             onClick={() => chooseDecision("reject")}
           >
@@ -304,7 +304,7 @@ function TriageRow(props: {
               <UIInput
                 id={`decision-note-${props.entry._id}`}
                 value={note()}
-                maxLength={DECISION_NOTE_MAX_LENGTH}
+                maxlength={DECISION_NOTE_MAX_LENGTH}
                 onInput={(event) => setNote(event.currentTarget.value)}
                 placeholder="Record the reasoning for this decision."
               />
@@ -314,7 +314,7 @@ function TriageRow(props: {
               <UIButton
                 variant="solid"
                 disabled={!canConfirm()}
-                aria-busy={busy()}
+                aria-busy={busy() ? "true" : "false"}
                 onClick={confirmDecision}
               >
                 {busy()
@@ -343,15 +343,13 @@ function TriageSection(props: {
   onDecided: (term: string) => void;
 }) {
   const headingId = () => `triage-heading-${props.list}`;
-  // Keyed by id: the board refresh after a decision delivers fresh entry
-  // objects, and the next row's heading (which took focus) must survive it.
-  const provisionalRows = createKeyedRows(
-    () => props.data.provisional,
-    (entry) => String(entry._id),
-  );
+  const nextFocusId = (index: number) => {
+    const nextEntry = props.data.provisional[index + 1];
+    return nextEntry ? `triage-entry-${nextEntry._id}` : headingId();
+  };
   return (
     <UICard class={violetCardClass}>
-      <h2 id={headingId()} tabIndex={-1} class={sectionHeadingClass}>
+      <h2 id={headingId()} tabindex={-1} class={sectionHeadingClass}>
         {props.title}
       </h2>
       <div class={css({ display: "grid", gap: "3", mt: "4" })}>
@@ -365,24 +363,17 @@ function TriageSection(props: {
         />
         <Show when={props.data.provisional.length > 0}>
           <UIList class={triageListClass}>
-            <For each={provisionalRows.ids()}>
-              {(id, index) => (
+            {/* After a decision, keep the next heading mounted with its focus. */}
+            <For each={props.data.provisional} keyed={(entry) => entry._id}>
+              {(entry, index) => (
                 <li>
-                  <Show when={provisionalRows.byId().get(id)}>
-                    {(entry) => (
-                      <TriageRow
-                        entry={entry()}
-                        knownTargets={props.data.knownTargets}
-                        list={props.list}
-                        nextFocusId={
-                          provisionalRows.ids()[index() + 1]
-                            ? `triage-entry-${provisionalRows.ids()[index() + 1]}`
-                            : headingId()
-                        }
-                        onDecided={props.onDecided}
-                      />
-                    )}
-                  </Show>
+                  <TriageRow
+                    entry={entry()}
+                    knownTargets={props.data.knownTargets}
+                    list={props.list}
+                    nextFocusId={nextFocusId(index())}
+                    onDecided={props.onDecided}
+                  />
                 </li>
               )}
             </For>
@@ -394,7 +385,7 @@ function TriageSection(props: {
 }
 
 export function VocabularyTriagePage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Vocabulary Triage — Frequency Music";
   });
 

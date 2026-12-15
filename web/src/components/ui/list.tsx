@@ -1,7 +1,6 @@
-import type { JSX } from "solid-js";
-import { splitProps } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { plainListClass } from "./form-styles";
 
 type UIListProps = JSX.HTMLAttributes<HTMLUListElement | HTMLOListElement> & {
@@ -14,13 +13,13 @@ type UIListProps = JSX.HTMLAttributes<HTMLUListElement | HTMLOListElement> & {
  * explicit `role="list"` is the point of this component.
  */
 export function UIList(props: UIListProps) {
-  const [local, rest] = splitProps(props, ["as", "class"]);
+  const rest = omit(props, "as", "class");
   return (
     <Dynamic
-      component={local.as ?? "ul"}
+      component={props.as ?? "ul"}
       role="list"
       {...rest}
-      class={cx(plainListClass, local.class)}
+      class={[plainListClass, props.class]}
     />
   );
 }

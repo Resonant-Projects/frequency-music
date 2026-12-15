@@ -5,7 +5,7 @@ import type {
   FunctionReference,
   FunctionReturnType,
 } from "convex/server";
-import type { QueryStatus } from "../../src/integrations/convex/query";
+import type { QueryStatus } from "../../src/integrations/convex/status";
 export { describeError } from "../../src/integrations/convex/errors";
 
 // Latest arguments observed by the real Agent Runs route's query consumers.

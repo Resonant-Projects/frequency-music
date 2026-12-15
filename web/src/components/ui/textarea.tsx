@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
-import { css, cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { css } from "../../../styled-system/css";
 
 const textareaClass = css({
   bg: "zodiac.glow-inner/45",
@@ -31,5 +31,5 @@ const textareaClass = css({
 export type UITextareaProps = JSX.TextareaHTMLAttributes<HTMLTextAreaElement>;
 
 export function UITextarea(props: UITextareaProps) {
-  return <textarea {...props} class={cx(textareaClass, props.class)} />;
+  return <textarea {...props} class={[textareaClass, props.class]} />;
 }

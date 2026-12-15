@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 export default defineConfig({
   plugins: [
     solid(),

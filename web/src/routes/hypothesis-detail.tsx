@@ -1,5 +1,6 @@
+import { Markdown } from "../components/ui/markdown";
 import { Link, useParams } from "@tanstack/solid-router";
-import { createEffect, createSignal, For, on, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCellClass } from "../components/entity-card";
@@ -11,7 +12,6 @@ import {
   detailTitleClass,
   fieldLabelClass,
   goldDivider,
-  Markdown,
   metaLine,
   pageClass,
   proseClass,
@@ -110,14 +110,12 @@ export function HypothesisDetailPage() {
     limit: 100,
   }));
 
-  onMount(() => {
-    document.title = "Hypothesis — Frequency Music";
-  });
-
-  createEffect(() => {
-    const h = hypothesis();
-    if (h) document.title = `${h.title} — Frequency Music`;
-  });
+  createEffect(
+    () => hypothesis()?.title ?? "Hypothesis",
+    (title) => {
+      document.title = `${title} — Frequency Music`;
+    },
+  );
 
   const load = describeLoad(hypothesisQuery, "hypothesis");
 
@@ -136,23 +134,17 @@ export function HypothesisDetailPage() {
   const [dirty, setDirty] = createSignal(false);
   let seededHypothesisId: string | null = null;
 
-  createEffect(
-    on(
-      hypothesis,
-      (row) => {
-        if (!row) return;
-        const rowId = String(row._id);
-        const isNewRecord = rowId !== seededHypothesisId;
-        // Only (re)seed when the record changed or the drafts are untouched.
-        if (!isNewRecord && dirty()) return;
-        seededHypothesisId = rowId;
-        setWhyThisMattersDraft(row.whyThisMatters ?? "");
-        setThesisIdDraft(row.thesis?._id ? String(row.thesis._id) : "");
-        setDirty(false);
-      },
-      { defer: false },
-    ),
-  );
+  createEffect(hypothesis, (row) => {
+    if (!row) return;
+    const rowId = String(row._id);
+    const isNewRecord = rowId !== seededHypothesisId;
+    // Only (re)seed when the record changed or the drafts are untouched.
+    if (!isNewRecord && dirty()) return;
+    seededHypothesisId = rowId;
+    setWhyThisMattersDraft(row.whyThisMatters ?? "");
+    setThesisIdDraft(row.thesis?._id ? String(row.thesis._id) : "");
+    setDirty(false);
+  });
 
   async function setStatus(status: Status) {
     await updateHypothesis({
@@ -401,7 +393,7 @@ export function HypothesisDetailPage() {
               <div class={css({ display: "flex", justifyContent: "flex-end" })}>
                 <UIButton
                   variant="solid"
-                  aria-busy={pending() === "meaning"}
+                  aria-busy={pending() === "meaning" ? "true" : "false"}
                   onClick={() => void saveMeaningMetadata()}
                 >
                   Save Meaning Metadata
@@ -422,8 +414,10 @@ export function HypothesisDetailPage() {
                 {(status) => (
                   <UIButton
                     variant="outline"
-                    aria-pressed={h().status === status}
-                    aria-busy={pending() === `status:${status}`}
+                    aria-pressed={h().status === status ? "true" : "false"}
+                    aria-busy={
+                      pending() === `status:${status}` ? "true" : "false"
+                    }
                     onClick={() => void handleStatusClick(status)}
                   >
                     {status}
@@ -447,8 +441,10 @@ export function HypothesisDetailPage() {
                     {(res) => (
                       <UIButton
                         variant="outline"
-                        aria-pressed={h().resolution === res}
-                        aria-busy={pending() === `resolution:${res}`}
+                        aria-pressed={h().resolution === res ? "true" : "false"}
+                        aria-busy={
+                          pending() === `resolution:${res}` ? "true" : "false"
+                        }
                         onClick={() => void handleResolutionClick(res)}
                       >
                         {res}

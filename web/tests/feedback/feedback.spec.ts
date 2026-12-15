@@ -323,3 +323,130 @@ test("a docket link to audio already rated offers no deferral", async ({
       .getByRole("button", { name: "Defer two weeks" }),
   ).toBeVisible();
 });
+
+const feedPath = "/podcast/fixture/feed.xml";
+const audioPath = "/podcast/fixture/episode.wav";
+
+function makeWave() {
+  const sampleRate = 8000;
+  const samples = sampleRate * 30;
+  const audio = Buffer.alloc(44 + samples * 2);
+  audio.write("RIFF", 0);
+  audio.writeUInt32LE(audio.length - 8, 4);
+  audio.write("WAVEfmt ", 8);
+  audio.writeUInt32LE(16, 16);
+  audio.writeUInt16LE(1, 20);
+  audio.writeUInt16LE(1, 22);
+  audio.writeUInt32LE(sampleRate, 24);
+  audio.writeUInt32LE(sampleRate * 2, 28);
+  audio.writeUInt16LE(2, 32);
+  audio.writeUInt16LE(16, 34);
+  audio.write("data", 36);
+  audio.writeUInt32LE(samples * 2, 40);
+  for (let index = 0; index < samples; index++) {
+    const sample = Math.sin((index * 2 * Math.PI * 220) / sampleRate);
+    audio.writeInt16LE(Math.round(sample * 1000), 44 + index * 2);
+  }
+  return audio;
+}
+
+test("podcast refresh preserves the playing episode and navigation cleans up", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const feedUrl = new URL(feedPath, origin).href;
+  const audioUrl = new URL(audioPath, origin).href;
+  const episode = (id: string, title: string, date: string) => `
+    <item>
+      <guid>${id}</guid>
+      <title>${title}</title>
+      <pubDate>${date}</pubDate>
+      <enclosure url="${audioUrl}" type="audio/wav"/>
+    </item>`;
+  const firstEpisode = episode(
+    "first",
+    "First podcast episode",
+    "Mon, 05 Oct 2026 12:00:00 GMT",
+  );
+  const newEpisode = episode(
+    "new",
+    "New podcast episode",
+    "Mon, 12 Oct 2026 12:00:00 GMT",
+  );
+  let requests = 0;
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  const wave = makeWave();
+  await page.route(audioUrl, (route) =>
+    route.fulfill({ body: wave, contentType: "audio/wav" }),
+  );
+  await page.route(feedUrl, (route) => {
+    requests++;
+    // Leave the last request pending so navigation must abort it.
+    if (requests > 2) return;
+    return route.fulfill({
+      contentType: "application/rss+xml",
+      body: `<rss version="2.0"><channel>${requests > 1 ? newEpisode : ""}${firstEpisode}</channel></rss>`,
+    });
+  });
+
+  await page.goto("/listen?podcast=1");
+  const player = page
+    .locator("audio")
+    .and(page.getByLabel("First podcast episode", { exact: true }));
+  const original = await player.elementHandle();
+  await player.evaluate((element: HTMLAudioElement) => element.play());
+  await expect
+    .poll(() =>
+      player.evaluate((element: HTMLAudioElement) => element.currentTime),
+    )
+    .toBeGreaterThan(0);
+  const refresh = page.getByRole("button", { name: "Refresh episodes" });
+  const beforeRefresh = await player.evaluate(
+    (element: HTMLAudioElement) => element.currentTime,
+  );
+  await refresh.click();
+  await expect(
+    page.getByRole("heading", { name: "New podcast episode" }),
+  ).toBeVisible();
+  expect(
+    await player.evaluate(
+      (element, previous) => element === previous,
+      original,
+    ),
+  ).toBe(true);
+  expect(
+    await player.evaluate((element: HTMLAudioElement) => element.paused),
+  ).toBe(false);
+  await expect
+    .poll(() =>
+      player.evaluate((element: HTMLAudioElement) => element.currentTime),
+    )
+    .toBeGreaterThan(beforeRefresh);
+
+  const inFlight = page.waitForRequest(feedUrl);
+  await refresh.click();
+  const pending = await inFlight;
+  const aborted = page.waitForEvent("requestfailed", {
+    predicate: (request) => request === pending,
+    timeout: 5000,
+  });
+  await fixture(page, "navigateToDocket");
+  await aborted;
+  await expect(
+    page.getByRole("heading", { name: "Docket", level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator(`audio[src="${audioUrl}"]`)).toHaveCount(0);
+  expect(
+    await original.evaluate(
+      (element) =>
+        element instanceof HTMLAudioElement &&
+        element.paused &&
+        !element.isConnected,
+    ),
+  ).toBe(true);
+});

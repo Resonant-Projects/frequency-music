@@ -8,7 +8,7 @@
   align-items: center;
   gap: 0.25rem;
 }
-.app-nav-list > [data-part="item"] {
+.app-nav-list > :is(.app-nav-desktop, .app-nav-mobile) {
   position: relative;
 }
 .app-nav-control {

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/solid-router";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -68,7 +68,7 @@ const bodyPreviewClass = cx(
 const rowWhyClass = cx(helperClass, css({ marginTop: "2" }));
 
 export function RecipesPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Recipes — Frequency Music";
   });
 
@@ -269,7 +269,7 @@ export function RecipesPage() {
             <UIButton
               type="button"
               variant="outline"
-              aria-busy={autoGenerating()}
+              aria-busy={autoGenerating() ? "true" : "false"}
               onClick={runAutoGenerate}
             >
               {autoGenerating() ? "Generating…" : "Auto Generate"}

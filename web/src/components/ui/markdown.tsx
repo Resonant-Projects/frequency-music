@@ -1,6 +1,7 @@
 import type { BlockNode, InlineNode, TableNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
-import { createMemo, For, type JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
 import { css } from "../../../styled-system/css";
 import { focusRingStyle } from "./detail-styles";
 
@@ -158,16 +159,20 @@ const prose = {
   ),
   code: (props: JSX.HTMLAttributes<HTMLElement>) => (
     <code
-      class={css({
-        fontFamily: "mono",
-        fontSize: "sm",
-        bg: "zodiac.gold/8",
-        borderRadius: "sm",
-        px: "1",
-        py: "0.5",
-      })}
-      {...props}
-    />
+      class={[
+        css({
+          fontFamily: "mono",
+          fontSize: "sm",
+          bg: "zodiac.gold/8",
+          borderRadius: "sm",
+          px: "1",
+          py: "0.5",
+        }),
+        props.class,
+      ]}
+    >
+      {props.children}
+    </code>
   ),
   a: (props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a
@@ -239,7 +244,7 @@ function renderBlock(node: BlockNode, tight = false): JSX.Element {
     case "code":
       return (
         <prose.pre>
-          <prose.code classList={{ [`language-${node.lang}`]: !!node.lang }}>
+          <prose.code class={node.lang ? `language-${node.lang}` : undefined}>
             {node.value ? `${node.value}\n` : ""}
           </prose.code>
         </prose.pre>
@@ -302,7 +307,7 @@ function MarkdownTable(props: { node: TableNode }) {
     <div
       role="region"
       aria-label="Scrollable table"
-      tabIndex={0}
+      tabindex={0}
       class={css({
         maxW: "full",
         overflowX: "auto",

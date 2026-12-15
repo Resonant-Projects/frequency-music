@@ -16,9 +16,9 @@ const SpaceNavigation = createContext<{
 export function SpaceNavigationProvider(props: ParentProps) {
   const [pending, select] = createSignal<AtlasNode | null>(null);
   return (
-    <SpaceNavigation.Provider value={{ pending, select }}>
+    <SpaceNavigation value={{ pending, select }}>
       {props.children}
-    </SpaceNavigation.Provider>
+    </SpaceNavigation>
   );
 }
 

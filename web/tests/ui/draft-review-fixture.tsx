@@ -5,7 +5,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/solid-router";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import "../../src/index.css";
 import "../../styled-system/styles.css";
 import "@fontsource/cormorant-garamond/400.css";

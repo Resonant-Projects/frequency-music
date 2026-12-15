@@ -2,16 +2,11 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   RouterProvider,
 } from "@tanstack/solid-router";
-import {
-  type Component,
-  createSignal,
-  lazy,
-  onMount,
-  onCleanup,
-} from "solid-js";
+import { type Component, createSignal, onSettled } from "solid-js";
 import { AppNavigation } from "./components/app-navigation";
 import { AuthGate } from "./components/auth-gate";
 import { parseDraftReviewSearch } from "./lib/draft-review-search";
@@ -28,108 +23,99 @@ import { HypothesesPage } from "./routes/hypotheses";
 import { RecipesPage } from "./routes/recipes";
 import { ThesesPage } from "./routes/theses";
 
-function lazyRoute<T extends Component>(
-  loader: () => Promise<{ default: T }>,
-): T & { preload: () => Promise<void> } {
-  const component = lazy(loader) as unknown as T & {
-    preload: () => Promise<void>;
-  };
-  component.preload = () => loader().then(() => undefined);
-  return component;
-}
-
-const AdminPage = lazyRoute(() =>
-  import("./routes/admin").then((m) => ({ default: m.AdminPage })),
+const AdminPage = lazyRouteComponent(
+  () => import("./routes/admin"),
+  "AdminPage",
 );
 
-const AgentDraftsPage = lazyRoute(() =>
-  import("./routes/agent-drafts").then((m) => ({ default: m.AgentDraftsPage })),
+const AgentDraftsPage = lazyRouteComponent(
+  () => import("./routes/agent-drafts"),
+  "AgentDraftsPage",
 );
 
-const AgentRunDetailPage = lazyRoute(() =>
-  import("./routes/agent-run-detail").then((m) => ({
-    default: m.AgentRunDetailPage,
-  })),
+const AgentRunDetailPage = lazyRouteComponent(
+  () => import("./routes/agent-run-detail"),
+  "AgentRunDetailPage",
 );
 
-const AgentRunsPage = lazyRoute(() =>
-  import("./routes/agent-runs").then((m) => ({ default: m.AgentRunsPage })),
+const AgentRunsPage = lazyRouteComponent(
+  () => import("./routes/agent-runs"),
+  "AgentRunsPage",
 );
 
-const CompositionDetailPage = lazyRoute(() =>
-  import("./routes/composition-detail").then((m) => ({
-    default: m.CompositionDetailPage,
-  })),
+const CompositionDetailPage = lazyRouteComponent(
+  () => import("./routes/composition-detail"),
+  "CompositionDetailPage",
 );
 
-const CorrespondenceDetailPage = lazyRoute(() =>
-  import("./routes/correspondence-detail").then((m) => ({
-    default: m.CorrespondenceDetailPage,
-  })),
+const CorrespondenceDetailPage = lazyRouteComponent(
+  () => import("./routes/correspondence-detail"),
+  "CorrespondenceDetailPage",
 );
 
-const EditorialDetailPage = lazyRoute(() =>
-  import("./routes/editorial-detail").then((m) => ({
-    default: m.EditorialDetailPage,
-  })),
+const EditorialDetailPage = lazyRouteComponent(
+  () => import("./routes/editorial-detail"),
+  "EditorialDetailPage",
 );
 
-const EssaysPage = lazyRoute(() =>
-  import("./routes/essays").then((m) => ({ default: m.EssaysPage })),
+const EssaysPage = lazyRouteComponent(
+  () => import("./routes/essays"),
+  "EssaysPage",
 );
 
-const EssayDetailPage = lazyRoute(() =>
-  import("./routes/essay-detail").then((m) => ({ default: m.EssayDetailPage })),
+const EssayDetailPage = lazyRouteComponent(
+  () => import("./routes/essay-detail"),
+  "EssayDetailPage",
 );
 
-const FeedbackPage = lazyRoute(() =>
-  import("./routes/feedback").then((m) => ({ default: m.FeedbackPage })),
+const FeedbackPage = lazyRouteComponent(
+  () => import("./routes/feedback"),
+  "FeedbackPage",
 );
 
-const IngestPage = lazyRoute(() =>
-  import("./routes/ingest").then((m) => ({ default: m.IngestPage })),
+const IngestPage = lazyRouteComponent(
+  () => import("./routes/ingest"),
+  "IngestPage",
 );
 
-const DocketPage = lazyRoute(() =>
-  import("./routes/docket").then((m) => ({ default: m.DocketPage })),
+const DocketPage = lazyRouteComponent(
+  () => import("./routes/docket"),
+  "DocketPage",
 );
 
-const ListenPage = lazyRoute(() =>
-  import("./routes/listen").then((m) => ({ default: m.ListenPage })),
+const ListenPage = lazyRouteComponent(
+  () => import("./routes/listen"),
+  "ListenPage",
 );
 
-const RecipeDetailPage = lazyRoute(() =>
-  import("./routes/recipe-detail").then((m) => ({
-    default: m.RecipeDetailPage,
-  })),
+const RecipeDetailPage = lazyRouteComponent(
+  () => import("./routes/recipe-detail"),
+  "RecipeDetailPage",
 );
 
-const ThesisDetailPage = lazyRoute(() =>
-  import("./routes/thesis-detail").then((m) => ({
-    default: m.ThesisDetailPage,
-  })),
+const ThesisDetailPage = lazyRouteComponent(
+  () => import("./routes/thesis-detail"),
+  "ThesisDetailPage",
 );
 
-const VocabularyTriagePage = lazyRoute(() =>
-  import("./routes/vocabulary-triage").then((m) => ({
-    default: m.VocabularyTriagePage,
-  })),
+const VocabularyTriagePage = lazyRouteComponent(
+  () => import("./routes/vocabulary-triage"),
+  "VocabularyTriagePage",
 );
 
-const WeeklyTurnsPage = lazyRoute(() =>
-  import("./routes/weekly-turns").then((m) => ({
-    default: m.WeeklyTurnsPage,
-  })),
+const WeeklyTurnsPage = lazyRouteComponent(
+  () => import("./routes/weekly-turns"),
+  "WeeklyTurnsPage",
 );
 
-const WeeklyBriefDetailPage = lazyRoute(() =>
-  import("./routes/weekly-brief-detail").then((m) => ({
-    default: m.WeeklyBriefDetailPage,
-  })),
+const WeeklyBriefDetailPage = lazyRouteComponent(
+  () => import("./routes/weekly-brief-detail"),
+  "WeeklyBriefDetailPage",
 );
 
-const Zodiac3D = lazyRoute(() =>
-  import("./routes/zodiac-3d").then((m) => ({ default: m.Zodiac3D })),
+const Zodiac3D = lazyRouteComponent(
+  () => import("./routes/zodiac-3d"),
+  "Zodiac3D",
 );
 
 // `/` is the 3D home, so warm its 600 kB chunk immediately when that is the
@@ -139,21 +125,29 @@ const Zodiac3D = lazyRoute(() =>
 // when the network blips. Navigating to `/` retries the import and surfaces
 // any real failure there.
 if (typeof window !== "undefined" && window.location.pathname === "/") {
-  void Zodiac3D.preload().catch(() => undefined);
+  void Zodiac3D.preload?.();
 }
 
 const AppShell: Component = () => {
   const [menu, setMenu] = createSignal("");
   let header!: HTMLElement;
-  onMount(() => {
+  onSettled(() => {
+    let frame = 0;
     const observer = new ResizeObserver(() => {
-      document.documentElement.style.setProperty(
-        "--app-header-height",
-        `${header.offsetHeight}px`,
-      );
+      // Writing during delivery can trigger a second resize in WebKit.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        document.documentElement.style.setProperty(
+          "--app-header-height",
+          `${header.offsetHeight}px`,
+        );
+      });
     });
     observer.observe(header);
-    onCleanup(() => observer.disconnect());
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   });
 
   return (

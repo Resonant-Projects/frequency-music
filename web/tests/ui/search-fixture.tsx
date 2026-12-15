@@ -6,7 +6,7 @@ import {
 } from "@tanstack/solid-router";
 import type { ConvexClient } from "convex/browser";
 import { getFunctionName, type FunctionReference } from "convex/server";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { SiteSearch } from "../../src/components/site-search";
 import { ConvexProvider } from "../../src/integrations/convex";
 import { SpaceNavigationProvider } from "../../src/lib/space-navigation";
@@ -20,7 +20,7 @@ const client = {
   setAuth() {},
   onUpdate(reference: FunctionReference<"query">, args: unknown) {
     requests.subscriptions.push({ name: getFunctionName(reference), args });
-    return () => {};
+    return Object.assign(() => {}, { getCurrentValue: () => undefined });
   },
   async query(reference: FunctionReference<"query">, args: unknown) {
     const name = getFunctionName(reference);

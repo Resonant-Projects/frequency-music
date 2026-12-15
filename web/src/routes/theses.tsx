@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -37,7 +37,7 @@ const rowStatementClass = css({
 });
 
 export function ThesesPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Theses — Frequency Music";
   });
 

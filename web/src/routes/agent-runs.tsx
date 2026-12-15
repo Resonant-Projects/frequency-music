@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/solid-router";
 import type { FunctionReturnType } from "convex/server";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { KNOWN_GRAPH_NAMES } from "../../../convex/shared/agentContract";
 import { css, cx } from "../../styled-system/css";
@@ -175,7 +175,7 @@ function isSmokeRun(run: { smokeMode?: boolean; input?: unknown }) {
 }
 
 export function AgentRunsPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Agent Runs — Frequency Music";
   });
 
@@ -210,7 +210,6 @@ export function AgentRunsPage() {
   // rebuilding it, so the focused row button survives.
   const runIds = createMemo(
     () => (runs.data() ?? []).map((run: AgentRun) => run._id),
-    [],
     { equals: sameIds },
   );
   const runsById = createMemo(
@@ -386,7 +385,7 @@ export function AgentRunsPage() {
                           data-testid="agent-run-row"
                           class={runRowTriggerClass}
                           onClick={() => selectRun(run())}
-                          aria-expanded={runId === selectedRunId()}
+                          aria-expanded={`${runId === selectedRunId()}`}
                           aria-controls={DETAILS_CARD_ID}
                         >
                           <div class={runHeaderClass}>
@@ -448,7 +447,7 @@ export function AgentRunsPage() {
             ref={(element) => {
               detailsTitle = element;
             }}
-            tabIndex={-1}
+            tabindex={-1}
             class={cx(sectionTitleClass, focusRingClass)}
           >
             Details On Demand

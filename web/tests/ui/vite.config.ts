@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 const essayIndex = "\0virtual:essay-index";
 const mockConvexFor = /\/(agent-drafts|agent-runs|intent-review-binding)\.tsx$/;

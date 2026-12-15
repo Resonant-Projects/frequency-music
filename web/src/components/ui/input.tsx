@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
-import { css, cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { css } from "../../../styled-system/css";
 
 const inputClass = css({
   bg: "zodiac.glow-inner/45",
@@ -31,5 +31,5 @@ const inputClass = css({
 export type UIInputProps = JSX.InputHTMLAttributes<HTMLInputElement>;
 
 export function UIInput(props: UIInputProps) {
-  return <input {...props} class={cx(inputClass, props.class)} />;
+  return <input {...props} class={[inputClass, props.class]} />;
 }

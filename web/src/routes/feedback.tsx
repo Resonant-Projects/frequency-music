@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -115,7 +115,7 @@ const sessionCardClass = css({
 const preWrapHelperClass = cx(helperClass, css({ whiteSpace: "pre-wrap" }));
 
 export function FeedbackPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Feedback — Frequency Music";
   });
 
@@ -461,7 +461,7 @@ export function FeedbackPage() {
             type="submit"
             variant="solid"
             disabled={saving()}
-            aria-busy={saving()}
+            aria-busy={`${saving()}`}
           >
             Log Session
           </UIButton>

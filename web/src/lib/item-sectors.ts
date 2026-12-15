@@ -151,7 +151,6 @@ export function createConceptSectorLookupNames(
         ? conceptSectorLookupNames(pipelineItemNames(current), limit)
         : [];
     },
-    [],
     { equals: sameIds },
   );
 }
