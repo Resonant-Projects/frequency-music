@@ -10,10 +10,8 @@ import { extractYouTubeVideoId, generateDedupeKey } from "./sourceUtils";
 // HELPERS
 // ============================================================================
 
-/**
- * Fetch with a timeout using AbortController
- */
-async function fetchWithTimeout(
+/** Aborts the request if no response arrives within `timeoutMs`. */
+export async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
   timeoutMs = 30_000,

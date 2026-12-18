@@ -315,7 +315,6 @@ export const seedInitialFeeds = internalMutation({
 
     const results = [];
     for (const feed of feeds) {
-      // Check if already exists
       const existing = await ctx.db
         .query("feeds")
         .withIndex("by_url", (q) => q.eq("url", feed.url))

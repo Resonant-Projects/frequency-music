@@ -87,6 +87,13 @@ export default defineConfig({
       "vitest/prefer-hooks-on-top": "error",
       "vitest/prefer-to-be": "error",
       "vitest/prefer-to-contain": "error",
+      "promise/no-multiple-resolved": "error",
+      // A commented-out test never runs and never fails.
+      "vitest/no-commented-out-tests": "error",
+      // node:test cases bypass Vitest's runner, so CI never reports them.
+      "vitest/no-import-node-test": "error",
+      // Every package is `"type": "module"`; keep first-party code ES modules only.
+      "import/no-commonjs": "error",
     },
     overrides: [
       {
