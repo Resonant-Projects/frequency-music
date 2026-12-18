@@ -8,8 +8,8 @@
         "@ark-ui/solid": "file:vendor/ark-ui-solid-d4c7d42",
         "@clerk/clerk-js": "6.50.4",
         "@park-ui/panda-preset": "^0.43.1",
-        "@resonant-projects/clerk-solidjs": "5.0.0-next.0",
-        "@resonant-projects/convex-solidjs": "2.0.0-rc.1",
+        "@resonant-projects/clerk-solidjs": "5.0.0",
+        "@resonant-projects/convex-solidjs": "2.0.0",
         "@solidjs/web": "2.0.5",
         "@tanstack/markdown": "1.2.2",
         "@tanstack/solid-router": "2.0.0-rc.12",
@@ -334,9 +334,9 @@
 
     "@polka/url": ["@polka/url@1.0.0-next.29", "", {}, "sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww=="],
 
-    "@resonant-projects/clerk-solidjs": ["@resonant-projects/clerk-solidjs@5.0.0-next.0", "", { "dependencies": { "@clerk/backend": "^3.39.0", "@clerk/shared": "^4.53.3", "@solid-primitives/jsx-tokenizer": "^3.0.0", "@tanstack/query-core": "^5.108.7", "csstype": "^3.2.4" }, "peerDependencies": { "@solidjs/router": "^2.0.0", "@solidjs/web": "^2.0.5", "solid-js": "^2.0.5" }, "optionalPeers": ["@solidjs/router"] }, "sha512-HhAv95rlbKsQMyMtKkb0ERyihSjYqgRTXuWvmm2YX0U4Gx6CpOh4ly7+wJ9MMqtVBmNWNVHE69ZuK00gr/Y03g=="],
+    "@resonant-projects/clerk-solidjs": ["@resonant-projects/clerk-solidjs@5.0.0", "", { "dependencies": { "@clerk/backend": "^3.39.0", "@clerk/shared": "^4.53.3", "@solid-primitives/jsx-tokenizer": "^3.0.0", "@tanstack/query-core": "^5.108.7", "csstype": "^3.2.4" }, "peerDependencies": { "@solidjs/router": "^2.0.0", "@solidjs/web": "^2.0.5", "solid-js": "^2.0.5" }, "optionalPeers": ["@solidjs/router"] }, "sha512-/wJR2P0OxvJ3ICJmkJPXED+qnig+pMypOwdMMdAVabdvAf4pGPM6YUK3dDBHcusNtERSA4cH1EF590Z5QHFF2g=="],
 
-    "@resonant-projects/convex-solidjs": ["@resonant-projects/convex-solidjs@2.0.0-rc.1", "", { "peerDependencies": { "@resonant-projects/clerk-solidjs": "^5.0.0-next.0", "@solidjs/router": "^2.0.1", "@solidjs/web": "^2.0.5", "@workos-inc/authkit-js": "^0.20.2", "convex": ">=1.46.0", "solid-js": "^2.0.5" }, "optionalPeers": ["@resonant-projects/clerk-solidjs", "@solidjs/router", "@workos-inc/authkit-js"] }, "sha512-Tt98IU0hPocnOm71yKuDSNA7YrZeeWnHQ3v884lvM+48O/VIzjKxyIjvs9VfX2kizpgx1Y9bMncbI5PHMTKSYw=="],
+    "@resonant-projects/convex-solidjs": ["@resonant-projects/convex-solidjs@2.0.0", "", { "peerDependencies": { "@resonant-projects/clerk-solidjs": "^5.0.0", "@solidjs/router": "^2.0.1", "@solidjs/web": "^2.0.5", "@workos-inc/authkit-js": "^0.20.2", "convex": ">=1.46.0", "solid-js": "^2.0.5" }, "optionalPeers": ["@resonant-projects/clerk-solidjs", "@solidjs/router", "@workos-inc/authkit-js"] }, "sha512-ZIDa513C/2Ro8wRrYm/QQMSXeY6gvA1XMA/zrJhofeWG4oYdz69qipUEZV6pxbBGEwDTt9sTojwbPXJEKZYB1A=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.2.7", "", { "os": "android", "cpu": "arm" }, "sha512-EypzgnYCwyVY4NDHKzGmNJT5b+XaQEBniHxsMdeIQLB/tcCzZnhqrzHpZFbX9iaxx+5RiB8caATBtfvZP7zVxQ=="],
 
