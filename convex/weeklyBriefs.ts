@@ -811,7 +811,6 @@ export async function generateBriefCore(
     .filter((entry) => entry.createdAt > cutoff)
     .slice(0, 8);
 
-  // Format for prompt
   const hypothesesText = recentHypotheses
     .map(
       (h: Doc<"hypotheses">, i: number) =>

@@ -131,7 +131,6 @@ async function main() {
 
   console.log(`Processing ${allSources.length} sources...`);
 
-  // Build bibliography entries
   const bibEntries: BibEntry[] = allSources.map((s: any) => ({
     id: s._id,
     title: s.title || "Untitled",
