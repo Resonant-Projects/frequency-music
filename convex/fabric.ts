@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { requireAuth } from "./auth";
+import { fetchWithTimeout } from "./ingest";
 import { effectiveText } from "./sourceTextStore";
 
 // ============================================================================
@@ -48,23 +49,6 @@ interface SupadataTranscriptSegment {
 interface SupadataResponse {
   content?: string;
   transcript?: SupadataTranscriptSegment[];
-}
-
-/**
- * Fetch with a timeout using AbortController
- */
-async function fetchWithTimeout(
-  url: string,
-  options: RequestInit = {},
-  timeoutMs = 30_000,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 /**
