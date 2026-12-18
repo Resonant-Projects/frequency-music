@@ -72,7 +72,6 @@ export const searchConcepts = query({
   handler: async (ctx, args) => {
     const limit = args.limit ?? 20;
 
-    // Use search index
     const results = await ctx.db
       .query("concepts")
       .withSearchIndex("search_concepts", (q) =>
@@ -169,7 +168,6 @@ export const upsertConcept = internalMutation({
       });
       return existing._id;
     }
-    // Create new
     const conceptId = await ctx.db.insert("concepts", {
       name: normalized,
       displayName: args.displayName ?? args.name,
@@ -273,7 +271,6 @@ export const getRelatedSources = query({
   handler: async (ctx, args) => {
     const limit = args.limit ?? 10;
 
-    // Get direct relationships
     const directEdges = await ctx.db
       .query("edges")
       .withIndex("by_from", (q) =>
@@ -311,7 +308,6 @@ export const getRelatedSources = query({
       relatedViaConceptsEdges.push(...otherSources);
     }
 
-    // Combine and dedupe
     const allEdges = [...directEdges, ...relatedViaConceptsEdges];
     const seen = new Set<string>();
     const unique = allEdges.filter((e) => {
@@ -347,7 +343,6 @@ export const getConceptsFor = query({
       .filter((q) => q.eq(q.field("toType"), "concept"))
       .collect();
 
-    // Fetch concept details
     const concepts = await Promise.all(
       edges.map(async (edge) => {
         const concept = await ctx.db
@@ -475,7 +470,6 @@ export const createEdge = internalMutation({
       .first();
 
     if (existing) {
-      // Update weight if provided
       if (args.weight !== undefined) {
         await ctx.db.patch(existing._id, { weight: args.weight });
       }
@@ -754,7 +748,6 @@ export const linkHypothesisConcepts = internalAction({
     const conceptIds: Id<"concepts">[] = [];
 
     for (const concept of concepts) {
-      // Upsert the concept
       const conceptId: Id<"concepts"> = await ctx.runMutation(
         internal.graph.upsertConcept,
         {
@@ -893,7 +886,6 @@ export const getConceptsForDomain = query({
       ),
     );
 
-    // Deduplicate
     const seen = new Set<string>();
     const results: (typeof conceptLists)[0] = [];
     for (const list of conceptLists) {

@@ -262,7 +262,6 @@ export const fullPipelineWorkflow = workflowManager.define({
         );
 
         if (result.hypothesisId) {
-          // Generate recipe
           await ctx.runAction(
             api.recipes.generateFromHypothesis,
             {

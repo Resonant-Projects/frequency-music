@@ -344,7 +344,6 @@ export const create = mutation({
     const identity = await requireAuth(ctx, args);
     const now = Date.now();
 
-    // Check for duplicate
     const existing = await ctx.db
       .query("sources")
       .withIndex("by_dedupeKey", (q) => q.eq("dedupeKey", createArgs.dedupeKey))

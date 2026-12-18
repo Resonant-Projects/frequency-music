@@ -143,7 +143,6 @@ export const get = query({
     const hypothesis = await ctx.db.get("hypotheses", args.id);
     if (!hypothesis) return null;
 
-    // Fetch linked sources
     const sources = await Promise.all(
       hypothesis.sourceIds.map((id) => ctx.db.get("sources", id)),
     );

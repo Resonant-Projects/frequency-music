@@ -72,7 +72,6 @@ async function main() {
     }
   }
 
-  // Find URL dupes
   const urlDupes = [...byUrl.entries()].filter(
     ([_, sources]) => sources.length > 1,
   );
