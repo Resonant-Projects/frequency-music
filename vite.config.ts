@@ -92,7 +92,7 @@ export default defineConfig({
       "vitest/no-commented-out-tests": "error",
       // node:test cases bypass Vitest's runner, so CI never reports them.
       "vitest/no-import-node-test": "error",
-      // Convex and Vite bundle ES modules only.
+      // Every package is `"type": "module"`; keep first-party code ES modules only.
       "import/no-commonjs": "error",
     },
     overrides: [
