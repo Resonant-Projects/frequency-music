@@ -74,12 +74,5 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "ws": "^8.23.0",
     "convex-helpers": "0.1.136"
-  },
-  "devEngines": {
-    "packageManager": {
-      "name": "bun",
-      "version": "1.4.2",
-      "onFail": "download"
-    }
   }
 }

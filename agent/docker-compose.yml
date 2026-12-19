@@ -5,7 +5,7 @@ services:
       context: ..
       dockerfile: agent/Dockerfile
     restart: unless-stopped
-    command: ["bun", "run", "worker"]
+    # No command: the image CMD runs the worker under Bun.
     env_file:
       - .env
     # Persistent Codex subscription auth. Seed auth.json ONCE (see

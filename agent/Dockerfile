@@ -1,22 +1,36 @@
-# Always-on agent image. The worker runs under `tsx` (Node + esbuild loader),
-# which strips TypeScript and resolves the worker's `.js`-specifier -> `.ts`
-# source imports. Bun and the LangGraph development CLI stay in the dependency
-# stage; the runtime receives production node_modules only.
+# Always-on agent image. The worker runs its TypeScript source directly under
+# Bun, which also resolves the worker's `.js`-specifier -> `.ts` imports. Node
+# stays in the runtime for the bgutil sidecar, the Codex CLI and yt-dlp's JS
+# runtime, and `tsx` stays installed so an earlier digest's
+# `node_modules/.bin/tsx src/worker/runner.ts` command still works. The
+# LangGraph development CLI stays in the dependency stage; the runtime receives
+# production node_modules only.
 ARG BUILD_NODE_IMAGE=node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 ARG RUNTIME_NODE_IMAGE=node:26.13.1-alpine3.23@sha256:39d8c143e60e99ae98f014bebea1e72fc96d3c9bdf9504bc3a27af5c05bfa39f
 
 FROM ${BUILD_NODE_IMAGE} AS dependencies
 WORKDIR /app/agent
 
-ARG BUN_VERSION=1.4.2
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ENV BUN_INSTALL=/usr/local
-ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates unzip patch \
-    && curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION}" \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Bun is not pinned: every build uses the latest release, so image builds are
+# not reproducible across Bun releases. BuildKit re-fetches an ADD URL on each
+# build, so a new release changes this checksum list and rebuilds the layers
+# below instead of reusing a cached older Bun. The baseline builds need no
+# AVX2; the musl one runs the worker in the Alpine runtime stage.
+ADD https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt /tmp/bun/SHASUMS256.txt
+RUN cd /tmp/bun \
+    && for asset in bun-linux-x64-baseline bun-linux-x64-musl-baseline; do \
+         curl -fsSLO "https://github.com/oven-sh/bun/releases/latest/download/${asset}.zip" \
+         && grep " ${asset}.zip\$" SHASUMS256.txt | sha256sum -c - \
+         && unzip -q "${asset}.zip"; \
+       done \
+    && install -m 0755 bun-linux-x64-baseline/bun /usr/local/bin/bun \
+    && echo "Bun $(bun --version)"
 
 COPY agent/package.json agent/bun.lock ./
 COPY agent/patches ./patches
@@ -62,7 +76,7 @@ WORKDIR /app/agent
 
 # Keep the patched minimum while Alpine rotates security releases.
 RUN apk add --no-cache --update-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
-    'busybox>=1.37.0-r31' 'ssl_client>=1.37.0-r31' 'libexpat>=2.10.0-r0' \
+    'busybox>=1.37.0-r34' 'ssl_client>=1.37.0-r34' 'libexpat>=2.10.0-r0' \
     'zlib>=1.4-r0'
 
 ARG CODEX_CLI_VERSION=0.146.0
@@ -88,7 +102,8 @@ RUN npm install -g "@openai/codex@${CODEX_CLI_VERSION}" \
 COPY --from=dependencies /tmp/yt-dlp /usr/local/bin/yt-dlp
 COPY --from=dependencies /tmp/yt-dlp-plugins /opt/yt-dlp/plugins
 COPY --from=dependencies /tmp/bgutil-server /opt/bgutil-server
-RUN yt-dlp --version
+COPY --from=dependencies /tmp/bun/bun-linux-x64-musl-baseline/bun /usr/local/bin/bun
+RUN yt-dlp --version && echo "Bun $(bun --version)"
 ENV YTDLP_PATH=/usr/local/bin/yt-dlp
 ENV YTDLP_PLUGIN_DIRS=/opt/yt-dlp/plugins
 
@@ -111,6 +126,7 @@ RUN ln -s /app/agent/node_modules /app/node_modules
 USER agent
 EXPOSE 2024
 
-# Default to the always-on worker, run under tsx. The LangGraph Studio dev
-# server is opt-in via the `dev` compose profile.
-CMD ["node_modules/.bin/tsx", "src/worker/runner.ts"]
+# Default to the always-on worker, run under Bun. Environment comes only from
+# the container, as it did under tsx: no .env file is auto-loaded. The
+# LangGraph Studio dev server is opt-in via the `dev` compose profile.
+CMD ["bun", "--no-env-file", "src/worker/runner.ts"]
