@@ -35,11 +35,6 @@
       "separateMajorMinor": false
     },
     {
-      "description": "Bun runtime upgrades must also update CI and Dockerfile pins.",
-      "matchPackageNames": ["bun"],
-      "enabled": false
-    },
-    {
       "description": "Preserve digest-pinned Docker base images.",
       "matchManagers": ["dockerfile"],
       "pinDigests": true

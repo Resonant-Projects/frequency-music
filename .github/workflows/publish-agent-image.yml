@@ -67,8 +67,6 @@ jobs:
           fi
           printf 'source_sha=%s\nimage_name=%s\n' "$source_sha" "${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.2
       - name: Audit production dependencies
         working-directory: agent
         run: bun audit --prod
@@ -103,7 +101,7 @@ jobs:
           printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           printf '{"source_sha":"%s","image_name":"%s","digest":"%s"}\n' '${{ steps.metadata.outputs.source_sha }}' '${{ steps.metadata.outputs.image_name }}' "$digest" > "$RUNNER_TEMP/agent-artifact.json"
       - name: Smoke-test exact artifact
-        run: docker run --rm --entrypoint /bin/sh frequency-agent:smoke -ec 'command -v node; command -v codex; ! command -v npm; test ! -d /usr/local/lib/node_modules/npm; test ! -e node_modules/@typescript/typescript-linux-x64; node_modules/.bin/tsx --version; codex --version'
+        run: docker run --rm --entrypoint /bin/sh frequency-agent:smoke -ec 'command -v node; command -v codex; ! command -v npm; test ! -d /usr/local/lib/node_modules/npm; test ! -e node_modules/@typescript/typescript-linux-x64; node_modules/.bin/tsx --version; bun --version; codex --version'
       - name: Extract exact OCI artifact for Trivy
         run: |
           set -euo pipefail

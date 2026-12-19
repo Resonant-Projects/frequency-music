@@ -132,9 +132,11 @@ and pass all six real-render tests with zero skips. See
   and two PRs per hour, and refreshes lockfiles on Monday between 3am and 6am
   America/New_York. Convex dependencies and Vite Plus packages have dedicated
   groups. Docker images retain their digest pins.
-- Bun runtime upgrades remain manual. Update the package-manager declarations
-  in all four packages, `bun-version` in GitHub workflows, and `BUN_VERSION` in
-  both Dockerfiles together. Refresh all four lockfiles and run `vp run verify`.
+- Bun is not pinned. Workflows use the runner image's Bun when it is at least
+  1.5.0 and otherwise install the latest release with `setup-bun`; `vp`
+  detects Bun from each package's `bun.lock`. The agent and media Dockerfiles
+  install the latest release at build time and print its version, so image
+  builds are not reproducible across Bun releases.
 - Dependabot continues to own GitHub Actions updates in
   [`.github/dependabot.yml`](./.github/dependabot.yml). Renovate's enabled managers
   exclude GitHub Actions to avoid duplicate PRs. `scripts/archive/` is excluded

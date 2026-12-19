@@ -8,15 +8,23 @@ ARG NODE_IMAGE=node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65
 FROM ${NODE_IMAGE} AS dependencies
 WORKDIR /app/media
 
-ARG BUN_VERSION=1.4.2
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ENV BUN_INSTALL=/usr/local
-ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates unzip \
-    && curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION}" \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Bun is not pinned: every build uses the latest release, so image builds are
+# not reproducible across Bun releases. BuildKit re-fetches an ADD URL on each
+# build, so a new release changes this checksum list and rebuilds the layers
+# below instead of reusing a cached older Bun.
+ADD https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt /tmp/bun/SHASUMS256.txt
+RUN cd /tmp/bun \
+    && curl -fsSLO https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64-baseline.zip \
+    && grep ' bun-linux-x64-baseline.zip$' SHASUMS256.txt | sha256sum -c - \
+    && unzip -q bun-linux-x64-baseline.zip \
+    && install -m 0755 bun-linux-x64-baseline/bun /usr/local/bin/bun \
+    && echo "Bun $(bun --version)"
 
 COPY media/package.json media/bun.lock ./
 RUN bun install --frozen-lockfile --production --omit=peer
