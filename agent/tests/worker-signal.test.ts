@@ -35,11 +35,12 @@ function waitForMessage(child: ChildProcess, type: WorkerMessage["type"]) {
 }
 
 // The image runs the worker under Bun; the Node case keeps a tsx rollback
-// honest. Bun reports its own absolute path because the child gets no PATH.
+// honest. Bun reports its own absolute path because the child gets no PATH,
+// and --no-env-file stops it loading a local .env, as in the image.
 function bunExecPath(): string {
   const result = spawnSync(
     "bun",
-    ["--eval", "process.stdout.write(process.execPath)"],
+    ["--no-env-file", "--eval", "process.stdout.write(process.execPath)"],
     {
       encoding: "utf8",
     },
@@ -57,7 +58,7 @@ const RUNTIMES = [
     command: () => process.execPath,
     args: ["--input-type=module", "--eval"],
   },
-  { name: "Bun", command: bunExecPath, args: ["--eval"] },
+  { name: "Bun", command: bunExecPath, args: ["--no-env-file", "--eval"] },
 ];
 
 describe("worker operating-system signal drain", () => {
