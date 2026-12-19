@@ -1,6 +1,7 @@
+import { Markdown } from "../components/ui/markdown";
 import { TargetAudio } from "../components/target-audio";
 import { Link, useParams } from "@tanstack/solid-router";
-import { createEffect, For, onMount, Show } from "solid-js";
+import { createEffect, For, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCellClass } from "../components/entity-card";
@@ -11,7 +12,6 @@ import {
   DateTime,
   detailTitleClass,
   goldDivider,
-  Markdown,
   metaLine,
   pageClass,
   proseClass,
@@ -136,14 +136,12 @@ export function RecipeDetailPage() {
   }));
   const recipe = recipeQuery.data;
 
-  onMount(() => {
-    document.title = "Recipe — Frequency Music";
-  });
-
-  createEffect(() => {
-    const r = recipe();
-    if (r) document.title = `${r.title} — Frequency Music`;
-  });
+  createEffect(
+    () => recipe()?.title ?? "Recipe",
+    (title) => {
+      document.title = `${title} — Frequency Music`;
+    },
+  );
 
   const load = describeLoad(recipeQuery, "recipe");
 

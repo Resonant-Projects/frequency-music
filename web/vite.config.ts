@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import {
   compareEssays,
   parseEssay,
@@ -64,8 +64,8 @@ function essayIndexPlugin() {
 export default defineConfig({
   fmt: {},
   lint: { options: { typeAware: true, typeCheck: true } },
+  // An explicit Node environment selects Solid's server runtime and disables effects.
   test: {
-    environment: "node",
     include: ["{src,tests}/**/*.test.{ts,tsx}"],
   },
   plugins: [solid(), essayIndexPlugin()],

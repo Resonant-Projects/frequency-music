@@ -9,9 +9,9 @@ import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { createMemo, createSignal } from "solid-js";
 import { stableStringify } from "../../../convex/shared/stableHash";
-import type { QueryStatus } from "../../src/integrations/convex/query";
+import type { QueryStatus } from "../../src/integrations/convex/status";
 export { describeError } from "../../src/integrations/convex/errors";
-export { describeLoad } from "../../src/integrations/convex/query";
+export { describeLoad } from "../../src/integrations/convex/status";
 
 export type FixtureState = "ready" | "loading" | "error" | "empty";
 // "lost": the server commits the rating, then the response never arrives.
@@ -141,7 +141,12 @@ export function createQueryWithStatus<Q extends FunctionReference<"query">>(
     )
       value = [];
     else if (name === "podcast:subscription")
-      value = { configured: false, reason: "missing_token" };
+      value = new URLSearchParams(window.location.search).has("podcast")
+        ? {
+            configured: true,
+            feedUrl: `${window.location.origin}/podcast/fixture/feed.xml`,
+          }
+        : { configured: false, reason: "missing_token" };
     else if (name === "settings:houseVoice") value = { voiceId: "inworld-max" };
     else if (name === "audioFeedback:queue")
       value =

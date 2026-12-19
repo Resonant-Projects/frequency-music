@@ -141,6 +141,7 @@ jobs:
         run: |
           vpx playwright test -c tests/auth/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/auth
           vpx playwright test -c playwright.ui.config.ts --workers=1 --trace=retain-on-failure --output=test-results/review
+          vpx playwright test -c tests/markdown/playwright.config.ts --project chromium --workers=1 --trace=retain-on-failure --output=test-results/markdown
           vpx playwright test -c tests/listen/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/listen
           vpx playwright test -c tests/feedback/playwright.config.ts feedback.spec.ts --workers=1 --trace=retain-on-failure --output=test-results/feedback
       - name: Upload failed browser traces

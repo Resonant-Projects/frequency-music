@@ -1,5 +1,5 @@
-import { createSignal } from "solid-js";
-import { render } from "solid-js/web";
+import { createSignal, flush } from "solid-js";
+import { render } from "@solidjs/web";
 import { Markdown } from "../../src/components/ui/markdown";
 import "../../src/index.css";
 import "../../styled-system/styles.css";
@@ -16,4 +16,6 @@ const [content, setContent] = createSignal("");
 const mount = document.getElementById("markdown");
 if (!mount) throw new Error("Missing Markdown fixture mount");
 render(() => <Markdown content={content()} />, mount);
-window.setMarkdown = setContent;
+window.setMarkdown = (value) => {
+  flush(() => setContent(value));
+};

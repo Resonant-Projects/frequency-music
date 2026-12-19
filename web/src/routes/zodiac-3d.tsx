@@ -6,11 +6,8 @@ import {
   mapArray,
   createSignal,
   For,
-  on,
-  onCleanup,
-  onMount,
+  onSettled,
   Show,
-  untrack,
 } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
@@ -133,10 +130,10 @@ export function Zodiac3D() {
   );
   // Keep the last result while a refreshed item list re-subscribes, so items
   // do not drop to their keyword fallback sector between results.
-  const conceptSectors = createMemo<ConceptSectors>((previous) => {
+  const conceptSectors = createMemo<ConceptSectors>((previous = new Map()) => {
     const rows = conceptSectorsQ.data();
     return rows ? new Map(rows.map((row) => [row.name, row.sector])) : previous;
-  }, new Map());
+  });
   const [selected, setSelected] = createSignal<AtlasNode | null>(null);
   const [history, setHistory] = createSignal<AtlasNode[]>([]);
   const navigation = useSpaceNavigation();
@@ -178,35 +175,30 @@ export function Zodiac3D() {
   const [discoveredEdges, setDiscoveredEdges] = createSignal<AtlasEdge[]>([]);
   const auth = useClerkAuthSnapshot();
   createEffect(
-    on(
-      () => auth().userId,
-      () => {
-        setDiscovered([]);
-        setDiscoveredEdges([]);
-        setHistory([]);
-        setSelected(null);
-      },
-      { defer: true },
-    ),
+    () => auth().userId,
+    () => {
+      setDiscovered([]);
+      setDiscoveredEdges([]);
+      setHistory([]);
+      setSelected(null);
+    },
+    { defer: true },
   );
-  const currentDiscoveries = createMemo(() => {
-    const detail = detailQ.data();
-    const relations = relationsQ.data();
-    // Selection can change before the query effects clear the previous result.
-    // Only query updates may add discoveries to the currently selected node.
-    const node = untrack(selected);
-    if (!node) return;
-    const update = atlasDiscoveries(node, detail, relations);
-    return update && { node, ...update };
-  });
-  createEffect(() => {
-    const update = currentDiscoveries();
-    if (!update) return;
-    setDiscovered((previous) => mergeDiscoveredNodes(previous, update.nodes));
-    setDiscoveredEdges((previous) =>
-      refreshAtlasEdges(previous, update.node, update.edges),
-    );
-  });
+  createEffect(
+    () => [detailQ.data(), relationsQ.data()] as const,
+    ([detail, relations]) => {
+      // Selection can change before the query effects clear the previous result.
+      // Only query updates may add discoveries to the currently selected node.
+      const node = selected();
+      if (!node) return;
+      const update = atlasDiscoveries(node, detail, relations);
+      if (!update) return;
+      setDiscovered((previous) => mergeDiscoveredNodes(previous, update.nodes));
+      setDiscoveredEdges((previous) =>
+        refreshAtlasEdges(previous, node, update.edges),
+      );
+    },
+  );
   const lookups = mapArray(
     () => {
       const sampled = new Map(baseGraph().nodes.map((node) => [node.id, node]));
@@ -340,7 +332,7 @@ export function Zodiac3D() {
     setRotating(next);
     scene?.rotate(next);
   }
-  onMount(() => {
+  onSettled(() => {
     document.title = "Knowledge atlas · Frequency Music";
     const clearOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented)
@@ -365,38 +357,42 @@ export function Zodiac3D() {
       console.error("Knowledge atlas renderer unavailable", error);
       setUnavailable(true);
     }
-    onCleanup(() => {
+    return () => {
       window.removeEventListener("keydown", clearOnEscape);
       cancelAnimationFrame(revealFrame);
       stopMotion();
       scene?.dispose();
-    });
+    };
   });
-  createEffect(() => {
-    if (ready()) scene?.update(graph());
-  });
-  createEffect(() => {
-    if (ready())
-      scene?.state({
+  createEffect(
+    () => ready() && graph(),
+    (value) => {
+      if (value) scene?.update(value);
+    },
+  );
+  createEffect(
+    () =>
+      ready() && {
         selected: selected()?.id ?? null,
         layers: layers(),
         connections: connections(),
         query: "",
-      });
-  });
-  createEffect(() => {
-    if (ready()) scene?.enabled(!unavailable());
-  });
+      },
+    (value) => {
+      if (value) scene?.state(value);
+    },
+  );
+  createEffect(
+    () => ready() && !unavailable(),
+    (enabled) => scene?.enabled(enabled),
+  );
 
-  createEffect(() => {
-    const node = navigation.pending();
+  createEffect(navigation.pending, (node) => {
     if (!node) return;
-    untrack(() => {
-      setDiscovered((nodes) => mergeDiscoveredNodes(nodes, [node]));
-      setLayers((previous) => new Set([...previous, node.kind]));
-      select(node);
-      navigation.select(null);
-    });
+    setDiscovered((nodes) => mergeDiscoveredNodes(nodes, [node]));
+    setLayers((previous) => new Set([...previous, node.kind]));
+    select(node);
+    navigation.select(null);
   });
 
   return (
@@ -412,10 +408,7 @@ export function Zodiac3D() {
     >
       <div class="atlas-workbench">
         <section class="atlas-map" aria-label="Knowledge space">
-          <div
-            class="atlas-stage"
-            classList={{ "is-unavailable": unavailable() }}
-          >
+          <div class={{ "atlas-stage": true, "is-unavailable": unavailable() }}>
             <canvas
               ref={(element) => {
                 canvas = element;
@@ -424,14 +417,14 @@ export function Zodiac3D() {
               role="img"
               tabindex="0"
               aria-label="3D knowledge atlas. Drag to orbit, scroll to zoom. Use the top-bar search for keyboard access."
-              aria-hidden={unavailable()}
+              aria-hidden={unavailable() ? "true" : "false"}
             />
             <div
               ref={(element) => {
                 labels = element;
               }}
               class="atlas-labels"
-              aria-hidden={unavailable()}
+              aria-hidden={unavailable() ? "true" : "false"}
             />
             <Show when={unavailable()}>
               <div class="atlas-unavailable" role="status">
@@ -484,10 +477,11 @@ export function Zodiac3D() {
                 </button>
                 <button
                   type="button"
-                  aria-pressed={flat()}
+                  aria-pressed={flat() ? "true" : "false"}
                   onClick={() => {
-                    setFlat(!flat());
-                    scene?.reset(flat());
+                    const next = !flat();
+                    setFlat(next);
+                    scene?.reset(next);
                   }}
                 >
                   Top view
@@ -495,7 +489,7 @@ export function Zodiac3D() {
                 <button
                   type="button"
                   disabled={reduced()}
-                  aria-pressed={rotating()}
+                  aria-pressed={rotating() ? "true" : "false"}
                   onClick={toggleRotation}
                 >
                   {rotating() ? "Pause rotation" : "Rotate"}
@@ -513,7 +507,7 @@ export function Zodiac3D() {
               {(kind) => (
                 <button
                   type="button"
-                  aria-pressed={layers().has(kind)}
+                  aria-pressed={layers().has(kind) ? "true" : "false"}
                   onClick={() => toggleLayer(kind)}
                 >
                   <AtlasMark kind={kind} />
@@ -524,7 +518,7 @@ export function Zodiac3D() {
             <button
               type="button"
               class="atlas-connections-toggle"
-              aria-pressed={connections()}
+              aria-pressed={connections() ? "true" : "false"}
               onClick={() => setConnections(!connections())}
             >
               Connections {connections() ? "on" : "off"}
@@ -535,10 +529,9 @@ export function Zodiac3D() {
           ref={(element) => {
             inspector = element;
           }}
-          class="atlas-inspector"
-          classList={{ "is-open": drawerOpen() }}
+          class={{ "atlas-inspector": true, "is-open": drawerOpen() }}
           inert={!drawerOpen()}
-          aria-hidden={!drawerOpen()}
+          aria-hidden={drawerOpen() ? "false" : "true"}
           aria-label="Connection inspector"
         >
           <Show when={selected()}>

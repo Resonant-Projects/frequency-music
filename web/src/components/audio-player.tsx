@@ -1,11 +1,5 @@
-import {
-  createSignal,
-  createUniqueId,
-  onCleanup,
-  onMount,
-  Show,
-} from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { dynamic } from "@solidjs/web";
+import { createSignal, createUniqueId, onSettled, Show } from "solid-js";
 import { css, cx } from "../../styled-system/css";
 import { focusRingClass, UINotice } from "./ui";
 
@@ -52,21 +46,24 @@ export function AudioPlayer(props: {
   const fallbackId = createUniqueId();
   const headingId = () => props.headingId ?? `audio-${fallbackId}`;
   const titleId = () => `${headingId()}-title`;
+  const Heading = dynamic(() => `h${props.headingLevel ?? 3}` as const);
   let audio: HTMLAudioElement | undefined;
 
-  onMount(() => {
-    if (audio) players.add(audio);
-    onCleanup(() => {
-      if (audio) players.delete(audio);
-    });
+  onSettled(() => {
+    const element = audio;
+    if (!element) return;
+    players.add(element);
+    return () => {
+      if (!element.paused) element.pause();
+      players.delete(element);
+    };
   });
 
   return (
     <div class={wrap}>
-      <Dynamic
-        component={`h${props.headingLevel ?? 3}`}
+      <Heading
         id={headingId()}
-        tabIndex={-1}
+        tabindex={-1}
         class={cx(labelClass, focusRingClass)}
       >
         <span id={titleId()}>{props.label}</span>
@@ -75,7 +72,7 @@ export function AudioPlayer(props: {
             {formatDuration(props.durationSecs ?? 0)}
           </span>
         </Show>
-      </Dynamic>
+      </Heading>
       {/* biome-ignore lint/a11y/useMediaCaption: spoken-word takes have no caption track */}
       <audio
         ref={(el) => {

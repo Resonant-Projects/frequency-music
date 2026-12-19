@@ -2,12 +2,11 @@ import { useLocation } from "@tanstack/solid-router";
 import {
   createEffect,
   createSignal,
+  flush,
   lazy,
-  on,
-  onCleanup,
-  onMount,
+  Loading,
+  onSettled,
   Show,
-  Suspense,
 } from "solid-js";
 import { COLORS } from "../lib/zodiac-data";
 import "./site-search.css";
@@ -28,7 +27,7 @@ export function SiteSearch(props: {
   let input: HTMLInputElement | undefined;
 
   function close() {
-    if (!open()) return;
+    if (!dialog.open) return;
     dialog.close();
     setOpen(false);
     setQuery("");
@@ -39,12 +38,12 @@ export function SiteSearch(props: {
   }
   function show() {
     props.onOpen();
-    setOpen(true);
+    flush(() => setOpen(true));
     dialog.showModal();
     input?.focus();
   }
-  createEffect(on(() => location().pathname, close));
-  onMount(() => {
+  createEffect(() => location().pathname, close);
+  onSettled(() => {
     setShortcutLabel(
       /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘ K" : "Ctrl K",
     );
@@ -67,7 +66,7 @@ export function SiteSearch(props: {
       }
     };
     window.addEventListener("keydown", shortcut, true);
-    onCleanup(() => window.removeEventListener("keydown", shortcut, true));
+    return () => window.removeEventListener("keydown", shortcut, true);
   });
 
   function navigateResults(event: KeyboardEvent) {
@@ -105,7 +104,7 @@ export function SiteSearch(props: {
         class="site-search-trigger"
         aria-label="Search Frequency"
         aria-haspopup="dialog"
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
         aria-controls="site-search-panel"
         aria-keyshortcuts="Meta+k Control+k"
         onClick={show}
@@ -174,7 +173,7 @@ export function SiteSearch(props: {
               Esc
             </button>
           </div>
-          <Suspense
+          <Loading
             fallback={
               <p class="site-search-message" role="status">
                 Loading search…
@@ -188,7 +187,7 @@ export function SiteSearch(props: {
               onHighlight={setActiveId}
               onSelect={close}
             />
-          </Suspense>
+          </Loading>
           <div class="site-search-help" id="site-search-help">
             <span>
               <kbd>↑ ↓</kbd> Navigate

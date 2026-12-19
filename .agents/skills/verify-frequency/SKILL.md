@@ -193,8 +193,9 @@ passed 3/3 after that install.
 The old feedback-fixture `createAction` import failure was repaired by
 [PR #188](https://github.com/Resonant-Projects/frequency-music/pull/188), merged
 2026-10-22. All 13 feedback/Docket behavior tests pass at the current checkpoint.
-The auth suite's four tests use fake Clerk/Convex adapters; they prove token and
-AuthGate behavior, not database writer roles. The optional `screenshots.spec.ts` uses
+The auth suite runs the Clerk SDK and Convex adapter with a fake Clerk client
+and Convex transport. It covers token refresh and AuthGate behavior. The local
+backend checks database writer roles separately. The optional `screenshots.spec.ts` uses
 `SHOTS_DIR`/`SHOTS_LABEL`; unset values skip screenshots and must not count as
 visual proof. An interrupted fixture runner may leave a server: verify exact
 command, checkout, PID/start identity and process-group ownership before stopping
@@ -203,13 +204,14 @@ only the process it created. Never use `reuseExistingServer:true` to adopt it.
 For #255's blank-rating and query-argument equality unit checks, run from `web/`:
 
 ```bash
-APP_ENV=test vp test --environment node src/lib/rating.test.ts \
+APP_ENV=test vp test src/lib/rating.test.ts \
   src/lib/query-args.test.ts src/integrations/convex/query.test.ts
 ```
 
-The explicit environment avoids a missing `jsdom` startup error even though all
-12 selected tests declare Node. Running these paths from root finds no tests
-because the root include patterns exclude `web/`.
+Run `APP_ENV=test vp test` in `web/` for the full suite. The Solid 2 Vite plugin
+uses its client runtime for these tests. Passing `--environment node` selects
+server rendering and prevents reactive effects from running. The root test
+configuration excludes `web/`.
 
 For other feature IDs, use the stage matrix's named tests and manual recipe.
 Existing full-pipeline specs in `web/tests/e2e/` are intent/reference only here.

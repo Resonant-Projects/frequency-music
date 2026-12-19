@@ -1,11 +1,6 @@
+import type { ComponentProps } from "@solidjs/web";
 import { Link } from "@tanstack/solid-router";
-import {
-  type ComponentProps,
-  createSignal,
-  For,
-  onMount,
-  Show,
-} from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { SOURCE_STATUSES } from "../../../convex/shared/statuses";
@@ -80,7 +75,7 @@ const termsRowClass = cx(badgeRowClass, css({ mt: "2" }));
 const actionsRowClass = cx(formActionsClass, css({ mt: "3" }));
 
 export function AdminPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Admin — Frequency Music";
   });
 
@@ -196,7 +191,7 @@ export function AdminPage() {
       <UICard
         as="form"
         onSubmit={queueBatchExtraction}
-        aria-busy={isQueueing()}
+        aria-busy={`${isQueueing()}`}
       >
         <h2 class={sectionTitleClass}>Extraction Backlog</h2>
         <p class={helperClass}>
@@ -214,7 +209,7 @@ export function AdminPage() {
           placeholder="25"
         />
         <div class={actionsRowClass}>
-          <UIButton type="submit" variant="solid" aria-busy={isQueueing()}>
+          <UIButton type="submit" variant="solid" aria-busy={`${isQueueing()}`}>
             Queue Batch Extraction
           </UIButton>
         </div>
@@ -250,7 +245,11 @@ export function AdminPage() {
         </div>
       </UICard>
 
-      <UICard as="form" onSubmit={submitSourceStatus} aria-busy={isApplying()}>
+      <UICard
+        as="form"
+        onSubmit={submitSourceStatus}
+        aria-busy={`${isApplying()}`}
+      >
         <h2 class={sectionTitleClass}>Source Override</h2>
         <p class={cx(helperClass, css({ marginBottom: "3" }))}>
           Emergency/manual override. For normal source workflow, use the Display
@@ -305,7 +304,11 @@ export function AdminPage() {
         </UISelect>
 
         <div class={actionsRowClass}>
-          <UIButton type="submit" variant="outline" aria-busy={isApplying()}>
+          <UIButton
+            type="submit"
+            variant="outline"
+            aria-busy={`${isApplying()}`}
+          >
             Apply Status
           </UIButton>
         </div>

@@ -1,13 +1,6 @@
+import { Markdown } from "../components/ui/markdown";
 import { Link, useNavigate, useParams } from "@tanstack/solid-router";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  on,
-  onCleanup,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCellClass, linkCardClass } from "../components/entity-card";
@@ -15,7 +8,6 @@ import { RecommendedActionCard } from "../components/recommended-action-card";
 import {
   badgeRowClass,
   DateTime,
-  Markdown,
   UIBadge,
   UIButton,
   UICard,
@@ -42,6 +34,7 @@ import {
 } from "../integrations/convex";
 import { api } from "../../../convex/_generated/api";
 import { MAX_FEED_ENABLE_STATE_IDS } from "../../../convex/shared/agentContract";
+import { sameIds } from "../lib/keyed-rows";
 import {
   bodyWithoutTitle,
   extractTitle,
@@ -225,17 +218,13 @@ const thesisChipLinkClass = css({
 
 const failureBadgesClass = cx(badgeRowClass, css({ mb: "1" }));
 
-const sameIds = (left: readonly string[], right: readonly string[]) =>
-  left.join(",") === right.join(",");
-
 type FeedEnableState = { id: Id<"feeds">; enabled: boolean };
 
 function createLiveFeedStates(feedIds: () => Id<"feeds">[]) {
   const convex = useConvexClient();
   const [states, setStates] = createSignal<FeedEnableState[]>([]);
 
-  createEffect(() => {
-    const ids = feedIds();
+  createEffect(feedIds, (ids) => {
     const statesByBatch: FeedEnableState[][] = [];
     const unsubscribes: Array<() => void> = [];
     setStates([]);
@@ -262,9 +251,9 @@ function createLiveFeedStates(feedIds: () => Id<"feeds">[]) {
       );
     }
 
-    onCleanup(() => {
+    return () => {
       for (const unsubscribe of unsubscribes) unsubscribe();
-    });
+    };
   });
 
   return states;
@@ -285,12 +274,10 @@ export function WeeklyBriefDetailPage() {
   const campaignId = createMemo(() => brief()?.campaignId);
   const activeThesisIds = createMemo(
     () => (brief()?.activeThesisIds ?? []) as Id<"theses">[],
-    [],
     { equals: sameIds },
   );
   const referencedFailureKeys = createMemo(
     () => brief()?.referencedFailureKeys ?? [],
-    [],
     { equals: sameIds },
   );
   const campaignQuery = createQueryWithStatus(api.campaigns.get, () => {
@@ -305,7 +292,6 @@ export function WeeklyBriefDetailPage() {
   }));
   const proposedFeedIds = createMemo(
     () => (brief()?.loopReport?.proposedFeeds ?? []).map((feed) => feed.feedId),
-    [],
     { equals: sameIds },
   );
   const liveFeedStates = createLiveFeedStates(proposedFeedIds);
@@ -317,10 +303,12 @@ export function WeeklyBriefDetailPage() {
   );
   const referencedFailures = createMemo(() => referencedFailureEntries() ?? []);
 
-  createEffect(() => {
-    const b = brief();
-    if (b) document.title = `Week ${b.weekOf} — Frequency Music`;
-  });
+  createEffect(
+    () => brief()?.weekOf,
+    (weekOf) => {
+      if (weekOf) document.title = `Week ${weekOf} — Frequency Music`;
+    },
+  );
 
   const publishToNotion = createAction(api.weeklyBriefs.publishToNotion);
   const publishBrief = createMutation(api.weeklyBriefs.publish);
@@ -350,22 +338,20 @@ export function WeeklyBriefDetailPage() {
   );
 
   createEffect(
-    on(
-      () => params().briefId,
-      () => {
-        setEditMode(false);
-        setSavingEdit(false);
-        setBodyMd("");
-        setTodoText("");
-        setTenMinuteMd("");
-        setThirtyMinuteMd("");
-        setNinetyMinuteMd("");
-        setNotice(null);
-        setNoticeError(null);
-        setPublishConfirmOpen(false);
-        setPublishingBrief(false);
-      },
-    ),
+    () => params().briefId,
+    () => {
+      setEditMode(false);
+      setSavingEdit(false);
+      setBodyMd("");
+      setTodoText("");
+      setTenMinuteMd("");
+      setThirtyMinuteMd("");
+      setNinetyMinuteMd("");
+      setNotice(null);
+      setNoticeError(null);
+      setPublishConfirmOpen(false);
+      setPublishingBrief(false);
+    },
   );
 
   const editedFields = createMemo(() => {
@@ -618,8 +604,8 @@ export function WeeklyBriefDetailPage() {
               <UIButton
                 variant="outline"
                 onClick={() => void handleCreateRecap()}
-                aria-busy={creatingRecap()}
-                aria-disabled={creatingRecap() || undefined}
+                aria-busy={`${creatingRecap()}`}
+                aria-disabled={creatingRecap() ? "true" : undefined}
               >
                 {creatingRecap() ? "Creating recap..." : "Create recap draft"}
               </UIButton>
@@ -629,9 +615,9 @@ export function WeeklyBriefDetailPage() {
                 }}
                 variant="outline"
                 onClick={beginEdit}
-                aria-expanded={editMode()}
+                aria-expanded={`${editMode()}`}
                 aria-controls="weekly-brief-edit-panel"
-                aria-disabled={editMode() || savingEdit() || undefined}
+                aria-disabled={editMode() || savingEdit() ? "true" : undefined}
               >
                 Edit brief
               </UIButton>
@@ -640,7 +626,7 @@ export function WeeklyBriefDetailPage() {
                   variant={publishConfirmOpen() ? "outline" : "solid"}
                   onClick={(event) => openPublishConfirm(event.currentTarget)}
                   aria-haspopup="dialog"
-                  aria-expanded={publishConfirmOpen()}
+                  aria-expanded={`${publishConfirmOpen()}`}
                   aria-controls="weekly-brief-publish-dialog"
                   disabled={publishingBrief()}
                 >
@@ -651,8 +637,8 @@ export function WeeklyBriefDetailPage() {
                 <UIButton
                   variant="outline"
                   onClick={() => void handlePublishToNotion()}
-                  aria-busy={publishingToNotion()}
-                  aria-disabled={publishingToNotion() || undefined}
+                  aria-busy={`${publishingToNotion()}`}
+                  aria-disabled={publishingToNotion() ? "true" : undefined}
                 >
                   {publishingToNotion() ? "Publishing..." : "Publish to Notion"}
                 </UIButton>
@@ -686,8 +672,8 @@ export function WeeklyBriefDetailPage() {
                 <div class={badgeRowClass}>
                   <UIButton
                     variant="solid"
-                    aria-busy={publishingBrief()}
-                    aria-disabled={publishingBrief() || undefined}
+                    aria-busy={`${publishingBrief()}`}
+                    aria-disabled={publishingBrief() ? "true" : undefined}
                     onClick={() => void handlePublishBrief()}
                   >
                     {publishingBrief() ? "Publishing..." : "Confirm publish"}
@@ -770,9 +756,11 @@ export function WeeklyBriefDetailPage() {
                 <div class={badgeRowClass}>
                   <UIButton
                     variant="outline"
-                    aria-busy={savingEdit()}
+                    aria-busy={`${savingEdit()}`}
                     aria-disabled={
-                      savingEdit() || editedFields().length === 0 || undefined
+                      savingEdit() || editedFields().length === 0
+                        ? "true"
+                        : undefined
                     }
                     onClick={() => void handleSaveEdit()}
                   >
@@ -1025,11 +1013,11 @@ export function WeeklyBriefDetailPage() {
                                     ? `${feed.name} enabled`
                                     : `Enable feed ${feed.name}`
                                 }
-                                aria-busy={enablingFeedId() === feed.feedId}
+                                aria-busy={`${enablingFeedId() === feed.feedId}`}
                                 aria-disabled={
-                                  enabled() ||
-                                  enablingFeedId() === feed.feedId ||
-                                  undefined
+                                  enabled() || enablingFeedId() === feed.feedId
+                                    ? "true"
+                                    : undefined
                                 }
                                 onClick={() => {
                                   if (enabled()) return;
@@ -1052,7 +1040,6 @@ export function WeeklyBriefDetailPage() {
               )}
             </Show>
 
-            {/* Rendered Markdown Body */}
             <hr class={goldDivider} />
             <Markdown content={bodyWithoutTitle(b().bodyMd)} />
 

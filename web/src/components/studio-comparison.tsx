@@ -3,7 +3,7 @@
 // labels and playback URLs; the mapping and provenance arrive from the
 // server after the ratings are saved.
 import type { FunctionReturnType } from "convex/server";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import {
@@ -24,7 +24,6 @@ import {
 } from "../../../convex/shared/studioComparison";
 import { MAX_UPLOAD_BYTES } from "../../../convex/shared/uploadLimits";
 import { css, cx } from "../../styled-system/css";
-import { createKeyedRows } from "../lib/keyed-rows";
 import { parseScore } from "../lib/rating";
 import {
   createAction,
@@ -141,17 +140,11 @@ const shortDigest = (digest: string) => digest.slice(0, 12);
 /** The /listen section: comparisons, the selected one, and the upload form. */
 export function StudioComparisons() {
   const list = createQueryWithStatus(api.studioComparisons.list, () => ({}));
-  const rows = createKeyedRows(
-    () => list.data(),
-    (row) => String(row.groupId),
-  );
   const load = describeLoad(list, "studio comparisons", () => true);
-  const [selected, setSelected] = createSignal<Id<"blindGroups"> | null>(null);
   // Latch the newest comparison once, as the shootout list does.
-  createEffect(() => {
-    const first = list.data()?.[0]?.groupId;
-    if (selected() === null && first) setSelected(first);
-  });
+  const [selected, setSelected] = createSignal<Id<"blindGroups"> | null>(
+    (previous) => previous ?? list.data()?.[0]?.groupId ?? null,
+  );
   return (
     <>
       <UICard>
@@ -168,31 +161,27 @@ export function StudioComparisons() {
           }
           error={load.error()}
         />
-        <Show when={rows.ids().length > 0}>
+        <Show when={(list.data()?.length ?? 0) > 0}>
           <UIList class={listClass}>
-            <For each={rows.ids()}>
-              {(id) => (
-                <Show when={rows.byId().get(id)}>
-                  {(row) => (
-                    <li>
-                      <button
-                        type="button"
-                        class={rowButtonClass}
-                        aria-pressed={selected() === row().groupId}
-                        aria-controls={COMPARISON_PANEL_ID}
-                        onClick={() => setSelected(row().groupId)}
-                      >
-                        <span>
-                          {row().recipeTitle} ·{" "}
-                          <DateTime value={row().createdAt} format="datetime" />
-                        </span>
-                        <Show when={row().revealed}>
-                          <UIBadge tone="gold">revealed</UIBadge>
-                        </Show>
-                      </button>
-                    </li>
-                  )}
-                </Show>
+            <For each={list.data()} keyed={(row) => row.groupId}>
+              {(row) => (
+                <li>
+                  <button
+                    type="button"
+                    class={rowButtonClass}
+                    aria-pressed={`${selected() === row().groupId}`}
+                    aria-controls={COMPARISON_PANEL_ID}
+                    onClick={() => setSelected(row().groupId)}
+                  >
+                    <span>
+                      {row().recipeTitle} ·{" "}
+                      <DateTime value={row().createdAt} format="datetime" />
+                    </span>
+                    <Show when={row().revealed}>
+                      <UIBadge tone="gold">revealed</UIBadge>
+                    </Show>
+                  </button>
+                </li>
               )}
             </For>
           </UIList>
@@ -350,7 +339,7 @@ function StudioUploadForm(props: {
       </label>
       <UIInput
         id={`studio-${key}`}
-        maxLength={STUDIO_TEXT_MAX}
+        maxlength={STUDIO_TEXT_MAX}
         placeholder={placeholder}
         value={form()[key]}
         onInput={(event) => set(key, event.currentTarget.value)}
@@ -369,7 +358,7 @@ function StudioUploadForm(props: {
       <pre
         class={cx(jsonBlockClass, "zodiac-scroll")}
         role="group"
-        tabIndex={0}
+        tabindex={0}
         aria-label="Encoding command"
       >
         {STUDIO_ENCODE_COMMAND}
@@ -509,7 +498,7 @@ function StudioUploadForm(props: {
           <UITextarea
             id="studio-notes"
             rows={3}
-            maxLength={STUDIO_NOTES_MAX}
+            maxlength={STUDIO_NOTES_MAX}
             value={form().notes}
             onInput={(event) => set("notes", event.currentTarget.value)}
           />
@@ -520,7 +509,7 @@ function StudioUploadForm(props: {
         </p>
         <UINotice status={status()} error={error()} />
         <div class={actionsClass}>
-          <UIButton type="submit" aria-busy={busy()}>
+          <UIButton type="submit" aria-busy={`${busy()}`}>
             Upload and open comparison
           </UIButton>
         </div>
@@ -548,13 +537,6 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
   const [error, setError] = createSignal<string | null>(null);
   const [status, setStatus] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
-  const members = createKeyedRows(
-    () =>
-      projection
-        .data()
-        ?.members.toSorted((a, b) => a.label.localeCompare(b.label)),
-    (member) => member.memberId,
-  );
   const loadError = () => {
     const failure = projection.error() ?? detail.error();
     return failure
@@ -563,7 +545,7 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
   };
   const fieldId = (memberId: string, key: string) =>
     `comparison-${memberId}-${key}`;
-  const headingId = `comparison-${props.groupId}-heading`;
+  const headingId = () => `comparison-${props.groupId}-heading`;
 
   async function save() {
     if (busy()) return;
@@ -607,7 +589,7 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
     setError(null);
     setBusy(true);
     // The form unmounts on reveal; park focus on the panel heading first.
-    document.getElementById(headingId)?.focus();
+    document.getElementById(headingId())?.focus();
     try {
       await submit({
         groupId: props.groupId,
@@ -624,7 +606,7 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
 
   return (
     <UICard>
-      <h2 id={headingId} tabIndex={-1} class={sectionTitleClass}>
+      <h2 id={headingId()} tabindex={-1} class={sectionTitleClass}>
         <Show when={detail.data()} fallback="Studio comparison">
           {(data) => <>Studio comparison: {data().recipeTitle}</>}
         </Show>
@@ -634,91 +616,91 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
         {(group) => (
           <div class={stackClass}>
             <UIList class={stackClass}>
-              <For each={members.ids()}>
-                {(id) => (
-                  <Show when={members.byId().get(id)}>
-                    {(member) => (
-                      <li class={memberClass}>
-                        <AudioPlayer
-                          src={member().playbackUrl}
-                          label={`Take ${member().label}`}
-                          durationSecs={member().durationSecs}
-                          headingLevel={3}
-                          preload="none"
+              <For
+                each={group().members.toSorted((a, b) =>
+                  a.label.localeCompare(b.label),
+                )}
+                keyed={(member) => member.memberId}
+              >
+                {(member) => (
+                  <li class={memberClass}>
+                    <AudioPlayer
+                      src={member().playbackUrl}
+                      label={`Take ${member().label}`}
+                      durationSecs={member().durationSecs}
+                      headingLevel={3}
+                      preload="none"
+                    />
+                    <Show when={!group().revealed}>
+                      <fieldset class={fieldsetClass}>
+                        <legend class={legendClass}>
+                          Take {member().label}: scores, 0 to 5
+                        </legend>
+                        <div class={scoreGridClass}>
+                          <For each={RENDER_SCORE_KEYS}>
+                            {(key) => (
+                              <div class={fieldClass}>
+                                <label
+                                  class={fieldLabelClass}
+                                  for={fieldId(member().memberId, key)}
+                                >
+                                  {SCORE_LABELS[key]}
+                                  {REQUIRED.has(key) ? "" : " (optional)"}
+                                </label>
+                                <UIInput
+                                  id={fieldId(member().memberId, key)}
+                                  type="number"
+                                  min="0"
+                                  max="5"
+                                  step="1"
+                                  inputmode="numeric"
+                                  required={REQUIRED.has(key)}
+                                  aria-invalid={
+                                    invalid() ===
+                                    fieldId(member().memberId, key)
+                                      ? "true"
+                                      : undefined
+                                  }
+                                  value={
+                                    scores()[member().memberId]?.[key] ?? ""
+                                  }
+                                  onInput={(event) =>
+                                    setScores({
+                                      ...scores(),
+                                      [member().memberId]: {
+                                        ...scores()[member().memberId],
+                                        [key]: event.currentTarget.value,
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            )}
+                          </For>
+                        </div>
+                      </fieldset>
+                      <div class={fieldClass}>
+                        <label
+                          class={fieldLabelClass}
+                          for={fieldId(member().memberId, "notes")}
+                        >
+                          Take {member().label} notes
+                        </label>
+                        <UITextarea
+                          id={fieldId(member().memberId, "notes")}
+                          rows={2}
+                          maxlength={AUDIO_RATING_NOTES_MAX}
+                          value={notes()[member().memberId] ?? ""}
+                          onInput={(event) =>
+                            setNotes({
+                              ...notes(),
+                              [member().memberId]: event.currentTarget.value,
+                            })
+                          }
                         />
-                        <Show when={!group().revealed}>
-                          <fieldset class={fieldsetClass}>
-                            <legend class={legendClass}>
-                              Take {member().label}: scores, 0 to 5
-                            </legend>
-                            <div class={scoreGridClass}>
-                              <For each={RENDER_SCORE_KEYS}>
-                                {(key) => (
-                                  <div class={fieldClass}>
-                                    <label
-                                      class={fieldLabelClass}
-                                      for={fieldId(member().memberId, key)}
-                                    >
-                                      {SCORE_LABELS[key]}
-                                      {REQUIRED.has(key) ? "" : " (optional)"}
-                                    </label>
-                                    <UIInput
-                                      id={fieldId(member().memberId, key)}
-                                      type="number"
-                                      min="0"
-                                      max="5"
-                                      step="1"
-                                      inputmode="numeric"
-                                      required={REQUIRED.has(key)}
-                                      aria-invalid={
-                                        invalid() ===
-                                        fieldId(member().memberId, key)
-                                          ? "true"
-                                          : undefined
-                                      }
-                                      value={
-                                        scores()[member().memberId]?.[key] ?? ""
-                                      }
-                                      onInput={(event) =>
-                                        setScores({
-                                          ...scores(),
-                                          [member().memberId]: {
-                                            ...scores()[member().memberId],
-                                            [key]: event.currentTarget.value,
-                                          },
-                                        })
-                                      }
-                                    />
-                                  </div>
-                                )}
-                              </For>
-                            </div>
-                          </fieldset>
-                          <div class={fieldClass}>
-                            <label
-                              class={fieldLabelClass}
-                              for={fieldId(member().memberId, "notes")}
-                            >
-                              Take {member().label} notes
-                            </label>
-                            <UITextarea
-                              id={fieldId(member().memberId, "notes")}
-                              rows={2}
-                              maxLength={AUDIO_RATING_NOTES_MAX}
-                              value={notes()[member().memberId] ?? ""}
-                              onInput={(event) =>
-                                setNotes({
-                                  ...notes(),
-                                  [member().memberId]:
-                                    event.currentTarget.value,
-                                })
-                              }
-                            />
-                          </div>
-                        </Show>
-                      </li>
-                    )}
-                  </Show>
+                      </div>
+                    </Show>
+                  </li>
                 )}
               </For>
             </UIList>
@@ -753,7 +735,7 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
                     </label>
                     <UIInput
                       id="comparison-time"
-                      maxLength={100}
+                      maxlength={100}
                       placeholder="e.g. evening"
                       required
                       aria-invalid={
@@ -774,7 +756,7 @@ function ComparisonPanel(props: { groupId: Id<"blindGroups"> }) {
               <div class={actionsClass}>
                 <UIButton
                   type="button"
-                  aria-busy={busy()}
+                  aria-busy={`${busy()}`}
                   onClick={() => void save()}
                 >
                   Save ratings and reveal

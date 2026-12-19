@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -43,7 +43,7 @@ const mutedClass = css({ color: "zodiac.cream/66" });
 const auditQuestionClass = css({ color: "zodiac.cream/66", mt: "1" });
 
 export function EditorialPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Editorial — Frequency Music";
   });
 
@@ -81,7 +81,7 @@ export function EditorialPage() {
     setNotice(null);
     setNoticeError(null);
     try {
-      const result = await exportForAstro();
+      const result = await exportForAstro({});
       setNotice(
         `Exported ${result.exportedCount} public artifact(s) to ${result.manifestPath}.`,
       );
@@ -133,8 +133,8 @@ export function EditorialPage() {
           <UIButton
             variant="outline"
             onClick={handleExport}
-            aria-busy={exporting()}
-            aria-disabled={exporting() || publishedPublicCount() === 0}
+            aria-busy={`${exporting()}`}
+            aria-disabled={`${exporting() || publishedPublicCount() === 0}`}
           >
             {exporting() ? "Exporting..." : "Export public snapshot"}
           </UIButton>

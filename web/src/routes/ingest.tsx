@@ -1,4 +1,4 @@
-import { createSignal, Index, onMount, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -106,25 +106,10 @@ const sourceBadgesClass = cx(badgeRowClass, css({ mb: "2" }));
 const sourceLinkRowClass = cx(badgeRowClass, css({ mt: "3" }));
 
 export function IngestPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Ingest — Frequency Music";
   });
 
-  type FeedRow = {
-    _id: string;
-    name?: string;
-    type: string;
-    url: string;
-    enabled?: boolean;
-  };
-  type RecentSourceRow = {
-    _id: Id<"sources">;
-    type: string;
-    status: string;
-    title?: string;
-    canonicalUrl?: string;
-    updatedAt: number;
-  };
   const [urlTitle, setUrlTitle] = createSignal("");
   const [urlValue, setUrlValue] = createSignal("");
   const [urlRawText, setUrlRawText] = createSignal("");
@@ -367,11 +352,11 @@ export function IngestPage() {
     }
   }
 
-  async function toggleFeed(id: string, enabled: boolean) {
+  async function toggleFeed(id: Id<"feeds">, enabled: boolean) {
     setNotice(null);
     setNoticeError(null);
     try {
-      await setFeedEnabled({ id: id as Id<"feeds">, enabled: !enabled });
+      await setFeedEnabled({ id, enabled: !enabled });
       setNotice("Feed state updated.");
     } catch (error) {
       setNoticeError(`Failed to toggle feed: ${describeError(error)}`);
@@ -425,7 +410,7 @@ export function IngestPage() {
             as="form"
             data-testid="ingest-feed-form"
             onSubmit={submitFeed}
-            aria-busy={isAddingFeed()}
+            aria-busy={isAddingFeed() ? "true" : "false"}
             class={insetCardClass}
           >
             <h3 class={sectionTitleClass}>Add Feed</h3>
@@ -467,7 +452,7 @@ export function IngestPage() {
               <UIButton
                 type="submit"
                 variant="solid"
-                aria-busy={isAddingFeed()}
+                aria-busy={isAddingFeed() ? "true" : "false"}
               >
                 Add Feed
               </UIButton>
@@ -490,14 +475,12 @@ export function IngestPage() {
               }
             />
             <UIList
-              tabIndex={0}
+              tabindex={0}
               aria-label="Feed list"
               class={cx(feedListClass, focusRingClass, "zodiac-scroll")}
             >
-              {/* <Index>, not <For>: each live update hands back fresh objects,
-                  and <For> would rebuild every row, unmounting the toggle that
-                  was just pressed and dropping focus to <body>. */}
-              <Index each={(feeds.data() ?? []) as FeedRow[]}>
+              {/* Keep the focused toggle mounted through live updates. */}
+              <For each={feeds.data()} keyed={(feed) => feed._id}>
                 {(feed) => (
                   <li data-testid="ingest-feed-row" class={feedRowClass}>
                     <div class={feedTextClass}>
@@ -511,21 +494,25 @@ export function IngestPage() {
                       class={feedToggleClass}
                       aria-label={`${feed().enabled ? "Disable" : "Enable"} feed ${feed().name}`}
                       onClick={() =>
-                        toggleFeed(String(feed()._id), Boolean(feed().enabled))
+                        toggleFeed(feed()._id, Boolean(feed().enabled))
                       }
                     >
                       {feed().enabled ? "Disable" : "Enable"}
                     </UIButton>
                   </li>
                 )}
-              </Index>
+              </For>
             </UIList>
           </UICard>
         </div>
       </UICard>
 
       <div class={twoColClass}>
-        <UICard as="form" onSubmit={submitUrl} aria-busy={isIngestingUrl()}>
+        <UICard
+          as="form"
+          onSubmit={submitUrl}
+          aria-busy={isIngestingUrl() ? "true" : "false"}
+        >
           <h2 class={sectionTitleClass}>URL Ingest</h2>
 
           <label class={fieldLabelClass} for="url-input-url">
@@ -572,7 +559,7 @@ export function IngestPage() {
             <UIButton
               type="submit"
               variant="outline"
-              aria-busy={isIngestingUrl()}
+              aria-busy={isIngestingUrl() ? "true" : "false"}
             >
               Ingest URL
             </UIButton>
@@ -582,7 +569,7 @@ export function IngestPage() {
         <UICard
           as="form"
           onSubmit={submitYouTube}
-          aria-busy={isIngestingYouTube()}
+          aria-busy={isIngestingYouTube() ? "true" : "false"}
         >
           <h2 class={sectionTitleClass}>YouTube Ingest</h2>
 
@@ -630,14 +617,18 @@ export function IngestPage() {
             <UIButton
               type="submit"
               variant="outline"
-              aria-busy={isIngestingYouTube()}
+              aria-busy={isIngestingYouTube() ? "true" : "false"}
             >
               Ingest YouTube
             </UIButton>
           </div>
         </UICard>
 
-        <UICard as="form" onSubmit={submitPdf} aria-busy={isIngestingPdf()}>
+        <UICard
+          as="form"
+          onSubmit={submitPdf}
+          aria-busy={isIngestingPdf() ? "true" : "false"}
+        >
           <h2 class={sectionTitleClass}>PDF Ingest</h2>
 
           <label class={fieldLabelClass} for="pdf-input-file">
@@ -691,7 +682,7 @@ export function IngestPage() {
             <UIButton
               type="submit"
               variant="outline"
-              aria-busy={isIngestingPdf()}
+              aria-busy={isIngestingPdf() ? "true" : "false"}
             >
               Ingest PDF
             </UIButton>
@@ -716,7 +707,7 @@ export function IngestPage() {
         />
         <Show when={!recentSources.isLoading()}>
           <UIList class={sourceListClass}>
-            <Index each={(recentSources.data() ?? []) as RecentSourceRow[]}>
+            <For each={recentSources.data()} keyed={(source) => source._id}>
               {(source) => (
                 <UICard as="li" class={sourceCardClass}>
                   <div class={sourceBadgesClass}>
@@ -748,7 +739,7 @@ export function IngestPage() {
                   </Show>
                 </UICard>
               )}
-            </Index>
+            </For>
           </UIList>
         </Show>
       </UICard>

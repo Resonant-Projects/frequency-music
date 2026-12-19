@@ -1,15 +1,7 @@
 import { Link, useNavigate, useParams } from "@tanstack/solid-router";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onMount,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
-import { createKeyedRows } from "../lib/keyed-rows";
 import { entityCellClass } from "../components/entity-card";
 import { StatTiles } from "../components/stat-tiles";
 import {
@@ -104,12 +96,6 @@ export function ThesisDetailPage() {
           hypothesis.resolution === "contradicted",
       ) ?? [],
   );
-  // Keyed by id: the detail refresh after a draft is created delivers fresh
-  // hypothesis objects, and the pressed button must stay mounted.
-  const contradictedRows = createKeyedRows(
-    contradictedHypotheses,
-    (hypothesis) => String(hypothesis._id),
-  );
   const attachableCampaigns = createMemo(() => {
     const linkedIds = new Set(
       (detail()?.campaigns ?? []).map((linked: Doc<"campaigns">) => linked._id),
@@ -119,14 +105,12 @@ export function ThesisDetailPage() {
     );
   });
 
-  onMount(() => {
-    document.title = "Thesis — Frequency Music";
-  });
-
-  createEffect(() => {
-    const thesis = detail()?.thesis;
-    if (thesis) document.title = `${thesis.title} — Frequency Music`;
-  });
+  createEffect(
+    () => detail()?.thesis.title ?? "Thesis",
+    (title) => {
+      document.title = `${title} — Frequency Music`;
+    },
+  );
 
   const load = describeLoad(detailQuery, "thesis");
 
@@ -262,29 +246,27 @@ export function ThesisDetailPage() {
                 <UIButton
                   variant="outline"
                   onClick={handleCreateSummary}
-                  aria-busy={creatingSummary()}
+                  aria-busy={creatingSummary() ? "true" : "false"}
                 >
                   {creatingSummary()
                     ? "Creating summary..."
                     : "Create thesis summary"}
                 </UIButton>
-                <For each={contradictedRows.ids()}>
-                  {(id) => (
-                    <Show when={contradictedRows.byId().get(id)}>
-                      {(hypothesis) => (
-                        <UIButton
-                          variant="outline"
-                          onClick={() =>
-                            handleCreateChangedMind(hypothesis()._id)
-                          }
-                          aria-busy={creatingChangedMind()}
-                        >
-                          {creatingChangedMind()
-                            ? "Creating changed-mind draft..."
-                            : `Create changed-mind draft for ${hypothesis().title}`}
-                        </UIButton>
-                      )}
-                    </Show>
+                {/* The pressed button must survive live detail updates. */}
+                <For
+                  each={contradictedHypotheses()}
+                  keyed={(hypothesis) => hypothesis._id}
+                >
+                  {(hypothesis) => (
+                    <UIButton
+                      variant="outline"
+                      onClick={() => handleCreateChangedMind(hypothesis()._id)}
+                      aria-busy={creatingChangedMind() ? "true" : "false"}
+                    >
+                      {creatingChangedMind()
+                        ? "Creating changed-mind draft..."
+                        : `Create changed-mind draft for ${hypothesis().title}`}
+                    </UIButton>
                   )}
                 </For>
               </div>
@@ -321,7 +303,7 @@ export function ThesisDetailPage() {
                 ref={(element) => {
                   campaignsHeading = element;
                 }}
-                tabIndex={-1}
+                tabindex={-1}
                 class={sectionLabel}
               >
                 Campaign Membership
@@ -347,7 +329,9 @@ export function ThesisDetailPage() {
                           <UIButton
                             variant="outline"
                             aria-label={`Detach ${campaign.title}`}
-                            aria-busy={detaching() === campaign._id}
+                            aria-busy={
+                              detaching() === campaign._id ? "true" : "false"
+                            }
                             onClick={(event) =>
                               handleDetach(campaign._id, event.currentTarget)
                             }
@@ -371,7 +355,7 @@ export function ThesisDetailPage() {
                     <UISelect
                       id="thesis-campaign-select"
                       data-testid="thesis-campaign-select"
-                      aria-invalid={campaignError() ? true : undefined}
+                      aria-invalid={campaignError() ? "true" : undefined}
                       aria-describedby={
                         campaignError() ? "thesis-campaign-error" : undefined
                       }

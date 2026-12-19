@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!convex/_generated", "!node_modules"]
+    "includes": [
+      "**",
+      "!convex/_generated",
+      "!node_modules",
+      "!web/vendor/ark-ui-solid-d4c7d42/src"
+    ]
   },
   "formatter": {
     "enabled": true,

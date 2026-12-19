@@ -1,4 +1,4 @@
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TargetAudio } from "../../src/components/target-audio";

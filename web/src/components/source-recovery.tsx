@@ -1,4 +1,4 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
 import {
@@ -145,14 +145,15 @@ export function SourceRecovery(props: {
   const saveCapture = createMutation(api.sources.provideRecoveryText);
   const requestRecovery = createMutation(api.sources.requestSourceRecovery);
   const [mode, setMode] = createSignal<"text" | "access" | null>(null);
+  const initialSource = untrack(() => props.source);
   const [kind, setKind] = createSignal<RecoveryKind>(
-    props.source.type === "youtube" ? "transcript" : "article",
+    initialSource.type === "youtube" ? "transcript" : "article",
   );
   const [text, setText] = createSignal("");
   const [note, setNote] = createSignal("");
-  const [url, setUrl] = createSignal(props.source.canonicalUrl ?? "");
+  const [url, setUrl] = createSignal(initialSource.canonicalUrl ?? "");
   const [expectedUpdatedAt, setExpectedUpdatedAt] = createSignal(
-    props.source.updatedAt,
+    initialSource.updatedAt,
   );
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
@@ -343,7 +344,7 @@ export function SourceRecovery(props: {
           <UIButton
             class={recoveryButtonClass}
             aria-label={`Provide text for ${props.source.title ?? "Untitled source"}`}
-            aria-expanded={mode() === "text"}
+            aria-expanded={mode() === "text" ? "true" : "false"}
             aria-controls={fieldId("form")}
             disabled={busy()}
             onClick={() => open("text")}
@@ -353,7 +354,7 @@ export function SourceRecovery(props: {
           <UIButton
             class={recoveryButtonClass}
             aria-label={`Report changed access for ${props.source.title ?? "Untitled source"}`}
-            aria-expanded={mode() === "access"}
+            aria-expanded={mode() === "access" ? "true" : "false"}
             aria-controls={fieldId("form")}
             disabled={busy()}
             onClick={() => open("access")}
@@ -366,7 +367,7 @@ export function SourceRecovery(props: {
             id={fieldId("form")}
             class={formClass}
             onSubmit={submit}
-            aria-busy={saving()}
+            aria-busy={saving() ? "true" : "false"}
           >
             <Show when={mode() === "text"}>
               <div>
@@ -401,9 +402,9 @@ export function SourceRecovery(props: {
                   aria-describedby={fieldId("help")}
                   rows={8}
                   required
-                  maxLength={RECOVERY_TEXT_MAX_CHARS}
+                  maxlength={RECOVERY_TEXT_MAX_CHARS}
                   value={text()}
-                  readOnly={saving()}
+                  readonly={saving()}
                   onInput={(event) => setText(event.currentTarget.value)}
                 />
               </div>
@@ -415,7 +416,7 @@ export function SourceRecovery(props: {
                   id={fieldId("url")}
                   type="url"
                   value={url()}
-                  readOnly={saving()}
+                  readonly={saving()}
                   onInput={(event) => setUrl(event.currentTarget.value)}
                 />
               </div>
@@ -439,9 +440,9 @@ export function SourceRecovery(props: {
                 id={fieldId("note")}
                 rows={3}
                 required={mode() === "access"}
-                maxLength={RECOVERY_NOTE_MAX_CHARS}
+                maxlength={RECOVERY_NOTE_MAX_CHARS}
                 value={note()}
-                readOnly={saving()}
+                readonly={saving()}
                 onInput={(event) => setNote(event.currentTarget.value)}
               />
             </div>

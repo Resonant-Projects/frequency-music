@@ -4,16 +4,16 @@ import {
   useAuth,
   useClerk,
 } from "@resonant-projects/clerk-solidjs";
-import type { Accessor, JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import type { Accessor } from "solid-js";
 import {
   createContext,
   createEffect,
   createMemo,
   createSignal,
-  onCleanup,
   useContext,
 } from "solid-js";
-import type { AuthAdapter } from "../convex";
+import type { ClerkAuth } from "@resonant-projects/convex-solidjs/clerk";
 
 interface ClerkAuthSnapshot {
   isLoaded: boolean;
@@ -27,7 +27,7 @@ interface ClerkAuthSnapshot {
 
 interface ClerkAuthContextValue {
   snapshot: Accessor<ClerkAuthSnapshot>;
-  getToken: AuthAdapter["getToken"];
+  getToken: ClerkAuth["getToken"];
 }
 
 const UNLOADED_SNAPSHOT: ClerkAuthSnapshot = {
@@ -61,11 +61,10 @@ function ClerkAuthBridge(props: { children: JSX.Element }) {
   const clerk = useClerk();
   const [failed, setFailed] = createSignal(false);
 
-  createEffect(() => {
-    const instance = clerk();
+  createEffect(clerk, (instance) => {
     const onStatus = (status: string) => setFailed(status === "error");
     instance.on("status", onStatus, { notify: true });
-    onCleanup(() => instance.off("status", onStatus));
+    return () => instance.off("status", onStatus);
   });
 
   const snapshot = createMemo<ClerkAuthSnapshot>(() => ({
@@ -78,7 +77,7 @@ function ClerkAuthBridge(props: { children: JSX.Element }) {
   }));
 
   return (
-    <ClerkAuthContext.Provider
+    <ClerkAuthContext
       value={{
         snapshot,
         getToken: ({ template, skipCache }) =>
@@ -86,7 +85,7 @@ function ClerkAuthBridge(props: { children: JSX.Element }) {
       }}
     >
       {props.children}
-    </ClerkAuthContext.Provider>
+    </ClerkAuthContext>
   );
 }
 
@@ -114,12 +113,13 @@ export function AppClerkProvider(props: { children: JSX.Element }) {
   );
 }
 
-export function createConvexClerkAuthAdapter(): AuthAdapter {
+export function createConvexClerkAuthAdapter(): ClerkAuth {
   const { snapshot, getToken } = useContext(ClerkAuthContext);
   return {
     isLoaded: () => snapshot().isLoaded,
     isSignedIn: () => snapshot().isSignedIn,
     getToken,
+    userId: () => snapshot().userId,
     orgId: () => snapshot().orgId,
     orgRole: () => snapshot().orgRole,
   };

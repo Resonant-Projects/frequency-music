@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -70,7 +70,7 @@ const rowLinksClass = css({
 });
 
 export function FailuresPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Failure Archive — Frequency Music";
   });
 
@@ -165,7 +165,7 @@ export function FailuresPage() {
               {(entry) => (
                 <div
                   id={entry.key}
-                  tabIndex={-1}
+                  tabindex={-1}
                   data-testid="failure-row"
                   class={rowClass}
                 >

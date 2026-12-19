@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 // The real Clerk SDK runs against a fake clerk-js, so no request leaves the
 // machine. The key only has to parse: it names an instance that never loads.

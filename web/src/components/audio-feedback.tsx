@@ -8,7 +8,6 @@ import {
 } from "../../../convex/shared/audioRatingKeys";
 import { stableStringify } from "../../../convex/shared/stableHash";
 import { css, cx } from "../../styled-system/css";
-import { createKeyedRows } from "../lib/keyed-rows";
 import { parseScore } from "../lib/rating";
 import {
   createMutation,
@@ -115,12 +114,8 @@ export function AudioFeedbackQueue(props: { focusId?: string }) {
   );
   // Keyed by content version: new audio under the same ID remounts the form,
   // so a draft written for the old version can never be saved against it.
-  const rows = createKeyedRows(
-    () =>
-      queue
-        .data()
-        ?.filter((row) => row.artifactId !== focus.data()?.artifactId),
-    (row) => `${row.artifactId}:${row.contentHash}`,
+  const rows = createMemo(() =>
+    queue.data()?.filter((row) => row.artifactId !== focus.data()?.artifactId),
   );
   const load = describeLoad(queue, "audio to rate", () => true);
   const [done, setDone] = createSignal<string | null>(null);
@@ -172,14 +167,13 @@ export function AudioFeedbackQueue(props: { focusId?: string }) {
           </Show>
         )}
       </Show>
-      <Show when={!queue.isError() && (rows.ids().length ?? 0) > 0}>
+      <Show when={!queue.isError() && (rows()?.length ?? 0) > 0}>
         <UIList class={listClass}>
-          <For each={rows.ids()}>
-            {(id) => (
-              <Show when={rows.byId().get(id)}>
-                {(item) => <AudioFeedbackItem item={item()} onDone={setDone} />}
-              </Show>
-            )}
+          <For
+            each={rows()}
+            keyed={(row) => `${row.artifactId}:${row.contentHash}`}
+          >
+            {(item) => <AudioFeedbackItem item={item()} onDone={setDone} />}
           </For>
         </UIList>
       </Show>
@@ -410,7 +404,7 @@ function AudioFeedbackItem(props: {
             </label>
             <UIInput
               id={`${base()}-time`}
-              maxLength={100}
+              maxlength={100}
               placeholder="e.g. evening"
               aria-invalid={invalid() === "time" ? "true" : undefined}
               value={timeOfDay()}
@@ -425,7 +419,7 @@ function AudioFeedbackItem(props: {
         </label>
         <UITextarea
           id={`${base()}-notes`}
-          maxLength={AUDIO_RATING_NOTES_MAX}
+          maxlength={AUDIO_RATING_NOTES_MAX}
           rows={3}
           value={notes()}
           onInput={(event) => setNotes(event.currentTarget.value)}
@@ -435,7 +429,7 @@ function AudioFeedbackItem(props: {
       <div class={actionsClass}>
         <UIButton
           type="button"
-          aria-busy={busy() === "rate"}
+          aria-busy={`${busy() === "rate"}`}
           onClick={() => void rate()}
         >
           Save rating
@@ -445,7 +439,7 @@ function AudioFeedbackItem(props: {
           <UIButton
             type="button"
             variant="outline"
-            aria-busy={busy() === "defer"}
+            aria-busy={`${busy() === "defer"}`}
             onClick={() => void deferItem()}
           >
             Defer two weeks

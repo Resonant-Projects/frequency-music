@@ -1,12 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import { createQueryWithStatus } from "../integrations/convex";
 import { buildAtlas } from "../lib/knowledge-atlas";
@@ -23,16 +16,18 @@ export default function SiteSearchResults(props: {
 }) {
   const navigation = useSpaceNavigation();
   const [term, setTerm] = createSignal("");
-  createEffect(() => {
-    const next = props.query.trim().toLowerCase();
-    const timer = setTimeout(() => setTerm(next), 180);
-    onCleanup(() => clearTimeout(timer));
-  });
   const query = () => props.query.trim().toLowerCase();
+  createEffect(query, (next) => {
+    const timer = setTimeout(() => setTerm(next), 180);
+    return () => clearTimeout(timer);
+  });
   const active = () => query().length >= 2;
-  const concepts = createQueryWithStatus(api.graph.searchConcepts, () =>
-    term().length >= 2 ? { query: term(), limit: 20 } : "skip",
-  );
+  const concepts = createQueryWithStatus(api.graph.searchConcepts, () => {
+    const debounced = term();
+    return debounced.length >= 2 && debounced === query()
+      ? { query: debounced, limit: 20 }
+      : "skip";
+  });
   const pipeline = createQueryWithStatus(api.dashboard.pipelineItems, () =>
     active() ? {} : "skip",
   );
@@ -79,31 +74,41 @@ export default function SiteSearchResults(props: {
     active() &&
     (concepts.isError() || pipeline.isError() || compositions.isError());
   const optionId = (key: string) => `search-result-${encodeURIComponent(key)}`;
-  const optionProps = (key: string) => ({
-    id: optionId(key),
-    role: "option" as const,
-    tabIndex: -1,
-    "aria-selected": props.activeId === optionId(key),
-    onPointerMove: () => props.onHighlight(optionId(key)),
-    onMouseDown: (event: MouseEvent) => event.preventDefault(),
-  });
-  createEffect(() => {
-    const keys = [
-      ...pages().map((page) => `page:${page.to}`),
-      ...research().map((node) => `node:${node.id}`),
-      ...essays().map((essay) => `essay:${essay.slug}`),
-      ...works().map((work) => `work:${work._id}`),
-    ];
-    if (props.activeId && !keys.some((key) => optionId(key) === props.activeId))
-      props.onHighlight(undefined);
-  });
+  const optionProps = (key: string) => {
+    const id = optionId(key);
+    return {
+      id,
+      role: "option",
+      tabindex: -1,
+      "aria-selected": props.activeId === id ? "true" : "false",
+      onPointerMove: () => props.onHighlight(id),
+      onMouseDown: (event: MouseEvent) => event.preventDefault(),
+    } as const;
+  };
+  createEffect(
+    () => {
+      const id = props.activeId;
+      return (
+        Boolean(id) &&
+        !(
+          pages().some((page) => optionId(`page:${page.to}`) === id) ||
+          research().some((node) => optionId(`node:${node.id}`) === id) ||
+          essays().some((essay) => optionId(`essay:${essay.slug}`) === id) ||
+          works().some((work) => optionId(`work:${work._id}`) === id)
+        )
+      );
+    },
+    (clearHighlight) => {
+      if (clearHighlight) props.onHighlight(undefined);
+    },
+  );
   return (
     <div class="site-search-results zodiac-scroll">
       <div
         id="site-search-options"
         role="listbox"
         aria-label="Search results"
-        aria-busy={loading()}
+        aria-busy={loading() ? "true" : "false"}
       >
         <Show when={pages().length}>
           <div role="group" aria-label="Pages">

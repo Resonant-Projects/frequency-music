@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
-import { css, cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { css } from "../../../styled-system/css";
 
 const selectClass = css({
   bg: "zodiac.glow-inner/45",
@@ -25,5 +25,5 @@ const selectClass = css({
 export type UISelectProps = JSX.SelectHTMLAttributes<HTMLSelectElement>;
 
 export function UISelect(props: UISelectProps) {
-  return <select {...props} class={cx(selectClass, props.class)} />;
+  return <select {...props} class={[selectClass, props.class]} />;
 }
