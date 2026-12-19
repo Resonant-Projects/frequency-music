@@ -19,11 +19,17 @@ RUN apt-get update \
 # build, so a new release changes this checksum list and rebuilds the layers
 # below instead of reusing a cached older Bun.
 ADD https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt /tmp/bun/SHASUMS256.txt
-RUN cd /tmp/bun \
-    && curl -fsSLO https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64-baseline.zip \
-    && grep ' bun-linux-x64-baseline.zip$' SHASUMS256.txt | sha256sum -c - \
-    && unzip -q bun-linux-x64-baseline.zip \
-    && install -m 0755 bun-linux-x64-baseline/bun /usr/local/bin/bun \
+ARG TARGETARCH
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) asset=bun-linux-x64-baseline ;; \
+      arm64) asset=bun-linux-aarch64 ;; \
+      *) echo "No Bun build for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && cd /tmp/bun \
+    && curl -fsSLO "https://github.com/oven-sh/bun/releases/latest/download/${asset}.zip" \
+    && grep " ${asset}.zip\$" SHASUMS256.txt | sha256sum -c - \
+    && unzip -q "${asset}.zip" \
+    && install -m 0755 "${asset}/bun" /usr/local/bin/bun \
     && echo "Bun $(bun --version)"
 
 COPY media/package.json media/bun.lock ./
