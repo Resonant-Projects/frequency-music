@@ -80,6 +80,7 @@ import type * as podcast from "../podcast.js";
 import type * as recipes from "../recipes.js";
 import type * as recipesInternal from "../recipesInternal.js";
 import type * as renders from "../renders.js";
+import type * as scoutRecapture from "../scoutRecapture.js";
 import type * as settings from "../settings.js";
 import type * as studioComparisons from "../studioComparisons.js";
 import type * as shared_agentContract from "../shared/agentContract.js";
@@ -198,6 +199,7 @@ declare const fullApi: ApiFromModules<{
   recipes: typeof recipes;
   recipesInternal: typeof recipesInternal;
   renders: typeof renders;
+  scoutRecapture: typeof scoutRecapture;
   settings: typeof settings;
   studioComparisons: typeof studioComparisons;
   "shared/agentContract": typeof shared_agentContract;

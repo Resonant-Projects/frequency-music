@@ -148,6 +148,16 @@ crons.weekly(
   { graphName: "hypothesis-drafter", input: {} },
 );
 
+// Recapture stranded URL-only Scout Sources through the existing capture chain.
+// Skipped when nothing is eligible (respecting cooldown and attempt bounds) or
+// a source-scout run is already queued or running.
+crons.weekly(
+  "enqueue-source-scout-recapture",
+  { dayOfWeek: "tuesday", hourUTC: 16, minuteUTC: 0 },
+  internal.scoutRecapture.enqueueIfNeeded,
+  {},
+);
+
 // Scout graph gaps before the drafting/brief window, offset from daily agents.
 crons.weekly(
   "enqueue-source-scout",
