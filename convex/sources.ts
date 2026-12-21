@@ -50,6 +50,14 @@ import { unextractableTextReason } from "./shared/sourceText";
 import { isMissingTextBlock } from "./shared/statuses";
 import { awaitsPdfText, queuePdfCapture } from "./pdfCapture";
 import {
+  awaitsScoutCapture,
+  isEligibleForScoutRecapture,
+  isScoutRecaptureRun,
+  isStaleScoutRecaptureSnapshot,
+  SCOUT_BACKLOG_PAGE_SIZE,
+  scoutCaptureAttempts,
+} from "./scoutRecapture";
+import {
   advanceSourceVersion,
   publicSourceUrl,
   RECOVERY_KINDS,
@@ -830,8 +838,12 @@ export const resetScoutCapture = mutation({
     const {
       contentProvider: _provider,
       capturedByAgentRunId: _capturedBy,
+      lastCaptureAttemptAt: _lastAttemptAt,
+      lastCaptureAttemptRunId: _lastAttemptRunId,
+      captureAttempts: _captureAttempts,
       ...scoutProvenance
     } = scoutedBy;
+    const now = Date.now();
     // Cleared text schedules removal of the bot wall's passages.
     await patchSourceText(
       ctx,
@@ -841,35 +853,22 @@ export const resetScoutCapture = mutation({
         status: "ingested",
         blockedReason: "no_text",
         blockedDetails: args.reason,
-        metadata: { ...metadata, scoutedBy: scoutProvenance },
+        metadata: {
+          ...metadata,
+          scoutedBy: { ...scoutProvenance, resetAt: now },
+        },
       },
+      now,
     );
     return null;
   },
 });
 
-// A scout-created Source whose page capture failed. Only these rows may gain
-// text on a later Scout run; every other duplicate stays a true no-op.
-function awaitsScoutCapture(source: Doc<"sources">): boolean {
-  const metadata = source.metadata as { scoutedBy?: unknown } | undefined;
-  return (
-    source.type === "url" &&
-    source.status === "ingested" &&
-    !source.rawText &&
-    Boolean(metadata?.scoutedBy)
-  );
-}
-
-// Ingested URL Sources read per call; nearly all are Scout URL-only rows, so
-// a recapture run's page budget reaches its candidates.
-const BACKLOG_PAGE_SIZE = 200;
-
 /**
- * One page of Scout URL-only Sources that still await page capture, least
- * recently tried first, for a Source Scout recapture run. Each row carries
- * its original Scout query and rationale so the recapture writes through
- * ingestScoutedSource unchanged. A failed capture attempt touches the
- * Source, so it moves behind untried ones.
+ * One page of Scout URL-only Sources currently eligible for recapture (not
+ * cooled down or exhausted), least recently tried first, for a Source Scout
+ * recapture run. Each row carries its original Scout query and rationale so
+ * recapture writes through ingestScoutedSource unchanged.
  */
 export const listScoutCaptureBacklog = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
@@ -881,21 +880,28 @@ export const listScoutCaptureBacklog = internalQuery({
         title: v.optional(v.string()),
         query: v.string(),
         rationale: v.string(),
+        updatedAt: v.number(),
       }),
     ),
     continueCursor: v.string(),
     isDone: v.boolean(),
   }),
   handler: async (ctx, args) => {
+    const now = Date.now();
     const page = await ctx.db
       .query("sources")
       .withIndex("by_status_type_updatedAt", (q) =>
         q.eq("status", "ingested").eq("type", "url"),
       )
       .order("asc")
-      .paginate({ cursor: args.cursor ?? null, numItems: BACKLOG_PAGE_SIZE });
+      .paginate({
+        cursor: args.cursor ?? null,
+        numItems: SCOUT_BACKLOG_PAGE_SIZE,
+        maximumBytesRead: 4_000_000,
+      });
     const rows = page.page.flatMap((source) => {
-      if (!awaitsScoutCapture(source) || !source.canonicalUrl) return [];
+      if (!isEligibleForScoutRecapture(source, now) || !source.canonicalUrl)
+        return [];
       const scoutedBy =
         (source.metadata as { scoutedBy?: Record<string, unknown> })
           .scoutedBy ?? {};
@@ -912,6 +918,7 @@ export const listScoutCaptureBacklog = internalQuery({
             typeof scoutedBy.rationale === "string" && scoutedBy.rationale
               ? scoutedBy.rationale
               : "Recapture of a URL-only Scout Source",
+          updatedAt: source.updatedAt,
         },
       ];
     });
@@ -959,6 +966,7 @@ export const createScoutedSource = internalMutation({
     query: v.string(),
     rationale: v.string(),
     agentRunId: v.id("agentRuns"),
+    expectedUpdatedAt: v.optional(v.number()),
   },
   returns: v.object({
     id: v.id("sources"),
@@ -971,13 +979,26 @@ export const createScoutedSource = internalMutation({
         "Scouted source text and content provider provenance must be supplied together",
       );
     }
+    const agentRun = await ctx.db.get("agentRuns", args.agentRunId);
+    if (!agentRun) {
+      throw new Error("Agent run not found");
+    }
+    const isRecapture = isScoutRecaptureRun(agentRun);
     // A bot wall is not source text. The worker filters these too; here one,
     // however short, is treated as a failed capture, so the URL-only Source
-    // is still kept and a later run can capture it.
+    // is still kept and a later run can capture it. On recapture runs, short
+    // non-empty text is likewise treated as a failed attempt so the 3-attempt
+    // retry bound is enforced instead of throwing before updating metadata.
     const walled =
       args.rawText !== undefined && looksLikeBotChallenge(args.rawText);
-    const rawText = walled ? undefined : args.rawText;
-    const contentProvider = walled ? undefined : args.contentProvider;
+    const shortRecaptureText =
+      isRecapture &&
+      !walled &&
+      args.rawText !== undefined &&
+      args.rawText.trim().length < SCOUTED_TEXT_MIN_CHARS;
+    const rawText = walled || shortRecaptureText ? undefined : args.rawText;
+    const contentProvider =
+      walled || shortRecaptureText ? undefined : args.contentProvider;
     if (
       rawText &&
       (rawText.trim().length < SCOUTED_TEXT_MIN_CHARS ||
@@ -986,10 +1007,6 @@ export const createScoutedSource = internalMutation({
       throw new Error(
         `Scouted source text must be ${SCOUTED_TEXT_MIN_CHARS}-${SCOUTED_TEXT_MAX_CHARS} characters for Extraction`,
       );
-    }
-    const agentRun = await ctx.db.get("agentRuns", args.agentRunId);
-    if (!agentRun) {
-      throw new Error("Agent run not found");
     }
     // Crawler text is captured only by the source-scout ingest node; no other
     // run (such as a LangChain agent) may assert Crawl4AI provenance.
@@ -1016,26 +1033,42 @@ export const createScoutedSource = internalMutation({
           });
         return { id: existing._id, created: false };
       }
+      // Fence stale recapture writes before either failure accounting or
+      // successful text enrichment so a pre-reset/pre-rearm crawl cannot
+      // charge retries or overwrite operator-reset/re-armed state.
+      if (
+        (isRecapture || args.expectedUpdatedAt !== undefined) &&
+        isStaleScoutRecaptureSnapshot(
+          existing,
+          agentRun,
+          args.expectedUpdatedAt,
+        )
+      ) {
+        return { id: existing._id, created: false };
+      }
+      const metadata = existing.metadata as {
+        scoutedBy: Record<string, unknown>;
+      };
       if (!rawText) {
-        // A Scout run tried and failed to capture this URL-only Source:
-        // record the attempt, which also moves it behind untried Sources.
-        if (agentRun.graphName === "source-scout") {
-          const metadata = existing.metadata as { scoutedBy: object };
+        // Only recapture runs charge recapture cooldown and attempt budget.
+        // Discovery no-crawl/failed duplicates leave the recapture budget untouched.
+        if (isRecapture) {
+          const now = Date.now();
           await ctx.db.patch("sources", existing._id, {
             metadata: {
               ...metadata,
               scoutedBy: {
                 ...metadata.scoutedBy,
-                lastCaptureAttemptAt: Date.now(),
+                lastCaptureAttemptAt: now,
                 lastCaptureAttemptRunId: args.agentRunId,
+                captureAttempts: scoutCaptureAttempts(metadata.scoutedBy) + 1,
               },
             },
-            updatedAt: advanceSourceVersion(existing.updatedAt),
+            updatedAt: advanceSourceVersion(existing.updatedAt, now),
           });
         }
         return { id: existing._id, created: false };
       }
-      const metadata = existing.metadata as { scoutedBy: object };
       const capturedAt = Date.now();
       await patchSourceText(
         ctx,

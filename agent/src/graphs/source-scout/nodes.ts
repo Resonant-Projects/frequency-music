@@ -36,13 +36,15 @@ import {
   type StructuredJudge,
 } from "../shared/judge.js";
 import {
+  INGEST_CONCURRENCY,
   MAX_FEED_PROPOSALS_PER_RUN,
-  MAX_BACKLOG_PAGES,
-  MAX_RECAPTURES_PER_RUN,
   MAX_RESULTS_PER_SEARCH,
   MAX_SEARCH_CALLS,
-  RECAPTURE_CONCURRENCY,
 } from "./config.js";
+export {
+  createRecaptureSourcesNode,
+  recaptureSourcesNode,
+} from "./recaptureNode.js";
 import {
   conjectureQueries,
   foundationQueries,
@@ -389,13 +391,36 @@ export function createIngestSourcesNode(
     );
     // Duplicate intake stores text only for a scout URL-only Source whose
     // earlier capture failed, so every other known URL skips the crawl.
-    // Crawls run concurrently; intake and failure reporting stay in order.
-    const crawls = intakeUrls.map((url, index) =>
-      known.has(url) && !known.get(url)
-        ? undefined
-        : crawl(url, { title: candidates[index]?.searchHit.result.title }),
+    const outcomes: Array<
+      | { ok: true; page: CrawledPage | null }
+      | { ok: false; error: unknown }
+      | undefined
+    > = intakeUrls.map(() => undefined);
+    const queue = intakeUrls.flatMap((url, index) =>
+      known.has(url) && !known.get(url) ? [] : [{ index, url }],
     );
-    void Promise.allSettled(crawls);
+    let nextCrawl = 0;
+    await Promise.all(
+      Array.from(
+        { length: Math.min(INGEST_CONCURRENCY, queue.length) },
+        async () => {
+          while (nextCrawl < queue.length) {
+            const job = queue[nextCrawl++];
+            if (!job) continue;
+            try {
+              outcomes[job.index] = {
+                ok: true,
+                page: await crawl(job.url, {
+                  title: candidates[job.index]?.searchHit.result.title,
+                }),
+              };
+            } catch (error) {
+              outcomes[job.index] = { ok: false, error };
+            }
+          }
+        },
+      ),
+    );
     let captureFailureCount = 0;
     for (const [index, judgment] of candidates.entries()) {
       const rationale = rationaleFor(judgment);
@@ -403,6 +428,7 @@ export function createIngestSourcesNode(
         judgment.searchHit.result.publishedAt,
       );
       const url = intakeUrls[index] ?? judgment.searchHit.result.url;
+      const outcome = outcomes[index];
       const result = await captureSourceAttempt(
         {
           agentRunId: state.agentRunId,
@@ -413,10 +439,15 @@ export function createIngestSourcesNode(
             query: judgment.searchHit.query.query,
             rationale,
           },
-          skipCapture: !crawls[index],
+          skipCapture: !outcome,
         },
         callTool,
-        () => crawls[index] ?? Promise.resolve(null),
+        () =>
+          !outcome
+            ? Promise.resolve(null)
+            : outcome.ok
+              ? Promise.resolve(outcome.page)
+              : Promise.reject(outcome.error),
       );
       auditEvents.push(...result.auditEvents);
       if (result.failed) captureFailureCount++;
@@ -461,159 +492,6 @@ export function routeAtStart(
   if (state.recovery) return "recover_capture";
   return state.mode === "recapture" ? "recapture_sources" : "fetch_targets";
 }
-
-type CaptureBacklogRow = {
-  id: string;
-  url: string;
-  title?: string;
-  query: string;
-  rationale: string;
-};
-
-function asCaptureBacklog(value: unknown): CaptureBacklogRow[] {
-  const rows = (value as { rows?: unknown } | null)?.rows;
-  if (!Array.isArray(rows)) return [];
-  return rows.flatMap((entry): CaptureBacklogRow[] => {
-    const row = (entry ?? {}) as Record<string, unknown>;
-    const { id, url, title, query, rationale } = row;
-    return typeof id === "string" &&
-      typeof url === "string" &&
-      typeof query === "string" &&
-      typeof rationale === "string"
-      ? [
-          {
-            id,
-            url,
-            query,
-            rationale,
-            ...(typeof title === "string" && title ? { title } : {}),
-          },
-        ]
-      : [];
-  });
-}
-
-/**
- * Recapture mode: crawl every Scout URL-only Source again with the current
- * capture chain, and store any text through the same ingestScoutedSource
- * enrichment a discovery run uses, so this run is recorded as the capturer.
- */
-export function createRecaptureSourcesNode(
-  callTool: ToolCaller = callConvex,
-  crawl: (
-    url: string,
-    hint?: PageHint,
-  ) => Promise<CrawledPage | null> = createCrawlPage(),
-) {
-  return async (state: { agentRunId?: string }): Promise<SourceScoutUpdate> => {
-    if (!state.agentRunId)
-      throw new Error("source-scout requires agentRunId provenance");
-    // Page through the backlog (least recently tried first) until a run's
-    // worth of candidates, or its end.
-    // Each call reads one bounded page of ingested URL Sources; a run reads
-    // at most MAX_BACKLOG_PAGES and says so when it stopped short.
-    const backlog: CaptureBacklogRow[] = [];
-    let cursor: string | null = null;
-    let backlogIncomplete = false;
-    for (let page = 0; ; page++) {
-      if (page >= MAX_BACKLOG_PAGES) {
-        backlogIncomplete = true;
-        break;
-      }
-      const result = (await callTool("listScoutCaptureBacklog", {
-        cursor,
-      })) as { continueCursor?: unknown; isDone?: unknown } | null;
-      backlog.push(...asCaptureBacklog(result));
-      if (
-        backlog.length >= MAX_RECAPTURES_PER_RUN ||
-        result?.isDone !== false ||
-        typeof result.continueCursor !== "string" ||
-        result.continueCursor === cursor
-      )
-        break;
-      cursor = result.continueCursor;
-    }
-    backlog.splice(MAX_RECAPTURES_PER_RUN);
-    const pages: Array<CrawledPage | null> = backlog.map(() => null);
-    let next = 0;
-    await Promise.all(
-      Array.from(
-        { length: Math.min(RECAPTURE_CONCURRENCY, backlog.length) },
-        async () => {
-          while (next < backlog.length) {
-            const index = next++;
-            const row = backlog[index];
-            if (!row) continue;
-            try {
-              pages[index] = await crawl(
-                row.url,
-                row.title ? { title: row.title } : undefined,
-              );
-            } catch (error) {
-              console.warn(
-                "[source-scout] Recapture crawl failed:",
-                redactError(error),
-              );
-            }
-          }
-        },
-      ),
-    );
-    const sourceWrites: ScoutWriteResult[] = [];
-    const auditEvents: AgentAuditEvent[] = [];
-    let captureFailureCount = 0;
-    for (const [index, row] of backlog.entries()) {
-      const result = await captureSourceAttempt(
-        {
-          agentRunId: state.agentRunId,
-          input: {
-            url: row.url,
-            title: row.title,
-            query: row.query,
-            rationale: row.rationale,
-          },
-          page: pages[index] ?? null,
-          reportFailure: false,
-        },
-        callTool,
-        crawl,
-      );
-      auditEvents.push(...result.auditEvents);
-      if (result.failed) captureFailureCount++;
-      if (!result.id || result.failed) continue;
-      const write = {
-        id: result.id,
-        url: row.url,
-        title: row.title ?? row.url,
-        targetGap: "recapture",
-        rationale: row.rationale,
-        created: result.created,
-        ...(result.enriched ? { enriched: true } : {}),
-      };
-      sourceWrites.push(write);
-      auditEvents.push(
-        ...(await appendRemoteAuditEvent(
-          callTool,
-          state.agentRunId,
-          result.enriched ? "tool_call" : "decision",
-          result.enriched
-            ? "Source scout captured text for URL-only source"
-            : "Source scout recapture left the source unchanged",
-          write,
-        )),
-      );
-    }
-    return {
-      sourceWrites,
-      auditEvents,
-      captureFailureCount,
-      recaptureAttempted: backlog.length,
-      recaptureBacklogIncomplete: backlogIncomplete,
-    };
-  };
-}
-
-export const recaptureSourcesNode = createRecaptureSourcesNode();
 
 function feedType(url: string): "rss" | "podcast" | "youtube" {
   try {

@@ -138,6 +138,7 @@ const FROZEN_ARGS: Record<string, string> = {
     query: field(string),
     rationale: field(string),
     agentRunId: field(id("agentRuns")),
+    expectedUpdatedAt: field(number, true),
   }),
   proposeFeed: frozenArgs({
     name: field(string),

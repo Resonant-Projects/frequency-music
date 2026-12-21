@@ -234,6 +234,7 @@ const runs: Record<AgentToolName, AgentToolDef["run"]> = {
         query: args.query as string,
         rationale: args.rationale as string,
         agentRunId: args.agentRunId as Id<"agentRuns">,
+        expectedUpdatedAt: args.expectedUpdatedAt as number | undefined,
       }),
     ),
   proposeFeed: (ctx, args) =>

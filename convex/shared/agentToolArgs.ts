@@ -115,7 +115,7 @@ export const agentToolArgs = {
     cursor: z.string().nullable().optional(),
   }),
   findExistingSourceUrls: z.object({
-    urls: z.array(z.string().url()).min(1).max(20),
+    urls: z.array(z.string().url()).min(1).max(50),
   }),
   ingestScoutedSource: z.object({
     url: z.string().url(),
@@ -131,6 +131,7 @@ export const agentToolArgs = {
     query: z.string().trim().min(1),
     rationale: z.string().trim().min(1),
     agentRunId: zid("agentRuns"),
+    expectedUpdatedAt: z.number().finite().optional(),
   }),
   proposeFeed: z.object({
     name: z.string().trim().min(1),
