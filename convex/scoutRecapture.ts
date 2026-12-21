@@ -1,8 +1,11 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, mutation } from "./_generated/server";
 import { insertQueuedRun } from "./agentRuns";
+import { requireAuth } from "./auth";
+import { readSetting, writeSetting } from "./settings";
+import { advanceSourceVersion } from "./shared/sourceRecovery";
 
 // Ingested URL Sources read per call; nearly all are Scout URL-only rows, so
 // a recapture run's page budget reaches its candidates.
@@ -18,6 +21,11 @@ export const MAX_SCOUT_RECAPTURE_ATTEMPTS = 3;
 // failed URL while staying below the 7-day weekly cron cadence so a Tuesday
 // run finishing after 16:00 UTC is eligible again the following Tuesday.
 export const SCOUT_RECAPTURE_COOLDOWN_MS = 6 * 24 * 60 * 60 * 1000;
+// Persisted settings key storing the resume cursor across weekly scans so a
+// large prefix of exhausted or non-Scout ingested URLs cannot starve rows
+// behind the 25-page per-tick scan cap.
+export const SCOUT_RECAPTURE_CURSOR_KEY = "scoutRecaptureBacklogCursor";
+const REARM_REASON_MAX_CHARS = 500;
 
 function readScoutedBy(
   source: Doc<"sources">,
@@ -29,6 +37,20 @@ function readScoutedBy(
   return scoutedBy && typeof scoutedBy === "object"
     ? (scoutedBy as Record<string, unknown>)
     : undefined;
+}
+
+export function isScoutRecaptureRun(run: {
+  graphName: string;
+  input?: unknown;
+}): boolean {
+  if (run.graphName !== "source-scout") return false;
+  const input: unknown = run.input;
+  return Boolean(
+    input &&
+      typeof input === "object" &&
+      "mode" in input &&
+      input.mode === "recapture",
+  );
 }
 
 // A scout-created Source whose page capture failed. Only these rows may gain
@@ -54,6 +76,17 @@ export function scoutCaptureAttempts(
     return Math.floor(scoutedBy.captureAttempts);
   }
   return typeof scoutedBy.lastCaptureAttemptAt === "number" ? 1 : 0;
+}
+
+export function latestScoutResetAt(
+  scoutedBy: Record<string, unknown> | undefined,
+): number | undefined {
+  if (!scoutedBy) return undefined;
+  const timestamps = [scoutedBy.resetAt, scoutedBy.rearmedAt].filter(
+    (value): value is number =>
+      typeof value === "number" && Number.isFinite(value),
+  );
+  return timestamps.length > 0 ? Math.max(...timestamps) : undefined;
 }
 
 /**
@@ -83,14 +116,78 @@ export function isEligibleForScoutRecapture(
 }
 
 /**
+ * Operator repair for a never-captured URL-only Scout Source whose recapture
+ * attempts were exhausted or are on cooldown (for example after a temporary
+ * crawler or OpenAlex outage). Clears recapture attempt bounds without
+ * weakening resetScoutCapture's guards on already-captured or extracted rows.
+ */
+export const rearmScoutRecapture = mutation({
+  args: {
+    id: v.id("sources"),
+    reason: v.string(),
+    devBypassSecret: v.optional(v.string()),
+  },
+  returns: v.object({ rearmed: v.boolean() }),
+  handler: async (ctx, args) => {
+    await requireAuth(ctx, args);
+    const source = await ctx.db.get("sources", args.id);
+    if (!source) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Source not found" });
+    }
+    const scoutedBy = readScoutedBy(source);
+    if (!awaitsScoutCapture(source) || !source.canonicalUrl || !scoutedBy) {
+      throw new ConvexError({
+        code: "INVALID_STATE",
+        message:
+          "Only a URL-only Source Scout Source awaiting recapture can be re-armed",
+      });
+    }
+    const hasAttemptHistory =
+      scoutCaptureAttempts(scoutedBy) > 0 ||
+      scoutedBy.lastCaptureAttemptAt !== undefined ||
+      scoutedBy.lastCaptureAttemptRunId !== undefined;
+    if (!hasAttemptHistory) {
+      return { rearmed: false };
+    }
+    const now = Date.now();
+    const reason = args.reason.trim().slice(0, REARM_REASON_MAX_CHARS);
+    const {
+      lastCaptureAttemptAt: _lastAttemptAt,
+      lastCaptureAttemptRunId: _lastAttemptRunId,
+      captureAttempts: _captureAttempts,
+      ...scoutProvenance
+    } = scoutedBy;
+    const metadata: Record<string, unknown> =
+      source.metadata && typeof source.metadata === "object"
+        ? (source.metadata as Record<string, unknown>)
+        : {};
+    await ctx.db.patch("sources", source._id, {
+      metadata: {
+        ...metadata,
+        scoutedBy: {
+          ...scoutProvenance,
+          rearmedAt: now,
+          ...(reason ? { rearmReason: reason } : {}),
+        },
+      },
+      updatedAt: advanceSourceVersion(source.updatedAt, now),
+    });
+    return { rearmed: true };
+  },
+});
+
+/**
  * Cron entry point: queue a source-scout recapture run when at least one
  * eligible URL-only Scout Source awaits capture and no source-scout run is
- * already queued or running.
+ * already queued or running. Persists scan progress in settings when the
+ * 25-page per-tick cap is reached and hands the matching page cursor to the
+ * worker so ineligible prefixes cannot starve later Sources.
  */
 export const enqueueIfNeeded = internalMutation({
   args: {
     cursor: v.optional(v.union(v.string(), v.null())),
     pagesScanned: v.optional(v.number()),
+    wrapped: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
@@ -106,6 +203,14 @@ export const enqueueIfNeeded = internalMutation({
     const pagesScanned = args.pagesScanned ?? 0;
     if (pagesScanned >= MAX_RECAPTURE_SCAN_PAGES) return null;
 
+    let cursor: string | null;
+    if (args.cursor !== undefined) {
+      cursor = args.cursor;
+    } else {
+      const saved = await readSetting(ctx, SCOUT_RECAPTURE_CURSOR_KEY);
+      cursor = saved ? saved : null;
+    }
+
     const now = Date.now();
     const page = await ctx.db
       .query("sources")
@@ -114,19 +219,56 @@ export const enqueueIfNeeded = internalMutation({
       )
       .order("asc")
       .paginate({
-        cursor: args.cursor ?? null,
+        cursor,
         numItems: SCOUT_BACKLOG_PAGE_SIZE,
         maximumBytesRead: 4_000_000,
       });
     if (page.page.some((source) => isEligibleForScoutRecapture(source, now))) {
+      await writeSetting(ctx, SCOUT_RECAPTURE_CURSOR_KEY, cursor ?? "", now);
       await insertQueuedRun(ctx, {
         graphName: "source-scout",
-        input: { mode: "recapture" },
+        input: {
+          mode: "recapture",
+          ...(cursor ? { backlogCursor: cursor } : {}),
+        },
       });
-    } else if (!page.isDone && pagesScanned + 1 < MAX_RECAPTURE_SCAN_PAGES) {
+      return null;
+    }
+
+    const nextPagesScanned = pagesScanned + 1;
+    if (!page.isDone) {
+      if (nextPagesScanned < MAX_RECAPTURE_SCAN_PAGES) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.scoutRecapture.enqueueIfNeeded,
+          {
+            cursor: page.continueCursor,
+            pagesScanned: nextPagesScanned,
+            ...(args.wrapped ? { wrapped: true } : {}),
+          },
+        );
+      } else {
+        await writeSetting(
+          ctx,
+          SCOUT_RECAPTURE_CURSOR_KEY,
+          page.continueCursor,
+          now,
+        );
+      }
+      return null;
+    }
+
+    // Reached the end of the index with no eligible rows on this page.
+    await writeSetting(ctx, SCOUT_RECAPTURE_CURSOR_KEY, "", now);
+    if (
+      cursor !== null &&
+      !args.wrapped &&
+      nextPagesScanned < MAX_RECAPTURE_SCAN_PAGES
+    ) {
       await ctx.scheduler.runAfter(0, internal.scoutRecapture.enqueueIfNeeded, {
-        cursor: page.continueCursor,
-        pagesScanned: pagesScanned + 1,
+        cursor: null,
+        pagesScanned: nextPagesScanned,
+        wrapped: true,
       });
     }
     return null;

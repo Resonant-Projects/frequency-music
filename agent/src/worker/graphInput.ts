@@ -86,6 +86,7 @@ export type SourceScoutGraphInput = {
   traceUrl?: string;
   // Enqueue with input { mode: "recapture" } to retry Scout URL-only Sources.
   mode?: "recapture";
+  backlogCursor?: string;
 };
 
 export type TranscriptCaptureGraphInput = {
@@ -191,17 +192,27 @@ export function buildGraphInvocation(claim: ClaimedRun): GraphInvocation {
   }
   if (claim.graphName === "source-scout") {
     const traceUrl = claimedTraceUrl(claim);
+    const raw =
+      claim.input && typeof claim.input === "object"
+        ? (claim.input as {
+            recoveryFailureId?: unknown;
+            mode?: unknown;
+            backlogCursor?: unknown;
+          })
+        : undefined;
     return {
       graphName: "source-scout",
       input: {
         agentRunId: claim.runId,
-        ...((claim.input as { recoveryFailureId?: unknown })?.recoveryFailureId
-          ? { recovery: true }
-          : {}),
+        ...(raw?.recoveryFailureId ? { recovery: true } : {}),
         ...(traceUrl ? { traceUrl } : {}),
-        ...((claim.input as { mode?: unknown } | null | undefined)?.mode ===
-        "recapture"
-          ? { mode: "recapture" as const }
+        ...(raw?.mode === "recapture"
+          ? {
+              mode: "recapture" as const,
+              ...(typeof raw.backlogCursor === "string"
+                ? { backlogCursor: raw.backlogCursor }
+                : {}),
+            }
           : {}),
       },
     };

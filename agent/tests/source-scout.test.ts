@@ -231,10 +231,10 @@ describe("source scout execution caps and resilience", () => {
   });
 
   test("ingests different motivating gaps before spending the cap on one domain", async () => {
-    const many = Array.from({ length: 5 }, (_, index) =>
+    const many = Array.from({ length: MAX_INGESTS_PER_RUN }, (_, index) =>
       judgment(index, "source"),
     );
-    const other = judgment(6, "source");
+    const other = judgment(MAX_INGESTS_PER_RUN + 1, "source");
     if (other.verdict) other.verdict.targetGap = "thin-domain:mathematics";
     other.searchHit.query.targetGap = "thin-domain:mathematics";
     const callTool = vi.fn(async (name: string) =>
@@ -538,7 +538,7 @@ describe("source scout canonical write nodes", () => {
     });
   });
 
-  test("ingests at most five judged sources with provenance and logs dedupe as a decision", async () => {
+  test("caps judged sources and logs dedupe", async () => {
     let writes = 0;
     const callTool = vi.fn(async (name: string) => {
       if (name === "ingestScoutedSource") {

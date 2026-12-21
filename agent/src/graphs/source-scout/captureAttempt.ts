@@ -30,6 +30,7 @@ export async function captureSourceAttempt(
     page?: CrawledPage | null;
     skipCapture?: boolean;
     reportFailure?: boolean;
+    expectedUpdatedAt?: number;
   },
   callTool: ToolCaller = callConvex,
   crawl: (
@@ -68,6 +69,9 @@ export async function captureSourceAttempt(
     const raw = await callTool("ingestScoutedSource", {
       ...input,
       agentRunId: args.agentRunId,
+      ...(args.expectedUpdatedAt === undefined
+        ? {}
+        : { expectedUpdatedAt: args.expectedUpdatedAt }),
     });
     const result = raw as {
       id?: unknown;

@@ -52,6 +52,8 @@ import { awaitsPdfText, queuePdfCapture } from "./pdfCapture";
 import {
   awaitsScoutCapture,
   isEligibleForScoutRecapture,
+  isScoutRecaptureRun,
+  latestScoutResetAt,
   SCOUT_BACKLOG_PAGE_SIZE,
   scoutCaptureAttempts,
 } from "./scoutRecapture";
@@ -841,6 +843,7 @@ export const resetScoutCapture = mutation({
       captureAttempts: _captureAttempts,
       ...scoutProvenance
     } = scoutedBy;
+    const now = Date.now();
     // Cleared text schedules removal of the bot wall's passages.
     await patchSourceText(
       ctx,
@@ -850,8 +853,12 @@ export const resetScoutCapture = mutation({
         status: "ingested",
         blockedReason: "no_text",
         blockedDetails: args.reason,
-        metadata: { ...metadata, scoutedBy: scoutProvenance },
+        metadata: {
+          ...metadata,
+          scoutedBy: { ...scoutProvenance, resetAt: now },
+        },
       },
+      now,
     );
     return null;
   },
@@ -873,6 +880,7 @@ export const listScoutCaptureBacklog = internalQuery({
         title: v.optional(v.string()),
         query: v.string(),
         rationale: v.string(),
+        updatedAt: v.number(),
       }),
     ),
     continueCursor: v.string(),
@@ -910,6 +918,7 @@ export const listScoutCaptureBacklog = internalQuery({
             typeof scoutedBy.rationale === "string" && scoutedBy.rationale
               ? scoutedBy.rationale
               : "Recapture of a URL-only Scout Source",
+          updatedAt: source.updatedAt,
         },
       ];
     });
@@ -957,6 +966,7 @@ export const createScoutedSource = internalMutation({
     query: v.string(),
     rationale: v.string(),
     agentRunId: v.id("agentRuns"),
+    expectedUpdatedAt: v.optional(v.number()),
   },
   returns: v.object({
     id: v.id("sources"),
@@ -1015,25 +1025,35 @@ export const createScoutedSource = internalMutation({
         return { id: existing._id, created: false };
       }
       if (!rawText) {
-        // A Scout run tried and failed to capture this URL-only Source:
-        // record the attempt, which also moves it behind untried Sources.
-        if (agentRun.graphName === "source-scout") {
+        // Only recapture runs charge recapture cooldown and attempt budget,
+        // and only when the Source has not changed or been reset/re-armed
+        // since the run read it. Discovery no-crawl/failed duplicates leave
+        // the recapture budget untouched.
+        if (isScoutRecaptureRun(agentRun)) {
           const metadata = existing.metadata as {
             scoutedBy: Record<string, unknown>;
           };
-          const now = Date.now();
-          await ctx.db.patch("sources", existing._id, {
-            metadata: {
-              ...metadata,
-              scoutedBy: {
-                ...metadata.scoutedBy,
-                lastCaptureAttemptAt: now,
-                lastCaptureAttemptRunId: args.agentRunId,
-                captureAttempts: scoutCaptureAttempts(metadata.scoutedBy) + 1,
+          const resetAt = latestScoutResetAt(metadata.scoutedBy);
+          const runStartedAt = agentRun.startedAt ?? agentRun.createdAt;
+          const staleSnapshot =
+            (args.expectedUpdatedAt !== undefined &&
+              args.expectedUpdatedAt !== existing.updatedAt) ||
+            (resetAt !== undefined && resetAt > runStartedAt);
+          if (!staleSnapshot) {
+            const now = Date.now();
+            await ctx.db.patch("sources", existing._id, {
+              metadata: {
+                ...metadata,
+                scoutedBy: {
+                  ...metadata.scoutedBy,
+                  lastCaptureAttemptAt: now,
+                  lastCaptureAttemptRunId: args.agentRunId,
+                  captureAttempts: scoutCaptureAttempts(metadata.scoutedBy) + 1,
+                },
               },
-            },
-            updatedAt: advanceSourceVersion(existing.updatedAt, now),
-          });
+              updatedAt: advanceSourceVersion(existing.updatedAt, now),
+            });
+          }
         }
         return { id: existing._id, created: false };
       }

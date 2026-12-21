@@ -237,24 +237,25 @@ describe("worker graph-input mapping", () => {
     });
   });
 
-  test("source-scout recapture mode comes from the run input", () => {
+  test("source-scout recapture mode comes from the run input and forwards backlogCursor", () => {
     const invocation = buildGraphInvocation(
       claimedRun({
         runId: "run_recapture",
         graphName: "source-scout",
-        input: { mode: "recapture" },
+        input: { mode: "recapture", backlogCursor: "page-26" },
       }),
     );
     if (invocation.graphName !== "source-scout") throw new Error("narrowing");
     expect(invocation.input).toEqual({
       agentRunId: "run_recapture",
       mode: "recapture",
+      backlogCursor: "page-26",
     });
     const other = buildGraphInvocation(
       claimedRun({
         runId: "run_scout",
         graphName: "source-scout",
-        input: { mode: "something-else" },
+        input: { mode: "something-else", backlogCursor: "ignored" },
       }),
     );
     expect(other.input).toEqual({ agentRunId: "run_scout" });

@@ -9,8 +9,9 @@ import type { ScoutJudgment } from "../src/state/sourceScoutState";
 
 const NATURE = "https://www.nature.com/articles/nature18635";
 const NATURE_DOI = "https://doi.org/10.1038/nature18635";
-const DISTINCT = ["b", "c", "d", "e"].map(
-  (label) => `https://example.org/${label}`,
+const DISTINCT = Array.from(
+  { length: MAX_INGESTS_PER_RUN - 1 },
+  (_, index) => `https://example.org/work-${index + 1}`,
 );
 
 function judged(url: string, gap: string, extra = {}): ScoutJudgment {
@@ -49,7 +50,7 @@ function harness(known: Array<{ url: string; needsText: boolean }> = []) {
 }
 
 describe("source scout selects one candidate per Dedupe Key", () => {
-  test("a Nature page and its doi.org alias spend one of the five ingest slots", async () => {
+  test("a Nature page and its doi.org alias spend one ingest slot", async () => {
     const { callTool, crawl, calls } = harness();
     const urls = [NATURE, NATURE_DOI, ...DISTINCT];
     const result = await createIngestSourcesNode(
@@ -67,9 +68,9 @@ describe("source scout selects one candidate per Dedupe Key", () => {
     );
     expect(crawl.mock.calls.map(([url]) => url)).toEqual(ingested);
     expect(result.sourceWrites).toMatchObject(
-      ["gap-0", "gap-2", "gap-3", "gap-4", "gap-5"].map((targetGap) => ({
-        targetGap,
-      })),
+      ["gap-0", ...DISTINCT.map((_, index) => `gap-${index + 2}`)].map(
+        (targetGap) => ({ targetGap }),
+      ),
     );
     expect(callTool).toHaveBeenCalledWith(
       "appendAgentRunEvent",
@@ -249,10 +250,12 @@ describe("source scout selects one candidate per Dedupe Key", () => {
 
   test("bounds the preflight to the tool's URL limit and checks each work's own spellings first", async () => {
     const { callTool, crawl, calls } = harness();
-    const aliases = Array.from({ length: 30 }, (_, index) =>
-      judged(`${NATURE}?page=${index}`, "a", {
-        providerUrl: `${NATURE}?page=${index}&utm_source=x`,
-      }),
+    const aliases = Array.from(
+      { length: MAX_PREFLIGHT_URLS + 10 },
+      (_, index) =>
+        judged(`${NATURE}?page=${index}`, "a", {
+          providerUrl: `${NATURE}?page=${index}&utm_source=x`,
+        }),
     );
     for (const alias of aliases) alias.searchHit.result.url = NATURE;
     await createIngestSourcesNode(
