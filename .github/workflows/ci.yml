@@ -34,7 +34,7 @@ jobs:
         with:
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version: "26"
           # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
@@ -93,7 +93,7 @@ jobs:
         with:
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version: "26"
           # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
@@ -147,7 +147,7 @@ jobs:
         if: steps.runner-bun.outputs.ready != 'true'
         with:
           no-cache: true
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version: "26"
           cache: false
@@ -203,7 +203,7 @@ jobs:
         with:
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version: "26"
           # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
@@ -240,7 +240,7 @@ jobs:
         with:
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version: "26"
           # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
