@@ -1,3 +1,4 @@
+import { SCOUTED_TEXT_MIN_CHARS } from "../../../../convex/shared/agentContract";
 import {
   createCrawlPage,
   type CrawledPage,
@@ -125,6 +126,11 @@ export function createRecaptureSourcesNode(
     const auditEvents: AgentAuditEvent[] = [];
     let captureFailureCount = 0;
     for (const [index, row] of backlog.entries()) {
+      const crawled = pages[index];
+      const page =
+        crawled && crawled.text.trim().length >= SCOUTED_TEXT_MIN_CHARS
+          ? crawled
+          : null;
       const result = await captureSourceAttempt(
         {
           agentRunId: state.agentRunId,
@@ -134,7 +140,7 @@ export function createRecaptureSourcesNode(
             query: row.query,
             rationale: row.rationale,
           },
-          page: pages[index] ?? null,
+          page,
           reportFailure: false,
           ...(row.updatedAt === undefined
             ? {}

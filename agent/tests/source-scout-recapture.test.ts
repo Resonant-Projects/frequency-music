@@ -87,6 +87,44 @@ describe("source-scout recapture handoff and raised per-run caps", () => {
     expect(update.recaptureAttempted).toBe(1);
   });
 
+  test("treats short crawled text during recapture as a failed attempt instead of sending invalid rawText", async () => {
+    const callTool = vi.fn(async (name: string) => {
+      if (name === "listScoutCaptureBacklog") {
+        return {
+          isDone: true,
+          continueCursor: "end",
+          rows: [
+            {
+              id: "source-short",
+              url: "https://example.org/short",
+              query: "acoustics",
+              rationale: "Thin domain",
+              updatedAt: 5_000,
+            },
+          ],
+        };
+      }
+      if (name === "ingestScoutedSource") {
+        return { id: "source-short", created: false };
+      }
+      return { ok: true };
+    });
+
+    const update = await createRecaptureSourcesNode(callTool, async () => ({
+      text: "Too short snippet.",
+      provider: "crawl4ai" as const,
+    }))({ agentRunId: "run-recapture" });
+
+    expect(callTool).toHaveBeenCalledWith("ingestScoutedSource", {
+      url: "https://example.org/short",
+      query: "acoustics",
+      rationale: "Thin domain",
+      agentRunId: "run-recapture",
+      expectedUpdatedAt: 5_000,
+    });
+    expect(update.captureFailureCount).toBe(1);
+  });
+
   test("caps recapture at MAX_RECAPTURES_PER_RUN (100) while bounding concurrency", async () => {
     let active = 0;
     let peak = 0;

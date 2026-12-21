@@ -166,6 +166,215 @@ describe("discovery vs recapture attempt accounting and stale fencing", () => {
       },
     });
   });
+
+  test("counts short-text recapture submissions toward the 3-attempt retry bound", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let now = 100_000;
+    vi.setSystemTime(now);
+    const t = convexTest(schema, modules);
+    const discoveryRun = await seedRun(t, "completed", {});
+
+    const { id } = await t.mutation(internal.sources.createScoutedSource, {
+      url: "https://example.org/short-stub",
+      query: "q",
+      rationale: "r",
+      agentRunId: discoveryRun,
+    });
+
+    for (let attempt = 1; attempt <= MAX_SCOUT_RECAPTURE_ATTEMPTS; attempt++) {
+      const backlog = await t.query(
+        internal.sources.listScoutCaptureBacklog,
+        {},
+      );
+      expect(backlog.rows.map((row) => row.id)).toEqual([id]);
+
+      now += 1_000;
+      vi.setSystemTime(now);
+      const recaptureRun = await seedRun(t, "running", { mode: "recapture" });
+      const result = await t.mutation(internal.sources.createScoutedSource, {
+        url: "https://example.org/short-stub",
+        query: "q",
+        rationale: "r",
+        rawText: "Too short snippet.",
+        contentProvider: "crawl4ai",
+        agentRunId: recaptureRun,
+        expectedUpdatedAt: backlog.rows[0]?.updatedAt,
+      });
+      expect(result).toEqual({ id, created: false });
+      const stored = await t.run((ctx) => ctx.db.get(id));
+      expect(stored).toMatchObject({
+        status: "ingested",
+        metadata: {
+          scoutedBy: {
+            captureAttempts: attempt,
+            lastCaptureAttemptAt: now,
+            lastCaptureAttemptRunId: recaptureRun,
+          },
+        },
+      });
+      expect(stored?.rawText).toBeUndefined();
+
+      now += SCOUT_RECAPTURE_COOLDOWN_MS;
+      vi.setSystemTime(now);
+    }
+
+    // Exhausted after 3 short-text recapture attempts; no longer eligible.
+    expect(
+      (await t.query(internal.sources.listScoutCaptureBacklog, {})).rows,
+    ).toEqual([]);
+    await t.mutation(internal.scoutRecapture.enqueueIfNeeded, {});
+    expect(
+      await t.run((ctx) =>
+        ctx.db
+          .query("agentRuns")
+          .filter((q) => q.eq(q.field("status"), "queued"))
+          .collect(),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("stale-snapshot fence rejects successful recapture enrichment after re-arm or reset", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(10_000);
+    const t = convexTest(schema, modules);
+    await seedUser(t, "operator");
+    const operator = t.withIdentity({ subject: "operator" });
+    const discoveryRun = await seedRun(t, "completed", {});
+    const validText =
+      "Measured acoustic plate harmonics and boundary damping across resonance modes. ".repeat(
+        3,
+      );
+
+    const { id } = await t.mutation(internal.sources.createScoutedSource, {
+      url: "https://example.org/stale-success",
+      query: "q",
+      rationale: "r",
+      agentRunId: discoveryRun,
+    });
+
+    // Simulate one failed recapture so operator can re-arm.
+    vi.setSystemTime(12_000);
+    const firstRecapture = await seedRun(
+      t,
+      "running",
+      { mode: "recapture" },
+      { createdAt: 12_000, startedAt: 12_000 },
+    );
+    await t.mutation(internal.sources.createScoutedSource, {
+      url: "https://example.org/stale-success",
+      query: "q",
+      rationale: "r",
+      agentRunId: firstRecapture,
+    });
+    const beforeRearm = await t.run((ctx) => ctx.db.get(id));
+
+    // In-flight recapture started at 15_000 before operator re-arm at 20_000.
+    const inFlightRecapture = await seedRun(
+      t,
+      "running",
+      { mode: "recapture" },
+      { createdAt: 15_000, startedAt: 15_000 },
+    );
+    vi.setSystemTime(20_000);
+    await operator.mutation(api.scoutRecapture.rearmScoutRecapture, {
+      id,
+      reason: "Operator re-armed before stale capture finished",
+    });
+
+    // Stale successful capture with old expectedUpdatedAt is rejected.
+    vi.setSystemTime(21_000);
+    expect(
+      await t.mutation(internal.sources.createScoutedSource, {
+        url: "https://example.org/stale-success",
+        query: "q",
+        rationale: "r",
+        rawText: validText,
+        contentProvider: "crawl4ai",
+        agentRunId: inFlightRecapture,
+        expectedUpdatedAt: beforeRearm?.updatedAt,
+      }),
+    ).toEqual({ id, created: false });
+
+    // Legacy stale successful capture without expectedUpdatedAt is also rejected
+    // because rearmedAt (20_000) > runStartedAt (15_000).
+    expect(
+      await t.mutation(internal.sources.createScoutedSource, {
+        url: "https://example.org/stale-success",
+        query: "q",
+        rationale: "r",
+        rawText: validText,
+        contentProvider: "crawl4ai",
+        agentRunId: inFlightRecapture,
+      }),
+    ).toEqual({ id, created: false });
+
+    const stillRearmed = await t.run((ctx) => ctx.db.get(id));
+    expect(stillRearmed?.status).toBe("ingested");
+    expect(stillRearmed?.rawText).toBeUndefined();
+  });
+
+  test("matching expectedUpdatedAt stays fresh even when operator re-armed after the run started", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(10_000);
+    const t = convexTest(schema, modules);
+    await seedUser(t, "operator");
+    const operator = t.withIdentity({ subject: "operator" });
+    const discoveryRun = await seedRun(t, "completed", {});
+
+    const { id } = await t.mutation(internal.sources.createScoutedSource, {
+      url: "https://example.org/mid-run-rearm",
+      query: "q",
+      rationale: "r",
+      agentRunId: discoveryRun,
+    });
+    const priorRecapture = await seedRun(t, "completed", { mode: "recapture" });
+    await t.mutation(internal.sources.createScoutedSource, {
+      url: "https://example.org/mid-run-rearm",
+      query: "q",
+      rationale: "r",
+      agentRunId: priorRecapture,
+    });
+
+    // Long-running recapture run starts at 10_000.
+    const activeRun = await seedRun(
+      t,
+      "running",
+      { mode: "recapture" },
+      { createdAt: 10_000, startedAt: 10_000 },
+    );
+
+    // Operator re-arms at 20_000; worker reads the new backlog snapshot at 21_000.
+    vi.setSystemTime(20_000);
+    await operator.mutation(api.scoutRecapture.rearmScoutRecapture, {
+      id,
+      reason: "Re-armed while recapture run was already active",
+    });
+    vi.setSystemTime(21_000);
+    const backlog = await t.query(internal.sources.listScoutCaptureBacklog, {});
+    expect(backlog.rows).toHaveLength(1);
+    const snapshotVersion = backlog.rows[0]!.updatedAt;
+
+    // Failed capture submitted with matching expectedUpdatedAt MUST be counted
+    // even though rearmedAt (20_000) > runStartedAt (10_000).
+    vi.setSystemTime(22_000);
+    await t.mutation(internal.sources.createScoutedSource, {
+      url: "https://example.org/mid-run-rearm",
+      query: "q",
+      rationale: "r",
+      agentRunId: activeRun,
+      expectedUpdatedAt: snapshotVersion,
+    });
+    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
+      status: "ingested",
+      metadata: {
+        scoutedBy: {
+          captureAttempts: 1,
+          lastCaptureAttemptAt: 22_000,
+          lastCaptureAttemptRunId: activeRun,
+        },
+      },
+    });
+  });
 });
 
 describe("operator rearmScoutRecapture for never-captured exhausted Sources", () => {

@@ -90,6 +90,26 @@ export function latestScoutResetAt(
 }
 
 /**
+ * Determine whether a recapture write targets a stale snapshot of the Source.
+ * When expectedUpdatedAt is supplied, its match is authoritative so a worker
+ * that read the Source after an operator re-arm/reset is not rejected just
+ * because the run started earlier. Legacy submissions without expectedUpdatedAt
+ * fall back to comparing resetAt/rearmedAt against the run start time.
+ */
+export function isStaleScoutRecaptureSnapshot(
+  source: Doc<"sources">,
+  agentRun: { startedAt?: number; createdAt: number },
+  expectedUpdatedAt: number | undefined,
+): boolean {
+  if (expectedUpdatedAt !== undefined) {
+    return expectedUpdatedAt !== source.updatedAt;
+  }
+  const resetAt = latestScoutResetAt(readScoutedBy(source));
+  const runStartedAt = agentRun.startedAt ?? agentRun.createdAt;
+  return resetAt !== undefined && resetAt > runStartedAt;
+}
+
+/**
  * Shared eligibility predicate for listScoutCaptureBacklog and scheduled
  * recapture enqueue so permanently uncapturable or recently failed URLs neither
  * re-trigger recapture crons nor spend recapture crawl slots.

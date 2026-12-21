@@ -53,7 +53,7 @@ import {
   awaitsScoutCapture,
   isEligibleForScoutRecapture,
   isScoutRecaptureRun,
-  latestScoutResetAt,
+  isStaleScoutRecaptureSnapshot,
   SCOUT_BACKLOG_PAGE_SIZE,
   scoutCaptureAttempts,
 } from "./scoutRecapture";
@@ -979,13 +979,26 @@ export const createScoutedSource = internalMutation({
         "Scouted source text and content provider provenance must be supplied together",
       );
     }
+    const agentRun = await ctx.db.get("agentRuns", args.agentRunId);
+    if (!agentRun) {
+      throw new Error("Agent run not found");
+    }
+    const isRecapture = isScoutRecaptureRun(agentRun);
     // A bot wall is not source text. The worker filters these too; here one,
     // however short, is treated as a failed capture, so the URL-only Source
-    // is still kept and a later run can capture it.
+    // is still kept and a later run can capture it. On recapture runs, short
+    // non-empty text is likewise treated as a failed attempt so the 3-attempt
+    // retry bound is enforced instead of throwing before updating metadata.
     const walled =
       args.rawText !== undefined && looksLikeBotChallenge(args.rawText);
-    const rawText = walled ? undefined : args.rawText;
-    const contentProvider = walled ? undefined : args.contentProvider;
+    const shortRecaptureText =
+      isRecapture &&
+      !walled &&
+      args.rawText !== undefined &&
+      args.rawText.trim().length < SCOUTED_TEXT_MIN_CHARS;
+    const rawText = walled || shortRecaptureText ? undefined : args.rawText;
+    const contentProvider =
+      walled || shortRecaptureText ? undefined : args.contentProvider;
     if (
       rawText &&
       (rawText.trim().length < SCOUTED_TEXT_MIN_CHARS ||
@@ -994,10 +1007,6 @@ export const createScoutedSource = internalMutation({
       throw new Error(
         `Scouted source text must be ${SCOUTED_TEXT_MIN_CHARS}-${SCOUTED_TEXT_MAX_CHARS} characters for Extraction`,
       );
-    }
-    const agentRun = await ctx.db.get("agentRuns", args.agentRunId);
-    if (!agentRun) {
-      throw new Error("Agent run not found");
     }
     // Crawler text is captured only by the source-scout ingest node; no other
     // run (such as a LangChain agent) may assert Crawl4AI provenance.
@@ -1024,40 +1033,42 @@ export const createScoutedSource = internalMutation({
           });
         return { id: existing._id, created: false };
       }
+      // Fence stale recapture writes before either failure accounting or
+      // successful text enrichment so a pre-reset/pre-rearm crawl cannot
+      // charge retries or overwrite operator-reset/re-armed state.
+      if (
+        (isRecapture || args.expectedUpdatedAt !== undefined) &&
+        isStaleScoutRecaptureSnapshot(
+          existing,
+          agentRun,
+          args.expectedUpdatedAt,
+        )
+      ) {
+        return { id: existing._id, created: false };
+      }
+      const metadata = existing.metadata as {
+        scoutedBy: Record<string, unknown>;
+      };
       if (!rawText) {
-        // Only recapture runs charge recapture cooldown and attempt budget,
-        // and only when the Source has not changed or been reset/re-armed
-        // since the run read it. Discovery no-crawl/failed duplicates leave
-        // the recapture budget untouched.
-        if (isScoutRecaptureRun(agentRun)) {
-          const metadata = existing.metadata as {
-            scoutedBy: Record<string, unknown>;
-          };
-          const resetAt = latestScoutResetAt(metadata.scoutedBy);
-          const runStartedAt = agentRun.startedAt ?? agentRun.createdAt;
-          const staleSnapshot =
-            (args.expectedUpdatedAt !== undefined &&
-              args.expectedUpdatedAt !== existing.updatedAt) ||
-            (resetAt !== undefined && resetAt > runStartedAt);
-          if (!staleSnapshot) {
-            const now = Date.now();
-            await ctx.db.patch("sources", existing._id, {
-              metadata: {
-                ...metadata,
-                scoutedBy: {
-                  ...metadata.scoutedBy,
-                  lastCaptureAttemptAt: now,
-                  lastCaptureAttemptRunId: args.agentRunId,
-                  captureAttempts: scoutCaptureAttempts(metadata.scoutedBy) + 1,
-                },
+        // Only recapture runs charge recapture cooldown and attempt budget.
+        // Discovery no-crawl/failed duplicates leave the recapture budget untouched.
+        if (isRecapture) {
+          const now = Date.now();
+          await ctx.db.patch("sources", existing._id, {
+            metadata: {
+              ...metadata,
+              scoutedBy: {
+                ...metadata.scoutedBy,
+                lastCaptureAttemptAt: now,
+                lastCaptureAttemptRunId: args.agentRunId,
+                captureAttempts: scoutCaptureAttempts(metadata.scoutedBy) + 1,
               },
-              updatedAt: advanceSourceVersion(existing.updatedAt, now),
-            });
-          }
+            },
+            updatedAt: advanceSourceVersion(existing.updatedAt, now),
+          });
         }
         return { id: existing._id, created: false };
       }
-      const metadata = existing.metadata as { scoutedBy: object };
       const capturedAt = Date.now();
       await patchSourceText(
         ctx,
