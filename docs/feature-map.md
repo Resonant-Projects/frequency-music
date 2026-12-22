@@ -1,6 +1,6 @@
 # Frequency Music feature map
 
-Audit baseline: **2026-10-22**, `a9b72846`. **V26** is the [2026-10-26 local verification][v26] at `ca495094` in [PR #229][p229]. **V10** is the [2026-11-10 checkpoint][v10] at `c323b26c` after [#254][p254]/[#255][p255]. Evidence is local except [11-26][v1126] CI runs and read-only prod reads.
+Audit baseline: **2026-10-22**, `a9b72846`. **V26** is the [2026-10-26 local verification][v26] at `ca495094` in [PR #229][p229]. **V10** is the [2026-11-10 checkpoint][v10] at `c323b26c` after [#254][p254]/[#255][p255]. **12-22** is the [latest local receipt][v1222] at `8b1efb76`. Evidence is local except [11-26][v1126] CI runs and read-only prod reads.
 
 The intended loop is **source → extraction/claims → correspondence/hypothesis → recipe → composition/render → listening → accumulated learning/editorial**. Intent is grounded in schema, APIs, route/component calls, job registries, stop paths and plans, apart from aspirational prose.
 
@@ -21,14 +21,14 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 | --- | --- | --- | --- | --- |
 | [A01 — Authentication and authorization](feature-map/access.md#a01) | Sign-in and writer roles / all routes | **partial** | V10: auth fixtures, role/read tests, admin saves; [11-26][v1126]: follower/no-row writes refused, inline alert. UI ignores role ([G15](feature-map/gaps.md)). | [#255][p255] · [#198][i198] · [#258][i258] |
 | [A02 — Grouped navigation and route reachability](feature-map/access.md#a02) | 28 routes / grouped menu | **partial** | V10: 9 guarded navigation actions; destination workflows partial. | [fix #200][p200] |
-| [A03 — Site search: pages, essays, concepts, research](feature-map/access.md#a03) | Page, essay and research search / Ctrl+K, Meta+K | **partial** | V10: 9 guarded local search actions; backend research unproved. | [audit][audit] |
-| [A04 — Essay archive and reading](feature-map/access.md#a04) | 413 Markdown essays / Library → Essays | **done** | V10: 25 isolated actions, archive/body PNG inspection, clean teardown. | [audit][audit] |
+| [A03 — Site search: pages, essays, concepts, research](feature-map/access.md#a03) | Page, essay and research search / Ctrl+K, Meta+K | **partial** | V10: 9 guarded local search actions; backend research unproved. | [audit][audit] · [#352][p352] |
+| [A04 — Essay archive and reading](feature-map/access.md#a04) | 413 Markdown essays / Library → Essays | **done** | V10: 25 isolated actions, archive/body PNG inspection, clean teardown; [12-22][v1222]: rerun passes on Solid 2 and the TanStack renderer. | [audit][audit] · [#355][p355] · [#359][p359] |
 | [R01 — URL intake and deduplication](feature-map/research.md#r01) | URL admission and dedupe / /ingest | **partial — local save verified** | V10: local admission/dedupe and backend DOI/resubmit tests; capture/migration unproved. | [#254][p254] · [#255][p255] · [#340][p340] · [#339][p339] |
 | [R02 — YouTube intake and transcript capture](feature-map/research.md#r02) | YouTube transcripts / /ingest | **partial** | V: transcriptCapture/sourceRecovery; [G05](feature-map/gaps.md) | [audit][audit] · [#340][p340] |
 | [R03 — PDF URL/upload capture](feature-map/research.md#r03) | PDF URL and upload / /ingest | **partial** | V: pdfCapture/pdfCaptureNode and shared PDF contracts; [G05; G12](feature-map/gaps.md) | [#254][p254] · [docs #202][p202] |
 | [R04 — RSS/Atom feed management and proposals](feature-map/research.md#r04) | Feeds and RSS ingress / /ingest | **partial — local save verified** | V10: both local workflows persist feed create/disable/reload; polling unproved. | [local proof][plocal] |
 | [R05 — Notion inbound notes](feature-map/research.md#r05) | Notion POST ingress / no UI | **partial** | Source/HTTP implementation inspected; [G06](feature-map/gaps.md) | [#191][i191] · [#340][p340] |
-| [R06 — Source Scout discovery and capture](feature-map/research.md#r06) | Scout graph / results in /display, /agent-runs | **partial** | 12 census tests (11-24); [11-26][v1126] prod read: still pre-#264 census. | [#264][p264] · [#254][p254] · [#191][i191] · [#339][p339] |
+| [R06 — Source Scout discovery and capture](feature-map/research.md#r06) | Scout graph / results in /display, /agent-runs | **partial** | 12 census tests (11-24); [11-26][v1126] prod read: still pre-#264 census; [12-22][v1222]: recapture tests. | [#264][p264] · [#254][p254] · [#191][i191] · [#339][p339] · [#367][p367] |
 | [R07 — Missing-text recovery and archive](feature-map/research.md#r07) | Versioned recovery / /display | **partial — local save verified** | V10: both local workflows persist text/provenance; archive/stale UI unproved. | [local proof][plocal] · [#340][p340] |
 | [R08 — Extraction, attempt history and operator import](feature-map/research.md#r08) | Durable extraction / /display | **partial** | V: extract/operatorExtraction/extractions, completion/settlement harness; [G05](feature-map/gaps.md) | [docs #202][p202] |
 | [R09 — Inbox triage and visibility promotion](feature-map/research.md#r09) | Inbox and visibility / /display | **partial** | V10: read gate/cap tests; triage/promote UI unproved. | [#255][p255] |
@@ -61,15 +61,15 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 | [M11 — Render analysis and later comparison stages](feature-map/music.md#m11) | Spec only / no UI | **missing** | Static job/handler/spec comparison only; [G11](feature-map/gaps.md) | [#196][i196] |
 | [O01 — Agent run history, events and queue health](feature-map/operations.md#o01) | Run history, nine graphs / /agent-runs | **partial** | V26: 10 graph-filter fixtures; [11-26][v1126]: live #261 trace URLs resolve via API. | [fix #201][p201] · [229][p229] · [#261][p261] |
 | [O02 — Automatic failure investigation and recovery](feature-map/operations.md#o02) | Failure recovery / /agent-runs detail | **partial** | V26: recovery/lease suites; integrated operational UI unproved. | [PR #229][p229] |
-| [O03 — Scheduled intake/synthesis/maintenance](feature-map/operations.md#o03) | 21 crons / no cron UI | **partial** | V10: backend/agent suites; no scheduler/service run. | [#255][p255] · [#191][i191] |
+| [O03 — Scheduled intake/synthesis/maintenance](feature-map/operations.md#o03) | 22 crons / no cron UI | **partial** | V10: backend/agent suites; no scheduler/service run. | [#255][p255] · [#367][p367] · [#191][i191] |
 | [O04 — Docket, signed decisions, MCP and channel delivery](feature-map/operations.md#o04) | Cards and signed decisions / /docket | **partial** | V26: 9 intent and 13 feedback fixtures; live signers remain gated. | [#194][i194] |
 | [O05 — Admin, service auth and bounded tool surface](feature-map/operations.md#o05) | Admin and tool contracts / /admin | **partial** | V10: role/read/manifest tests; [11-26][v1126]: /admin refusal local; hosted grants unproved. | [#255][p255] · [#191][i191] · [#258][i258] |
 | [O06 — Edit captures, golden evals and generator policy](feature-map/operations.md#o06) | Edit captures, evals / no steering UI | **partial** | V: editCaptures/langsmith/llm/llmNode tests; [G02; G07](feature-map/gaps.md) | [#192][i192] |
-| [O07 — Research-pipeline specialist stop paths and deployment tooling](feature-map/operations.md#o07) | Specialist stops, CI, deploy / drafts in /agent-drafts | **partial** | V10: verify 10/10; workflow/size tests; no deployment/hosted publish run. | [#255][p255] · [#245][p245] · [#233][p233] · [#191][i191] · [#197][i197] |
+| [O07 — Research-pipeline specialist stop paths and deployment tooling](feature-map/operations.md#o07) | Specialist stops, CI, deploy / drafts in /agent-drafts | **partial** | V10: verify 10/10; workflow/size tests; no deployment/hosted publish run. | [#255][p255] · [#245][p245] · [#233][p233] · [#352][p352] · [#365][p365] · [#191][i191] · [#197][i197] |
 
 ## Coverage and limits
 
-The index covers 47 feature rows, 28 web routes, 41 schema tables, 46 public Convex modules / 250 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 21 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
+The index covers 47 feature rows, 28 web routes, 41 schema tables, 47 public Convex modules / 251 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
 
 A throwaway local Docker Convex supplies real persistence for L1–L4 with independent table reads, synthetic identity and owned teardown. [G05's environment issue][i190] is closed by [the local workflow PR][plocal]. The default hosted-auth E2E suite remains unrun. Hosted Clerk/JWTs, generators, automatic capture/extraction, media, signers and unexercised controls remain unproved. Local saves do not complete those broader feature rows.
 
@@ -114,5 +114,11 @@ Recipe loop closure is already planned but gated by eval acceptance; render vali
 [p335]: https://github.com/Resonant-Projects/frequency-music/pull/335
 [p339]: https://github.com/Resonant-Projects/frequency-music/pull/339
 [p340]: https://github.com/Resonant-Projects/frequency-music/pull/340
+[p352]: https://github.com/Resonant-Projects/frequency-music/pull/352
+[p355]: https://github.com/Resonant-Projects/frequency-music/pull/355
+[p359]: https://github.com/Resonant-Projects/frequency-music/pull/359
+[p365]: https://github.com/Resonant-Projects/frequency-music/pull/365
+[p367]: https://github.com/Resonant-Projects/frequency-music/pull/367
 [i258]: https://github.com/Resonant-Projects/frequency-music/issues/258
 [v1126]: feature-map/verification-20261126.md
+[v1222]: feature-map/verification-20261222.md

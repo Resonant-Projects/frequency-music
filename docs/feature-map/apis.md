@@ -2,9 +2,9 @@
 
 [Surface crosswalk](surfaces.md) · [Feature map](../feature-map.md)
 
-Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole table was re-checked at `0701052d` on 2026-12-15; `dashboard.hasAtlasMention` is the one addition.
+Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole table was re-checked at `0701052d` on 2026-12-15; `dashboard.hasAtlasMention` is the one addition. Re-checked at `8b1efb76` on 2026-12-22: `scoutRecapture.rearmScoutRecapture` ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367)) is the one addition.
 
-46 modules / 250 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
+47 modules / 251 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
 
 | Module / feature | Declared public functions |
 | --- | --- |
@@ -44,6 +44,7 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole tab
 | [podcast](../../convex/podcast.ts) — M10 | `subscription` (q) |
 | [recipes](../../convex/recipes.ts) — S04/S05 | `listByStatus` (q), `get` (q), `getByHypothesisId` (q), `create` (m), `update` (m), `updateStatus` (m), `generateFromHypothesis` (a), `generateBatch` (a), `deleteById` (m) |
 | [renders](../../convex/renders.ts) — M05 | `request` (m), `setPlan` (m), `validationGate` (q) |
+| [scoutRecapture](../../convex/scoutRecapture.ts) — R06 | `rearmScoutRecapture` (m); the cron entry `enqueueIfNeeded` is internal and excluded from this count. |
 | [settings](../../convex/settings.ts) — M09 | `houseVoice` (q), `setHouseVoice` (m) |
 | [sources](../../convex/sources.ts) — R01–R10 | `listByStatus` (q), `operatorExtractionPage` (q), `operatorExtractionSnapshots` (q), `listRecent` (q), `listByType` (q), `get` (q), `getByDedupeKey` (q), `create` (m), `updateStatus` (m), `updateText` (m), `archiveRecoverySource` (m), `provideRecoveryText` (m), `requestSourceRecovery` (m), `resetScoutCapture` (m), `setVisibility` (m), `createFromUrlInput` (m), `createFromYouTubeInput` (m), `createFromUrlAndQueue` (a), `createFromYouTubeAndQueue` (a), `archive` (m), `recomputeDedupeKeys` (m), `bulkArchive` (m), `deleteById` (m) |
 | [studioComparisons](../../convex/studioComparisons.ts) — M08 | `beginUpload` (m), `finishUpload` (a), `list` (q), `get` (q), `machineCandidates` (q), `submitRatings` (m) |
