@@ -1,5 +1,5 @@
 // ZODIAC data layer — types, constants, sector/pipeline definitions.
-// Mirrors design3.tsx SECTORS but serves both 2D and 3D implementations.
+// Serves both the 2D and 3D implementations.
 
 import type {
   HypothesisStatus,

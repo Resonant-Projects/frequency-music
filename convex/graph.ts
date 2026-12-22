@@ -755,7 +755,6 @@ export const linkHypothesisConcepts = internalAction({
         },
       );
 
-      // Create edge from hypothesis to concept
       await ctx.runMutation(internal.graph.createEdge, {
         fromType: "hypothesis",
         fromId: args.hypothesisId,
@@ -769,7 +768,6 @@ export const linkHypothesisConcepts = internalAction({
       conceptIds.push(conceptId);
     }
 
-    // Also link to source concepts
     for (const sourceId of hypothesis.sourceIds) {
       await ctx.runMutation(internal.graph.createEdge, {
         fromType: "hypothesis",

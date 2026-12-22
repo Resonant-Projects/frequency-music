@@ -139,7 +139,8 @@ async function main() {
     status: s.status,
     tags: s.tags || [],
     topics: categorize(s.tags || [], s.canonicalUrl || "", s.title || ""),
-    claimCount: 0, // Will be filled from extractions
+    // Always 0: this script never reads extractions.
+    claimCount: 0,
     paramCount: 0,
     textLength: s.rawText?.length || s.transcript?.length || 0,
     createdAt: s._creationTime || Date.now(),
