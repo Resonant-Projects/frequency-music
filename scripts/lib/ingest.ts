@@ -72,7 +72,9 @@ interface SourceRow {
 }
 
 const sleep = (milliseconds: number) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
+  new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 
 function manifestDedupeKey(item: SourceManifestItem): string {
   if (item.type === "pdf") {

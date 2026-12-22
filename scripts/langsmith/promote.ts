@@ -509,7 +509,9 @@ export async function readMeansForExperiment(
   experiment: CompletedExperiment,
   wait: StatsWait = DEFAULT_STATS_WAIT,
   sleep: (ms: number) => Promise<void> = (ms) =>
-    new Promise((resolve) => setTimeout(resolve, ms)),
+    new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    }),
 ): Promise<Record<string, number>> {
   if (!(wait.initialDelayMs > 0) || !(wait.maxDelayMs >= wait.initialDelayMs)) {
     throw new Error(

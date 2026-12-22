@@ -94,6 +94,17 @@ export default defineConfig({
       "vitest/no-import-node-test": "error",
       // Every package is `"type": "module"`; keep first-party code ES modules only.
       "import/no-commonjs": "error",
+      // An executor's return value is discarded, so returning one hides a mistake.
+      "no-promise-executor-return": "error",
+      // An empty block swallows failures; handle the error or say why it is safe.
+      "no-empty": "error",
+      // A nullable operand turns `+` into a string like "undefined:abc".
+      "typescript/restrict-plus-operands": [
+        "error",
+        { allowBoolean: false, allowNullish: false, allowRegExp: false },
+      ],
+      // One name per matcher; aliases such as toBeCalled are deprecated in Vitest.
+      "vitest/no-alias-methods": "error",
     },
     overrides: [
       {

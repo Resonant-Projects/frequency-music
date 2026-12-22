@@ -34,7 +34,9 @@ type FetchEmbeddingOptions = {
 };
 
 const sleep = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 
 export function parseEmbeddingResponse(value: unknown, expectedCount: number) {
   if (!value || typeof value !== "object" || !("data" in value)) return null;

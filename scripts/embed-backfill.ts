@@ -23,7 +23,9 @@ type BackfillBatchResult = FunctionReturnType<
 >;
 
 const sleep = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 
 function printUsage() {
   console.log("Usage: vpx tsx scripts/embed-backfill.ts [--apply]");
