@@ -14,6 +14,12 @@ import { type AppIdentity, requireAuth } from "./auth";
 import { creatorOf } from "./creatorIdentity";
 import { deriveFailureArchiveEntries } from "./failures";
 import {
+  editorialArtifactKindValidator,
+  editorialArtifactStatusValidator,
+  editorialEvidenceStatusValidator,
+  visibilityValidator,
+} from "./schema";
+import {
   editorialArtifactExportEntryValidator,
   editorialArtifactReturnValidator,
   editorialLinkedIdsValidator,
@@ -22,32 +28,6 @@ import {
 } from "./validators";
 
 export const PUBLIC_EDITORIAL_EXPORT_VERSION = "public_editorial_v1" as const;
-
-const kindValidator = v.union(
-  v.literal("experiment_recap"),
-  v.literal("what_changed_my_mind"),
-  v.literal("campaign_summary"),
-  v.literal("thesis_summary"),
-);
-
-const evidenceStatusValidator = v.union(
-  v.literal("supported"),
-  v.literal("mixed"),
-  v.literal("speculative"),
-);
-
-const statusValidator = v.union(
-  v.literal("draft"),
-  v.literal("in_review"),
-  v.literal("approved"),
-  v.literal("published"),
-);
-
-const visibilityValidator = v.union(
-  v.literal("private"),
-  v.literal("followers"),
-  v.literal("public"),
-);
 
 const publishValidationValidator = v.object({
   canSubmitForReview: v.boolean(),
@@ -817,8 +797,8 @@ export function buildExportEntry(
 
 export const list = query({
   args: {
-    kind: v.optional(kindValidator),
-    status: v.optional(statusValidator),
+    kind: v.optional(editorialArtifactKindValidator),
+    status: v.optional(editorialArtifactStatusValidator),
     limit: v.optional(v.number()),
     devBypassSecret: v.optional(v.string()),
   },
@@ -985,7 +965,7 @@ export const createDraftFromThesis = mutation({
 export const update = mutation({
   args: {
     id: v.id("editorialArtifacts"),
-    kind: v.optional(kindValidator),
+    kind: v.optional(editorialArtifactKindValidator),
     title: v.optional(v.string()),
     dek: v.optional(v.string()),
     slug: v.optional(v.string()),
@@ -993,7 +973,7 @@ export const update = mutation({
     whyItMattersMd: v.optional(v.string()),
     uncertaintyMd: v.optional(v.string()),
     whatChangedMd: v.optional(v.union(v.string(), v.null())),
-    evidenceStatus: v.optional(evidenceStatusValidator),
+    evidenceStatus: v.optional(editorialEvidenceStatusValidator),
     visibility: v.optional(visibilityValidator),
     publicEvidenceCards: v.optional(v.array(publicEvidenceCardValidator)),
     linkedIds: v.optional(editorialLinkedIdsValidator),
@@ -1087,7 +1067,7 @@ export const submitForReview = mutation({
     devBypassSecret: v.optional(v.string()),
   },
   returns: v.object({
-    status: statusValidator,
+    status: editorialArtifactStatusValidator,
     validation: publishValidationValidator,
   }),
   handler: async (ctx, args) => {
@@ -1126,7 +1106,7 @@ export const approve = mutation({
     devBypassSecret: v.optional(v.string()),
   },
   returns: v.object({
-    status: statusValidator,
+    status: editorialArtifactStatusValidator,
     validation: publishValidationValidator,
   }),
   handler: async (ctx, args) => {
@@ -1159,7 +1139,7 @@ export const publish = mutation({
     devBypassSecret: v.optional(v.string()),
   },
   returns: v.object({
-    status: statusValidator,
+    status: editorialArtifactStatusValidator,
     validation: publishValidationValidator,
   }),
   handler: async (ctx, args) => {

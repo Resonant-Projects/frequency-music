@@ -9,6 +9,7 @@ import {
   type FailureArchiveEntry,
 } from "./failures";
 import { summarizeListeningSessions } from "./phase2";
+import { campaignStatusValidator } from "./schema";
 import {
   campaignReturnValidator,
   recommendedActionValidator,
@@ -36,12 +37,6 @@ export type RecommendationContext = {
   actions: RecommendedAction[];
   failureArchive: FailureArchiveEntry[];
 };
-
-const campaignStatusValidator = v.union(
-  v.literal("active"),
-  v.literal("paused"),
-  v.literal("completed"),
-);
 
 const recommendedActionsReturnValidator = v.object({
   campaign: v.union(campaignReturnValidator, v.null()),
