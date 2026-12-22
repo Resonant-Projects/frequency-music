@@ -2,7 +2,7 @@
 
 [Feature map](../feature-map.md) · [Evidence](../evidence/feature-map-20261022/README.md)
 
-Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)); counts re-checked at `170bcfc2` on 2026-11-24 (41 tables, 46 modules / 249 declarations, unchanged; `scoutCensus` added as a helper module). Re-checked at `0701052d` on 2026-12-15: 41 tables, 46 modules / **250** declarations (`dashboard.hasAtlasMention` added in [#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) and five new helper modules. Mechanically enumerated from current source, with human-assigned feature IDs. This is a coverage crosswalk, not runtime proof. Public query/mutation/action declarations are counted; pure helper exports, generated files and internal functions are not counted as public APIs. Component-owned tables (for example RAG/workflow internals) are outside root schema-table counts.
+Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)); counts re-checked at `170bcfc2` on 2026-11-24 (41 tables, 46 modules / 249 declarations, unchanged; `scoutCensus` added as a helper module). Re-checked at `0701052d` on 2026-12-15: 41 tables, 46 modules / **250** declarations (`dashboard.hasAtlasMention` added in [#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) and five new helper modules. Re-checked at `8b1efb76` on 2026-12-22: 41 tables, **47** modules / **251** declarations and 22 crons ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367) added `scoutRecapture` and its cron). Mechanically enumerated from current source, with human-assigned feature IDs. This is a coverage crosswalk, not runtime proof. Public query/mutation/action declarations are counted; pure helper exports, generated files and internal functions are not counted as public APIs. Component-owned tables (for example RAG/workflow internals) are outside root schema-table counts.
 
 ## Routes and entry ownership
 
@@ -75,7 +75,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 | `audioArtifacts` | M05–M10 |
 | `blindGroups` | M08/M09 |
 | `mediaJobs` | M05/M09/M10 |
-| `settings` | O05/M09/R14 |
+| `settings` | O05/M09/R14/R06 (`scoutRecaptureBacklogCursor`) |
 | `voiceRatings` | M09 |
 | `audioRatings` | M07 |
 | `weeklyBriefs` | S08 |
@@ -89,7 +89,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 
 ## Public backend APIs
 
-The [API declaration inventory](apis.md) maps all **46 public modules / 250 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
+The [API declaration inventory](apis.md) maps all **47 public modules / 251 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
 
 ## Public capabilities without a direct web call
 
@@ -102,6 +102,7 @@ Source scan of `api.<module>.<function>` across `web/src` finds no caller for th
 | `authFailures.summary` | Bounded operator observability API; no admin panel promised. G06. |
 | `passages.probe`, `passages.backfillBatch`, embedding probes/backfill | Operator/index foundation, not palette search. G07. |
 | `hypotheses.generateFromExtraction/generateBatch`, workflow full-pipeline controls | Background/operator synthesis; current manual recipe generation **is** wired. G05/G06. |
+| `scoutRecapture.rearmScoutRecapture` | Writer-role operator repair that clears the retry limit on a URL-only Scout Source; no web control. G06. |
 | `testing.seedCampaigns` | Test-only explicit seed; do not call against the shared deployment. |
 
 `starterKit` has schema/validator/CLI writers but no recipe detail reader. `searchSourcePassages` is in the agent manifest/registry, with no graph/generator consumer. See G07/G08.
@@ -170,7 +171,7 @@ The manifest/registry tests in V check tool coverage, argument/schema agreement,
 
 ## Cron registry
 
-[crons.ts](../../convex/crons.ts): 21 registrations. Cadences below are source configuration; this audit did not run or wait for the live scheduler. There is no `reconcile-episodes` cron. Written weekly generation does not imply audio narration.
+[crons.ts](../../convex/crons.ts): 22 registrations. Cadences below are source configuration; this audit did not run or wait for the live scheduler. There is no `reconcile-episodes` cron. Written weekly generation does not imply audio narration.
 
 | Cron | Schedule | Handler |
 | --- | --- | --- |
@@ -192,6 +193,7 @@ The manifest/registry tests in V check tool coverage, argument/schema agreement,
 | `enqueue-correspondence-miner` | daily: `hourUTC: 5, minuteUTC: 0` | `agentRuns.enqueue` |
 | `enqueue-evidence-hunter` | daily: `hourUTC: 6, minuteUTC: 0` | `agentRuns.enqueue` |
 | `enqueue-hypothesis-drafter` | weekly: `dayOfWeek: "thursday", hourUTC: 16, minuteUTC: 0` | `agentRuns.enqueue` |
+| `enqueue-source-scout-recapture` | weekly: `dayOfWeek: "tuesday", hourUTC: 16, minuteUTC: 0` | `scoutRecapture.enqueueIfNeeded` |
 | `enqueue-source-scout` | weekly: `dayOfWeek: "wednesday", hourUTC: 16, minuteUTC: 0` | `agentRuns.enqueue` |
 | `enqueue-transcript-capture` | interval: `hours: 3` | `transcriptCapture.enqueueIfNeeded` |
 | `sweep-stale-media-jobs` | interval: `minutes: 10` | `mediaSweeper.sweep` |
@@ -202,7 +204,7 @@ The production-source search for `TODO|FIXME|stub|not implemented|coming soon` f
 
 Active plans 008/13/11/15/16, `docs/plans/README.md`, the meaning checkpoints, listen-first specs and media runbooks were reconciled with the current call sites. `scripts/archive/` was searched/read only, never executed/formatted/edited. “Implemented” in an old plan is not imported as a current proof claim. Root README still has stale storage/prompt descriptions (G12).
 
-Root, web, agent and media package scripts/configs/environment schemas were inspected separately. Root `verify` omits browser fixtures and the web build; `agent build` is a LangGraph/container build, not required for these injected graph tests. The media service start and agent worker start would load service config and poll a backend; neither was started. Operator recovery/deployment automation is represented by O07, not exercised against infrastructure.
+Root, web, agent and media package scripts/configs/environment schemas were inspected separately. Root `verify` omits browser fixtures, web unit tests and the web build. CI runs all three ([#352](https://github.com/Resonant-Projects/frequency-music/pull/352)); `agent build` is a LangGraph/container build, not required for these injected graph tests. The media service start and agent worker start would load service config and poll a backend; neither was started. Operator recovery/deployment automation is represented by O07, not exercised against infrastructure.
 
 ## Re-enumerate after a source change
 

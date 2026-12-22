@@ -25,7 +25,9 @@ For the latest command results and known failures, read the
 That receipt is local proof at `c323b26c`, not deployment evidence. The
 [2026-11-26 follow-up](../../../docs/feature-map/verification-20261126.md)
 adds pool CI runs, approved read-only production reads (scout census, trace
-URLs) and the local non-writer refusal probe.
+URLs) and the local non-writer refusal probe. The
+[2026-12-22 receipt](../../../docs/feature-map/verification-20261222.md) reruns
+these commands after the Solid 2 and Bun changes.
 
 Use local files, in-process `convex-test` databases, injected fake tools,
 the isolated browser configs, or the owned local Convex workflow below. `APP_ENV=test` selects the
@@ -45,7 +47,9 @@ the guarded essay driver blocks that traffic. Do not open that proxy path.
 ## Build and checks
 
 From the repository root, install only missing dependencies. Each package has
-its own lockfile and project boundary. Use Node 26. Root `prepare` now installs
+its own lockfile and project boundary. Use Node 26 and Bun 1.5.0 or later; the
+repository no longer pins Bun
+([#365](https://github.com/Resonant-Projects/frequency-music/pull/365)). Root `prepare` now installs
 all three child packages from their lockfiles and generates Panda output (#233),
 so the child install commands are only needed if a package remains missing:
 
@@ -73,7 +77,7 @@ APP_ENV=test vp run verify
 
 `verify` covers formatting, linting, all four typechecks, root tests, the
 backend harness, agent tests and media tests. Its pass does not include the web
-build or browser fixtures. Preserve exact failures and distinguish pre-existing
+build, web unit tests or browser fixtures. CI runs those in its web jobs. Preserve exact failures and distinguish pre-existing
 failures from changes under review; never weaken configuration to get a pass.
 
 ## Run and exercise
@@ -177,7 +181,13 @@ APP_ENV=test vp exec playwright test --config tests/listen/playwright.config.ts 
 APP_ENV=test vp exec playwright test --config tests/auth/playwright.config.ts --reporter=list
 APP_ENV=test vp exec playwright test --config tests/feedback/playwright.config.ts \
   feedback.spec.ts --workers=1 --max-failures=1 --timeout=8000 --reporter=list
+APP_ENV=test vp exec playwright test --config tests/markdown/playwright.config.ts \
+  --project chromium --workers=1 --reporter=list
 ```
+
+The Markdown suite renders every checked-in essay through the mounted component.
+Its config also defines Firefox and WebKit projects, which need their own
+`playwright install`.
 
 Keep `PLAYWRIGHT_BROWSER_POOL_WS_ENDPOINT` unset for these local runs. Since
 [PR #260](https://github.com/Resonant-Projects/frequency-music/pull/260) a set
@@ -192,7 +202,8 @@ passed 3/3 after that install.
 
 The old feedback-fixture `createAction` import failure was repaired by
 [PR #188](https://github.com/Resonant-Projects/frequency-music/pull/188), merged
-2026-10-22. All 13 feedback/Docket behavior tests pass at the current checkpoint.
+2026-10-22. The suite now has 14 tests: 13 for feedback and Docket, and one for podcast
+refresh.
 The auth suite runs the Clerk SDK and Convex adapter with a fake Clerk client
 and Convex transport. It covers token refresh and AuthGate behavior. The local
 backend checks database writer roles separately. The optional `screenshots.spec.ts` uses
