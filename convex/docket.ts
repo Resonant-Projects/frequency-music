@@ -122,7 +122,7 @@ async function eligible(
     semantic: unknown,
   ) => {
     // This content identity is deterministic and excludes operational timestamps.
-    // Blurb generation/narration is a separate follow-up; existing source text is usable now.
+    // Source text stands in until docketBlurbs writes the generated blurb.
     rows.push({
       kind,
       targetId,

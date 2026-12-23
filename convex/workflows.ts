@@ -33,8 +33,8 @@ export function countBatchExtractionOutcomes(outcomes: boolean[]) {
   };
 }
 
-// Auth bypass secret is threaded through workflow args since workflow handlers
-// run in mutation context where process.env is not available.
+// Auth bypass secret is threaded through workflow args: the workflow component
+// sets `process` to undefined inside handlers to keep replays deterministic.
 
 // ============================================================================
 // EXTRACTION WORKFLOW
@@ -225,7 +225,6 @@ export const fullPipelineWorkflow = workflowManager.define({
 
     console.log("Starting full pipeline");
 
-    // Step 1: Extract sources
     const sources = await ctx.runQuery(internal.sourceReads.listByStatus, {
       status: "text_ready",
       limit: extractLimit,
@@ -243,7 +242,6 @@ export const fullPipelineWorkflow = workflowManager.define({
       }
     }
 
-    // Step 2: Generate hypotheses
     const extractions = await ctx.runQuery(api.extractions.listRecent, {
       limit: 30,
     });

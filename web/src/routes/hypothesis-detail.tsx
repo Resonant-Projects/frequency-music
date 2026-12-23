@@ -233,7 +233,6 @@ export function HypothesisDetailPage() {
       <Show when={hypothesis()}>
         {(h) => (
           <UICard>
-            {/* Badges */}
             <div class={headerBadgesClass}>
               <UIBadge tone="gold">{h().status}</UIBadge>
               <UIBadge tone="cream">{h().sourceIds.length} citations</UIBadge>
@@ -242,7 +241,6 @@ export function HypothesisDetailPage() {
               </Show>
             </div>
 
-            {/* Title */}
             <h1 class={detailTitleClass}>{h().title}</h1>
             <UINotice
               class={css({ mt: "2" })}
@@ -250,12 +248,10 @@ export function HypothesisDetailPage() {
               error={noticeError()}
             />
 
-            {/* Question */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Question</h2>
             <p class={questionClass}>{h().question}</p>
 
-            {/* Hypothesis */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Hypothesis</h2>
             <p class={bodyClass}>{h().hypothesis}</p>
@@ -281,12 +277,10 @@ export function HypothesisDetailPage() {
               )}
             </Show>
 
-            {/* Rationale */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Rationale</h2>
             <Markdown content={h().rationaleMd} />
 
-            {/* Concepts */}
             <Show when={(h().concepts ?? []).length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Concepts</h2>
@@ -297,7 +291,6 @@ export function HypothesisDetailPage() {
               </div>
             </Show>
 
-            {/* Open Questions */}
             <Show when={(h().openQuestions ?? []).length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Open Questions</h2>
@@ -308,7 +301,6 @@ export function HypothesisDetailPage() {
               </ul>
             </Show>
 
-            {/* Linked Sources */}
             <Show when={h().sources.length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Linked Sources</h2>
@@ -344,7 +336,6 @@ export function HypothesisDetailPage() {
               </div>
             </Show>
 
-            {/* Status Controls */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Meaning Metadata</h2>
             <div class={css({ display: "grid", gap: "3", mb: "4" })}>
@@ -426,7 +417,6 @@ export function HypothesisDetailPage() {
               </For>
             </div>
 
-            {/* Resolution (only when evaluated) */}
             <Show when={h().status === "evaluated"}>
               <div class={css({ mt: "4" })}>
                 <h2 id="hyp-resolution-heading" class={sectionLabel}>
@@ -455,7 +445,6 @@ export function HypothesisDetailPage() {
               </div>
             </Show>
 
-            {/* Meta */}
             <hr class={goldDivider} />
             <div class={metaLine}>
               Created: <DateTime value={h().createdAt} />

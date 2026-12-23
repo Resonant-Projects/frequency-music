@@ -23,8 +23,7 @@ import { traceable } from "langsmith/traceable";
  * binary via a thread API (`new Codex()` -> `startThread()` ->
  * `thread.run(prompt, { outputSchema })`) and reuses the CLI's ChatGPT
  * subscription login state from `CODEX_HOME/auth.json`. There is no HTTP
- * endpoint; the previous `codexAppServer.ts` adapter targeted a protocol that
- * does not exist and has been removed.
+ * endpoint.
  *
  * This model is `invoke`-only. `bindTools` intentionally throws so the provider
  * layer routes tool-binding calls to OpenRouter (see `requiresToolBinding`).

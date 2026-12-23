@@ -63,7 +63,6 @@ async function main() {
     process.exit(1);
   }
 
-  // Generate hypothesis
   console.log("🧪 Generating hypothesis from extraction...\n");
 
   try {
@@ -79,7 +78,6 @@ async function main() {
     console.log(`   Title: ${hypothesisResult.generated.title}`);
     console.log(`   Question: ${hypothesisResult.generated.question}\n`);
 
-    // Generate recipe
     console.log("📋 Generating recipe from hypothesis...\n");
 
     const recipeResult = await client.action(
@@ -97,7 +95,6 @@ async function main() {
       `   DAW Checklist: ${recipeResult.generated.dawChecklist.length} items\n`,
     );
 
-    // Output summary
     console.log("=".repeat(60));
     console.log("EXPERIMENT READY");
     console.log("=".repeat(60));

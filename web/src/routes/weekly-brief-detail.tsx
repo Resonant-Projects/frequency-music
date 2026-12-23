@@ -550,7 +550,6 @@ export function WeeklyBriefDetailPage() {
       <Show when={brief()}>
         {(b) => (
           <UICard>
-            {/* Badges */}
             <div class={badgesClass}>
               <UIBadge tone="gold">Week {b().weekOf}</UIBadge>
               <UIBadge tone="cream">{b().visibility}</UIBadge>
@@ -576,7 +575,6 @@ export function WeeklyBriefDetailPage() {
               </Show>
             </div>
 
-            {/* Title */}
             <h1
               ref={(element) => {
                 briefTitle = element;
@@ -587,7 +585,6 @@ export function WeeklyBriefDetailPage() {
               {extractTitle(b().bodyMd)}
             </h1>
 
-            {/* Meta */}
             <p class={metaLine}>
               model: {b().model} · prompt: {b().promptVersion}
               <Show when={b().publishedAt}>
@@ -1043,7 +1040,6 @@ export function WeeklyBriefDetailPage() {
             <hr class={goldDivider} />
             <Markdown content={bodyWithoutTitle(b().bodyMd)} />
 
-            {/* Todo Items */}
             <Show when={(b().todo ?? []).length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Action Items</h2>
@@ -1100,7 +1096,6 @@ export function WeeklyBriefDetailPage() {
               </UIList>
             </Show>
 
-            {/* Footer meta */}
             <hr class={goldDivider} />
             <div class={metaLine}>
               Created: <DateTime value={b().createdAt} />

@@ -186,12 +186,10 @@ export function RecipeDetailPage() {
               )}
             </Show>
 
-            {/* Body */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Body</h2>
             <Markdown content={r().bodyMd} />
 
-            {/* Parameters */}
             <Show when={r().parameters.length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Parameters</h2>
@@ -209,7 +207,6 @@ export function RecipeDetailPage() {
               </div>
             </Show>
 
-            {/* DAW Checklist */}
             <Show when={r().dawChecklist.length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>DAW Checklist</h2>
@@ -220,7 +217,6 @@ export function RecipeDetailPage() {
               </ol>
             </Show>
 
-            {/* Protocol */}
             <Show when={r().protocol}>
               {(proto) => (
                 <>

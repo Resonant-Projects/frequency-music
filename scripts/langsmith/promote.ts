@@ -241,8 +241,8 @@ export function completeMeans(
 
 /**
  * Best-effort parse of per-evaluator baseline means from docs/eval-baselines.md.
- * The exact table shape is owned by plan 02 Task 4 and not yet created, so this
- * is deliberately lenient: within the section whose heading mentions the target
+ * That file documents the table shape. The parse is deliberately lenient:
+ * within the section whose heading mentions the target
  * (or across the whole doc if it has no headings), any markdown table row whose
  * first cell is a label and whose last cell parses as a number is treated as
  * `{ evaluatorKey: mean }`.
