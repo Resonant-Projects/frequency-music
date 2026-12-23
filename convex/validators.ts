@@ -8,6 +8,7 @@ import {
   editorialArtifactKindValidator,
   editorialArtifactStatusValidator,
   editorialEvidenceStatusValidator,
+  entityTypeValidator,
   hypothesisStatusValidator,
   loopReportValidator,
   recipeProtocolValidator,
@@ -604,15 +605,6 @@ export const editorialSignalClusterValidator = v.object({
 // ============================================================================
 // KNOWLEDGE GRAPH: EDGE
 // ============================================================================
-
-const entityTypeValidator = v.union(
-  v.literal("source"),
-  v.literal("extraction"),
-  v.literal("hypothesis"),
-  v.literal("recipe"),
-  v.literal("concept"),
-  v.literal("composition"),
-);
 
 export const edgeReturnValidator = v.object({
   _id: v.id("edges"),

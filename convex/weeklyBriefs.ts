@@ -25,6 +25,7 @@ import {
 import { requireAuth } from "./auth";
 import { recordEditCapture } from "./editCaptures";
 import { modelForTask } from "./llm";
+import { yieldBandValidator } from "./phase2";
 import {
   loopReportValidator,
   recommendedActionValidator,
@@ -38,6 +39,7 @@ import {
 import { feedProposalZ } from "./shared/feedProposals";
 import {
   campaignReturnValidator,
+  editorialSignalClusterValidator,
   failureArchiveEntryValidator,
   hypothesisReturnValidator,
   recipeReturnValidator,
@@ -690,12 +692,6 @@ export async function computeLoopReport(
   };
 }
 
-const yieldBandValidator = v.union(
-  v.literal("high"),
-  v.literal("mixed"),
-  v.literal("low"),
-);
-
 const editorialSignalConceptValidator = v.object({
   conceptName: v.string(),
   displayName: v.string(),
@@ -707,13 +703,6 @@ const editorialSignalConceptValidator = v.object({
   positiveSignals: v.number(),
   negativeSignals: v.number(),
   netYieldScore: v.number(),
-  yieldBand: yieldBandValidator,
-});
-
-const editorialSignalClusterValidator = v.object({
-  domain: v.string(),
-  conceptNames: v.array(v.string()),
-  score: v.number(),
   yieldBand: yieldBandValidator,
 });
 
