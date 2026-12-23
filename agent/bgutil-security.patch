@@ -1,6 +1,6 @@
 --- a/server/package.json
 +++ b/server/package.json
-@@ -49,7 +49,13 @@
+@@ -49,7 +49,14 @@
          "typescript-eslint": "^8.71.0"
      },
      "overrides": {
@@ -11,12 +11,26 @@
 +        "source-map-js": "1.2.2",
 +        "body-parser": "2.4.0",
 +        "undici": "7.30.1",
-+        "ip-address": "10.7.4"
++        "ip-address": "10.7.4",
++        "parse5": "8.1.1"
      },
      "allowScripts": {
          "canvas@3.2.3": true,
 --- a/server/package-lock.json
 +++ b/server/package-lock.json
+@@ -1900,9 +1900,9 @@
+             "license": "MIT"
+         },
+         "node_modules/axios": {
+-            "version": "1.20.0",
+-            "resolved": "https://registry.npmjs.org/axios/-/axios-1.20.0.tgz",
+-            "integrity": "sha512-r8aOh8j9cGKpgQAqpzrUHnSIc6a59Y3Xf/cv8sy1DrHCkZHzQGEuoq1tARk6qSyDdtQGSDgpb9kFlruzPvrgwg==",
++            "version": "1.21.0",
++            "resolved": "https://registry.npmjs.org/axios/-/axios-1.21.0.tgz",
++            "integrity": "sha512-YCzXMB53Q9PZBsh7yN7wtapit4WepwcHS2fP8QhGsBxSz5YtgYobV7GGlWlAJi+RxfU77GQTQi2DSLUma42EYA==",
+             "license": "MIT",
+             "dependencies": {
+                 "follow-redirects": "^1.16.0",
 @@ -1942,9 +1942,9 @@
              "license": "MIT"
          },
@@ -55,6 +69,19 @@
                  "raw-body": "^3.0.2",
                  "type-is": "^2.1.0"
              },
+@@ -2387,9 +2387,9 @@
+             }
+         },
+         "node_modules/entities": {
+-            "version": "8.0.0",
+-            "resolved": "https://registry.npmjs.org/entities/-/entities-8.0.0.tgz",
+-            "integrity": "sha512-zwfzJecQ/Uej6tusMqwAqU/6KL2XaB2VZ2Jg54Je6ahNBGNH6Ek6g3jjNCF0fG9EWQKGZNddNjU5F1ZQn/sBnA==",
++            "version": "9.0.0",
++            "resolved": "https://registry.npmjs.org/entities/-/entities-9.0.0.tgz",
++            "integrity": "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==",
+             "license": "BSD-2-Clause",
+             "engines": {
+                 "node": ">=20.19.0"
 @@ -2884,9 +2884,9 @@
              "license": "ISC"
          },
@@ -81,6 +108,23 @@
              "license": "MIT",
              "engines": {
                  "node": ">= 12"
+@@ -3758,12 +3758,12 @@
+             }
+         },
+         "node_modules/parse5": {
+-            "version": "8.0.1",
+-            "resolved": "https://registry.npmjs.org/parse5/-/parse5-8.0.1.tgz",
+-            "integrity": "sha512-z1e/HMG90obSGeidlli3hj7cbocou0/wa5HacvI3ASx34PecNjNQeaHNo5WIZpWofN9kgkqV1q5YvXe3F0FoPw==",
++            "version": "8.1.1",
++            "resolved": "https://registry.npmjs.org/parse5/-/parse5-8.1.1.tgz",
++            "integrity": "sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==",
+             "license": "MIT",
+             "dependencies": {
+-                "entities": "^8.0.0"
++                "entities": "^9.0.0"
+             },
+             "funding": {
+                 "url": "https://github.com/inikulin/parse5?sponsor=1"
 @@ -3898,9 +3898,9 @@
              }
          },
