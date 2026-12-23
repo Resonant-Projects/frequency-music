@@ -115,7 +115,9 @@ export async function runBackfill(
   const sleep =
     hooks.sleep ??
     ((milliseconds: number) =>
-      new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, milliseconds);
+      }));
   const run: BackfillRun = {
     enabled: null,
     batches: 0,
