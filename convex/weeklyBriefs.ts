@@ -46,6 +46,7 @@ import {
   thesisReturnValidator,
   weeklyBriefReturnValidator,
 } from "./validators";
+import { withRecentRows } from "./weeklyBriefWindow";
 
 interface BriefParameter {
   kind?: string;
@@ -727,9 +728,9 @@ const loadBriefContextReturnsValidator = v.object({
 // Actions have no ctx.db, so brief generation reads all its DB-derived context
 // here (V8 runtime) and receives it over ctx.runQuery.
 export const loadBriefContext = internalQuery({
-  args: {},
+  args: { createdAfter: v.optional(v.number()) },
   returns: loadBriefContextReturnsValidator,
-  handler: async (ctx) => {
+  handler: async (ctx, { createdAfter }) => {
     const [recommendationContext, editorialSignals, loopReport] =
       await Promise.all([
         computeRecommendedActionContext(ctx.db, { limit: 5 }),
@@ -745,7 +746,11 @@ export const loadBriefContext = internalQuery({
             .order("desc")
             .take(10);
     return {
-      recommendationContext,
+      recommendationContext: await withRecentRows(
+        ctx.db,
+        recommendationContext,
+        createdAfter,
+      ),
       extraActiveTheses,
       editorialSignals,
       loopReport,
@@ -768,7 +773,7 @@ export async function generateBriefCore(
 
   const briefContext: LoadBriefContext = await ctx.runQuery(
     internal.weeklyBriefs.loadBriefContext,
-    {},
+    { createdAfter: cutoff },
   );
   const {
     recommendationContext,
