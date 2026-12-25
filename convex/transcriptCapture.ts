@@ -85,8 +85,9 @@ export const listTranscriptBacklog = internalQuery({
  * - unavailable: the video has no usable audio or speech (review_needed);
  * - attempted: a failure; the Source moves behind untried ones, and after
  *   MAX_TRANSCRIPT_ATTEMPTS of them it is parked for review;
- * - rate_limited: YouTube or Groq refused the request; the Source moves
- *   behind untried ones without counting against it.
+ * - rate_limited: not the video's fault, so it does not count: a rate limit, a
+ *   Groq outage or a stream that has not started. The Source moves behind
+ *   untried ones.
  */
 export const recordTranscriptCapture = internalMutation({
   args: {
