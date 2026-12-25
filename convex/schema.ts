@@ -581,7 +581,7 @@ export default defineSchema({
     enabled: v.boolean(),
     lastPolledAt: v.optional(v.number()),
     lastItemAt: v.optional(v.number()),
-    pollIntervalMs: v.optional(v.number()), // Default: 6 hours
+    pollIntervalMs: v.optional(v.number()), // Stored but never read; the poll-feeds cron sets the interval
     metadata: v.optional(v.any()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1250,9 +1250,8 @@ export default defineSchema({
     wikipedia: v.optional(v.string()), // Wikipedia URL
     definitionSource: v.optional(v.id("sources")), // Source that best defines this
 
-    // Stats (updated by triggers/actions)
-    mentionCount: v.number(), // How many sources mention this
-    hypothesisCount: v.number(), // How many hypotheses involve this
+    mentionCount: v.number(), // Maintained by convex/graph.ts
+    hypothesisCount: v.number(), // Inserted as 0 and never updated; count edges instead
 
     createdAt: v.number(),
     updatedAt: v.number(),

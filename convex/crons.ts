@@ -35,7 +35,8 @@ crons.interval(
 );
 
 // Extract & analyze: run batch extraction every 8 hours (3 sources per run)
-// Uses @convex-dev/workflow so each extraction step has its own timeout + retries
+// Uses @convex-dev/workflow so each extraction step has its own timeout. Steps
+// do not retry: operational recovery owns generation retries.
 crons.interval(
   "batch-extract",
   { hours: 8 },
@@ -71,7 +72,8 @@ crons.interval(
 );
 
 // Close needs_review runs whose drafts are all resolved (or that never got a
-// draft written) so a run can't wedge in needs_review forever. See plan 013.
+// draft written) so a run can't wedge in needs_review forever. See
+// plans/archive/013-wire-reconcile-reviewed-runs.md.
 crons.interval(
   "reconcile-reviewed-agent-runs",
   { minutes: 15 },
@@ -79,7 +81,8 @@ crons.interval(
   {},
 );
 
-// Refresh dashboard/inbox row counts (see plans/005) so hot queries never full-scan
+// Refresh dashboard/inbox row counts so hot queries never full-scan
+// (see plans/archive/005-dashboard-query-scaling.md)
 crons.interval(
   "recompute-stats",
   { minutes: 30 },

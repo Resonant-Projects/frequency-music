@@ -1,10 +1,7 @@
 /**
- * Durable Workflows for Resonant Projects
- *
- * Uses @convex-dev/workflow for:
- * - Reliable extraction pipeline with retries
- * - Batch hypothesis/recipe generation
- * - Weekly brief generation
+ * Durable workflows for extraction, hypothesis generation and the full
+ * pipeline. Steps that generate extractions or hypotheses pass `retry: false`;
+ * weekly briefs run from convex/weeklyBriefs.ts instead.
  */
 
 import { v } from "convex/values";
@@ -40,9 +37,6 @@ export function countBatchExtractionOutcomes(outcomes: boolean[]) {
 // EXTRACTION WORKFLOW
 // ============================================================================
 
-/**
- * Extract a single source with retry logic
- */
 export const extractSourceWorkflow = workflowManager.define({
   args: {
     sourceId: v.id("sources"),
@@ -51,7 +45,6 @@ export const extractSourceWorkflow = workflowManager.define({
   },
   handler: async (ctx, args): Promise<void> => {
     const devBypassSecret = args.devBypassSecret;
-    // Validate source exists and has content
     const source = await ctx.runQuery(internal.sourceReads.get, {
       id: args.sourceId,
     });
@@ -77,9 +70,6 @@ export const extractSourceWorkflow = workflowManager.define({
   },
 });
 
-/**
- * Batch extraction workflow
- */
 export const batchExtractionWorkflow = workflowManager.define({
   args: {
     limit: v.optional(v.number()),
@@ -160,9 +150,6 @@ export const generateHypothesisWorkflow = workflowManager.define({
   },
 });
 
-/**
- * Batch hypothesis generation
- */
 export const batchHypothesisWorkflow = workflowManager.define({
   args: {
     limit: v.optional(v.number()),
