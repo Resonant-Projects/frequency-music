@@ -17,9 +17,6 @@ import { feedReturnValidator } from "./validators";
 // QUERIES
 // ============================================================================
 
-/**
- * List all enabled feeds
- */
 export const listEnabled = query({
   args: {},
   returns: v.array(feedReturnValidator),
@@ -31,9 +28,6 @@ export const listEnabled = query({
   },
 });
 
-/**
- * List all feeds
- */
 export const list = query({
   args: {},
   returns: v.array(feedReturnValidator),
@@ -42,9 +36,6 @@ export const list = query({
   },
 });
 
-/**
- * Get a single feed
- */
 export const get = query({
   args: { id: v.id("feeds") },
   returns: v.union(feedReturnValidator, v.null()),
@@ -81,9 +72,6 @@ export const getByIds = query({
 // MUTATIONS
 // ============================================================================
 
-/**
- * Create a new feed
- */
 export const create = mutation({
   args: {
     name: v.string(),
@@ -159,9 +147,6 @@ export const proposeFeed = internalMutation({
   },
 });
 
-/**
- * Update feed poll timestamp
- */
 export const updateLastPolled = internalMutation({
   args: {
     id: v.id("feeds"),
@@ -180,9 +165,6 @@ export const updateLastPolled = internalMutation({
   },
 });
 
-/**
- * Toggle feed enabled status
- */
 export const setEnabled = mutation({
   args: {
     id: v.id("feeds"),
@@ -218,9 +200,6 @@ export const setEnabled = mutation({
   },
 });
 
-/**
- * Delete a feed
- */
 export const remove = mutation({
   args: { id: v.id("feeds"), devBypassSecret: v.optional(v.string()) },
   returns: v.null(),
@@ -235,9 +214,6 @@ export const remove = mutation({
 // SEED DATA - Initial feeds from source document
 // ============================================================================
 
-/**
- * Seed the initial feeds from the source document
- */
 export const seedInitialFeeds = internalMutation({
   args: {},
   returns: v.array(

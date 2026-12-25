@@ -663,8 +663,8 @@ export async function finalizeRunNode(
             }
           } catch (draftError) {
             // A needs_review run with no persisted draft can never be closed by a
-            // human. Fail the run so it leaves the review queue instead of
-            // wedging. See plan 013.
+            // human. Fail it so it leaves the review queue. See
+            // plans/archive/013-wire-reconcile-reviewed-runs.md.
             const draftFailureMessage = redactError(draftError);
             auditEvents.push(
               ...(await appendRemoteAuditEvent(

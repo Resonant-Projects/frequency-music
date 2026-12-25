@@ -51,13 +51,9 @@ interface SupadataResponse {
   transcript?: SupadataTranscriptSegment[];
 }
 
-/**
- * Fetch transcript using Supadata API (reliable third-party service)
- */
 async function fetchYouTubeTranscript(
   videoId: string,
 ): Promise<TranscriptSegment[]> {
-  // Use Supadata's free YouTube transcript API
   const apiUrl = `https://api.supadata.ai/v1/youtube/transcript?video_id=${videoId}&text=true`;
 
   const response = await fetchWithTimeout(apiUrl, {
@@ -67,7 +63,6 @@ async function fetchYouTubeTranscript(
   });
 
   if (!response.ok) {
-    // Fall back to trying tactiq's free API
     const tactiqUrl = `https://tactiq-apps-prod.tactiq.io/transcript?videoId=${videoId}&langCode=en`;
     const tactiqResponse = await fetchWithTimeout(tactiqUrl);
 
@@ -89,7 +84,7 @@ async function fetchYouTubeTranscript(
   const data = (await response.json()) as SupadataResponse;
 
   if (data.content) {
-    // Supadata returns plain text, convert to segments
+    // `text=true` returns one untimed string.
     return [
       {
         text: data.content,
