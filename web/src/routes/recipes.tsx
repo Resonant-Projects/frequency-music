@@ -34,7 +34,6 @@ import { stripMarkdown } from "../lib/essay-parse";
 import { parseLines } from "../lib/markdown-utils";
 import { api } from "../../../convex/_generated/api";
 
-type HypothesisRow = { _id: string; title: string };
 type RecipeRow = FunctionReturnType<typeof api.recipes.listByStatus>[number];
 
 function parseParameters(input: string) {
@@ -180,10 +179,8 @@ export function RecipesPage() {
           onChange={(event) => setHypothesisId(event.currentTarget.value)}
         >
           <option value="">Select hypothesis</option>
-          <For each={hypotheses() ?? []}>
-            {(item: HypothesisRow) => (
-              <option value={String(item._id)}>{item.title}</option>
-            )}
+          <For each={hypotheses() ?? []} keyed={(row) => row._id}>
+            {(item) => <option value={item()._id}>{item().title}</option>}
           </For>
         </UISelect>
 

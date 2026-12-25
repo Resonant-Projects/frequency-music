@@ -385,11 +385,14 @@ function StudioUploadForm(props: {
                 ? "No machine render is waiting for comparison"
                 : "Choose a machine render"}
             </option>
-            <For each={candidates.data() ?? []}>
+            <For
+              each={candidates.data() ?? []}
+              keyed={(candidate) => candidate.artifactId}
+            >
               {(row) => (
-                <option value={row.artifactId}>
-                  {row.recipeTitle} · {row.durationSecs} s · renderer{" "}
-                  {row.rendererVersion} · plan {shortDigest(row.planDigest)}
+                <option value={row().artifactId}>
+                  {row().recipeTitle} · {row().durationSecs} s · renderer{" "}
+                  {row().rendererVersion} · plan {shortDigest(row().planDigest)}
                 </option>
               )}
             </For>

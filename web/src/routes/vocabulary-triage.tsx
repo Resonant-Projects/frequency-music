@@ -286,9 +286,9 @@ function TriageRow(props: {
                   }
                 >
                   <option value="">Choose a target…</option>
-                  <For each={props.knownTargets}>
+                  <For each={props.knownTargets} keyed={(row) => row._id}>
                     {(target) => (
-                      <option value={target._id}>{target.name}</option>
+                      <option value={target()._id}>{target().name}</option>
                     )}
                   </For>
                 </UISelect>

@@ -237,10 +237,8 @@ export function FeedbackPage() {
           onChange={(event) => setCompositionId(event.currentTarget.value)}
         >
           <option value="">Select composition</option>
-          <For each={compositions() ?? []}>
-            {(item: Doc<"compositions">) => (
-              <option value={String(item._id)}>{item.title}</option>
-            )}
+          <For each={compositions() ?? []} keyed={(row) => row._id}>
+            {(item) => <option value={item()._id}>{item().title}</option>}
           </For>
         </UISelect>
 
