@@ -22,7 +22,8 @@ export default defineConfig({
       suspicious: "warn",
       perf: "warn",
     },
-    plugins: ["typescript", "unicorn", "import", "promise", "vitest"],
+    // Setting `plugins` replaces Oxlint's defaults, so `oxc` must be listed too.
+    plugins: ["oxc", "typescript", "unicorn", "import", "promise", "vitest"],
     ignorePatterns: [
       "convex/_generated/**",
       "node_modules/**",
@@ -105,6 +106,14 @@ export default defineConfig({
       ],
       // One name per matcher; aliases such as toBeCalled are deprecated in Vitest.
       "vitest/no-alias-methods": "error",
+      // `a -= a - b` is almost always a botched rewrite of `a = a - b`.
+      "oxc/misrefactored-assign-op": "error",
+      // A hand-typed 3.14159 is less precise than Math.PI.
+      "oxc/approx-constant": "error",
+      // Spreading the accumulator in reduce() copies it on every step (O(n^2)).
+      "oxc/no-accumulating-spread": "error",
+      // Not adopted: copying rows in map() keeps query results unmutated.
+      "oxc/no-map-spread": "off",
     },
     overrides: [
       {
