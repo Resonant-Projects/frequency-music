@@ -124,6 +124,14 @@ COPY --chown=agent:agent convex/shared /app/convex/shared
 # upward from /app/convex — link them to the agent install.
 RUN ln -s /app/agent/node_modules /app/node_modules
 USER agent
+
+# Start the worker once. It loads every graph under Bun, names the missing
+# Convex settings and exits 0; a missing module fails the build. The graphs
+# need a model key to load: this one is a placeholder, and there is no network.
+RUN --network=none log="$(ANTHROPIC_API_KEY=smoke-placeholder BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 \
+    bun --no-env-file src/worker/runner.ts 2>&1)" \
+    && echo "$log" | grep -F 'are required to run the worker' \
+    || { echo "$log"; exit 1; }
 EXPOSE 2024
 
 # Default to the always-on worker, run under Bun. Environment comes only from

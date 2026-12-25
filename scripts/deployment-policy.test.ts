@@ -88,6 +88,17 @@ describe("Node runtime policy", () => {
     }
   });
 
+  it("starts the agent worker while its image is built", () => {
+    const runtime = read("agent/Dockerfile").split("\nUSER agent\n")[1];
+    const line = "are required to run the worker";
+    expect(runtime).toContain("bun --no-env-file src/worker/runner.ts 2>&1");
+    expect(runtime).toContain(`grep -F '${line}'`);
+    expect(runtime).toContain(
+      'CMD ["bun", "--no-env-file", "src/worker/runner.ts"]',
+    );
+    expect(read("agent/src/worker/runner.ts")).toContain(line);
+  });
+
   it("documents the pinned LangGraph CLI's Node 24 exception", () => {
     expect(JSON.parse(read("agent/langgraph.json")).node_version).toBe("24");
     expect(JSON.parse(read("agent/package.json")).engines.node).toBe(
