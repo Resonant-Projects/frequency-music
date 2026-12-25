@@ -46,7 +46,10 @@ import {
   extractionContent,
   extractionInputHash,
 } from "./shared/extractionPrompt";
-import { unextractableTextReason } from "./shared/sourceText";
+import {
+  unextractableSourceReason,
+  unextractableTextReason,
+} from "./shared/sourceText";
 import { isMissingTextBlock } from "./shared/statuses";
 import { awaitsPdfText, queuePdfCapture } from "./pdfCapture";
 import {
@@ -155,7 +158,7 @@ export const operatorExtractionPage = query({
           content: extractionContent(text),
           ...(text
             ? (() => {
-                const reason = unextractableTextReason(text);
+                const reason = unextractableSourceReason(source);
                 return reason ? { unextractable: reason } : {};
               })()
             : { unextractable: "no text" }),
