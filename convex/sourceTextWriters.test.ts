@@ -11,8 +11,9 @@ import { modules } from "../harness/modules";
 import { body, seed } from "../harness/sourceRecoveryFixtures";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { sha256Hex } from "./passages";
 import schema from "./schema";
-import { planSourceText, sha256Hex } from "./sourceTextStore";
+import { planSourceText } from "./sourceTextStore";
 import { seedUser } from "./testHelpers";
 
 // Scheduled passage indexing stays queued: each test compares the job list.
