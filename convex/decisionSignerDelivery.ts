@@ -62,7 +62,7 @@ export function renderSignerCard(
     !safeText(card.targetTitle, 200) ||
     !safeText(card.note, 400) ||
     !card.payloadSummary.trim() ||
-    !safeText(card.payloadSummary, 700)
+    !safeText(card.payloadSummary, 1500)
   ) {
     throw new Error("Invalid signer card display");
   }

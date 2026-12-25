@@ -15,10 +15,13 @@ import {
   updateSignerCard,
   type SignerCardDisplay,
 } from "./decisionSignerDelivery";
+import {
+  SIGNER_ACTION_LABELS,
+  signerPayloadSummary,
+} from "./decisionSignerDisplay";
 import { discordId, object, telegramId } from "./decisionSignerParsing";
 import { withSignerDeadline } from "./decisionSignerTransport";
 import { createDiscordInteractionHandler } from "./discordInteractions";
-import { isAudioRatingKind, SCORE_KEYS_BY_KIND } from "./shared/audioFeedback";
 import { createTelegramWebhookHandler } from "./telegramWebhook";
 import {
   signerCardZ,
@@ -267,15 +270,6 @@ export const bindDelivered = internalMutation({
   },
 });
 
-const labels = {
-  approve: "Approve",
-  reject: "Reject",
-  supersede: "Supersede",
-  defer: "Defer",
-  enableFeed: "Enable feed",
-  createListeningSession: "Save listening session",
-  rateAudio: "Rate audio",
-};
 /** Full payload values are retained. Oversize displays fail closed to web review. */
 export const display = internalQuery({
   args: intentArgs,
@@ -302,40 +296,13 @@ export const display = internalQuery({
         : "name" in target && typeof target.name === "string"
           ? target.name
           : `${intent.target.kind} ${intent.target.id}`;
-    const lines = Object.entries(intent.payload)
-      .filter(([key]) => key !== "note")
-      .map(
-        ([key, value]) =>
-          `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
-      );
-    if (intent.action === "createListeningSession") {
-      const ratings =
-        "ratings" in intent.payload ? intent.payload.ratings : undefined;
-      for (const name of [
-        "bodilyPleasantness",
-        "goosebumps",
-        "perceivedConsonance",
-        "musicality",
-        "easeOfComposability",
-        "expandability",
-      ] as const) {
-        if (ratings?.[name] === undefined) lines.push(`${name}: Not given`);
-      }
-    }
-    if (intent.action === "rateAudio" && "scores" in intent.payload) {
-      const kind =
-        "kind" in target && isAudioRatingKind(target.kind) ? target.kind : null;
-      const scores = intent.payload.scores;
-      for (const name of kind ? SCORE_KEYS_BY_KIND[kind] : [])
-        if (scores[name] === undefined) lines.push(`${name}: Not given`);
-    }
     return {
       intentId,
       code: intent.code,
-      actionLabel: labels[intent.action],
+      actionLabel: SIGNER_ACTION_LABELS[intent.action],
       targetTitle: title,
       note: "note" in intent.payload ? (intent.payload.note ?? "") : "",
-      payloadSummary: lines.join("\n") || "No additional payload.",
+      payloadSummary: signerPayloadSummary(intent, target),
       payloadDigest: intent.payloadDigest,
     };
   },

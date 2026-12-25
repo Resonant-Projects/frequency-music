@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { getFunctionName, makeFunctionReference } from "convex/server";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { modules } from "../harness/modules";
+import { internal } from "./_generated/api";
 import { agentToolByName } from "./agentToolRegistry";
 import { agentToolHttpHandlers } from "./agentToolsHttp";
 import schema from "./schema";
@@ -218,6 +219,10 @@ describe("Wave 2 tool bindings", () => {
     );
     expect(listeningIntent?.payload).toEqual(listening.command.payload);
     expect(listeningIntent?.signature).toBeUndefined();
+    const card = await t.query(internal.decisionSignerRuntime.display, {
+      intentId: listeningIntent!._id,
+    });
+    expect(card?.payloadSummary).toContain(proposal.transcript);
     const runAction = vi.fn();
     const response = await (
       agentToolHttpHandlers.proposeDecision as unknown as {

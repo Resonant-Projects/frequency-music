@@ -153,8 +153,9 @@ raw responses or upstream exception messages. No provider request is logged.
 
 Only verified response chat/message IDs become bindings. Card display includes
 the target, action, note, digest and complete payload values, including explicitly
-absent listening ratings. The existing renderer rejects overlong content instead
-of truncating a decision. Such intents remain reviewable on the web.
+absent listening ratings. A listening card also shows the transcript, which is
+saved as the session's feedback. The existing renderer rejects overlong content
+instead of truncating a decision. Such intents remain reviewable on the web.
 
 `refresh` reads the canonical intent. Terminal states replace controls with the
 saved status. A rejected event on an active intent does not change its card.

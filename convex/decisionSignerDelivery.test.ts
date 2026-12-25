@@ -34,7 +34,7 @@ describe("signer card transport", () => {
     expect(() =>
       renderSignerCard("telegram", {
         ...card,
-        payloadSummary: "x".repeat(701),
+        payloadSummary: "x".repeat(1501),
       }),
     ).toThrow("Invalid signer card display");
     expect(() =>
