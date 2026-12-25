@@ -18,7 +18,8 @@ if (!agentSecret) {
 }
 
 const client = getConvexClient();
-const query = createEvalQuery(client, getDevBypassSecret());
+const devBypassSecret = getDevBypassSecret();
+const query = createEvalQuery(client, devBypassSecret);
 
 function toJsonl(rows: unknown[]) {
   return rows.map((row) => JSON.stringify(row)).join("\n");
@@ -110,6 +111,7 @@ await writeJsonl(
 
 const weeklyBriefs = (await client.query("weeklyBriefs:list" as any, {
   limit: 25,
+  devBypassSecret,
 })) as any[];
 
 const weeklyBriefCandidates = weeklyBriefs.filter((brief) => {

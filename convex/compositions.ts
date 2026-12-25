@@ -9,6 +9,7 @@ import {
   getBranchFailureStatusForComposition,
   getFailureStatusForComposition,
 } from "./failures";
+import { readerQuery } from "./readerQuery";
 import {
   compositionLineageValidator,
   compositionReturnValidator,
@@ -57,7 +58,7 @@ export const list = query({
   },
 });
 
-export const get = query({
+export const get = readerQuery({
   args: { id: v.id("compositions") },
   returns: v.union(
     v.object({
@@ -88,7 +89,7 @@ export const get = query({
   },
 });
 
-export const getLineage = query({
+export const getLineage = readerQuery({
   args: { id: v.id("compositions") },
   returns: v.union(compositionLineageValidator, v.null()),
   handler: async (ctx, args) => {
