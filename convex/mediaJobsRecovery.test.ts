@@ -141,6 +141,75 @@ describe("mediaJobs recovery", () => {
     },
   );
 
+  test.each(["queued", "claimed", "done"] as const)(
+    "a retry leaves a newer identical job that is %s alone",
+    async (status) => {
+      const { t, jobId, failureId } = await approvedMediaRecovery();
+      await t.run((ctx) => ctx.db.patch(jobId, { status: "parked" }));
+      const newer = await t.mutation(internal.mediaJobs.enqueue, {
+        input: probe,
+      });
+      expect(newer.created).toBe(true);
+      await t.run(async (ctx) => {
+        await ctx.db.patch(newer.jobId, { status });
+        await ctx.db.patch(failureId, { status: "retrying", attempts: 1 });
+      });
+      await t.mutation(internal.operationFailures.dispatch, {
+        failureId,
+        attempt: 1,
+      });
+      const jobs = await t.run((ctx) => ctx.db.query("mediaJobs").collect());
+      expect(jobs.map((job) => job.status)).toEqual(["parked", status]);
+      expect((await t.run((ctx) => ctx.db.get(failureId)))?.status).toBe(
+        "resolved",
+      );
+    },
+  );
+
+  test("two identical parked jobs are retried as one", async () => {
+    const { t, jobId, failureId } = await approvedMediaRecovery();
+    await t.run((ctx) => ctx.db.patch(jobId, { status: "parked" }));
+    const newer = await t.mutation(internal.mediaJobs.enqueue, {
+      input: probe,
+    });
+    const newerFailureId = await t.run(async (ctx) => {
+      await ctx.db.patch(newer.jobId, { status: "parked" });
+      await ctx.db.patch(failureId, { status: "retrying", attempts: 1 });
+      const { _id, _creationTime, ...failure } = (await ctx.db.get(failureId))!;
+      return await ctx.db.insert("operationFailures", {
+        ...failure,
+        operationId: `media:${newer.jobId}`,
+        target: { kind: "audioUpload", jobId: newer.jobId },
+      });
+    });
+    for (const id of [failureId, newerFailureId])
+      await t.mutation(internal.operationFailures.dispatch, {
+        failureId: id,
+        attempt: 1,
+      });
+    const jobs = await t.run((ctx) => ctx.db.query("mediaJobs").collect());
+    expect(jobs.map((job) => job.status)).toEqual(["queued", "parked"]);
+    expect((await t.run((ctx) => ctx.db.get(newerFailureId)))?.status).toBe(
+      "resolved",
+    );
+  });
+
+  test("a retry leaves its own active job alone", async () => {
+    const { t, failureId } = await approvedMediaRecovery();
+    await t.run((ctx) =>
+      ctx.db.patch(failureId, { status: "retrying", attempts: 1 }),
+    );
+    expect(
+      await t.mutation(internal.operationFailures.dispatch, {
+        failureId,
+        attempt: 1,
+      }),
+    ).toBe(false);
+    expect((await t.run((ctx) => ctx.db.get(failureId)))?.status).toBe(
+      "retrying",
+    );
+  });
+
   test("new media prerequisites block an already approved retry", async () => {
     const { t, jobId, failureId } = await approvedMediaRecovery();
     await t.run(async (ctx) => {

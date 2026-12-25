@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { zodToConvex } from "convex-helpers/server/zod4";
+import { mediaRecoveryConstraint, replacedMediaJob } from "./mediaJobRecovery";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -322,19 +323,6 @@ async function unsupportedRecovery(
   return undefined;
 }
 
-function mediaRecoveryConstraint(job: Doc<"mediaJobs"> | null) {
-  if (!job) return "Media job no longer exists";
-  if (job.input.rendererVersion.startsWith("essay-"))
-    return "Operator renderer must resume its retained local audio";
-  if (
-    /renderer version mismatch|checkpoint missing|checksum mismatch|over the .*upload cap|no handler for kind/i.test(
-      job.error ?? "",
-    )
-  )
-    return "Media prerequisites require operator review";
-  return undefined;
-}
-
 async function extractionRecoveryConstraint(
   attempt: Doc<"extractionAttempts"> | null,
   source: Doc<"sources"> | null,
@@ -551,6 +539,10 @@ export const dispatch = internalMutation({
       }
       // An active job already has an owner. Never steal its lease.
       if (job?.status !== "parked" && job?.status !== "failed") return false;
+      if (await replacedMediaJob(ctx, job)) {
+        await finishRecovery(ctx, failureId, true);
+        return true;
+      }
       await ctx.db.patch(job._id, {
         status: "queued",
         finishedAt: undefined,
