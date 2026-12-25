@@ -12,7 +12,6 @@
 import { getConvexUrl } from "../lib/convexClient";
 import type { Id } from "../../convex/_generated/dataModel";
 import { redactError } from "../../convex/shared/redactError";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFile,
@@ -54,6 +53,7 @@ import { chunkForLimit } from "../../media/src/tts/chunk";
 import { type VoiceKey, requireEnv, synthesize, voiceFor } from "./voices";
 import { wordErrorRate } from "./wer";
 import { assertNewSources, reservedSources } from "./history";
+import { createMediaWorker } from "./mediaWorker";
 import {
   type EssayOverride,
   type SpokenSegment,
@@ -596,6 +596,12 @@ async function render(
   }
 }
 
+const worker = createMediaWorker({
+  host: MEDIA_HOST,
+  container: MEDIA_CONTAINER,
+  marker: join(OUT, "media-worker-stopped"),
+});
+
 async function publish(batch: string): Promise<void> {
   const manifest = await readManifest(batch);
   const client = productionClient();
@@ -607,7 +613,7 @@ async function publish(batch: string): Promise<void> {
     throw new Error("house voice changed; re-evaluate before publishing");
   }
   const published = await publishedSources(client);
-  const pending = [];
+  const pending: ManifestEntry[] = [];
   for (const entry of manifest.entries) {
     if (published.has(entry.source)) {
       console.log(`${entry.slug}: already in the feed`);
@@ -681,14 +687,7 @@ async function publish(batch: string): Promise<void> {
       effects: `stop the idle media worker, publish ${pending.length} essay episode(s) through the leased narrate/assemble lifecycle, restart the worker`,
     }),
   );
-  let stopped = false;
-  try {
-    execFileSync(
-      "ssh",
-      [MEDIA_HOST, `sudo -n docker stop --time 30 ${MEDIA_CONTAINER}`],
-      { stdio: "pipe" },
-    );
-    stopped = true;
+  await worker.whileStopped(async () => {
     if (await busy())
       throw new Error("queue changed while stopping the worker");
     // An interrupted run leaves at most one essay with a queued job (each
@@ -737,18 +736,7 @@ async function publish(batch: string): Promise<void> {
       throw new Error(
         `Publication finished with failed essays: ${failed.join(", ")}`,
       );
-  } finally {
-    if (stopped) {
-      execFileSync(
-        "ssh",
-        [MEDIA_HOST, `sudo -n docker start ${MEDIA_CONTAINER}`],
-        {
-          stdio: "pipe",
-        },
-      );
-      console.log("production media worker restarted");
-    }
-  }
+  });
 }
 
 // A hash of the rendered audio itself is part of the job identity, so a
@@ -1089,7 +1077,14 @@ async function main(): Promise<void> {
       capChars: positiveInteger(values["cap-chars"], "--cap-chars"),
     });
   } else if (command === "publish") {
-    await publish(batch);
+    try {
+      await publish(batch);
+    } finally {
+      // Whatever ended this run, an earlier one may have been killed before it
+      // started the worker again. Not sooner: a running worker would claim the
+      // queued job that publish resumes.
+      worker.restore();
+    }
   } else {
     throw new Error(`unknown command ${command}`);
   }

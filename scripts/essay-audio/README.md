@@ -79,6 +79,15 @@ vpx tsx scripts/essay-audio/episodes.ts publish --batch 20261010-elevenlabs-01
   its exact narration or assembly snapshot under the original job ID, preserving
   retained output and attached uploads. Keep the batch's `publisher/retained`
   directory while a job is parked; successful completion removes its checkpoints.
+  The script starts the worker again after an error, Ctrl+C, a termination
+  signal or a closed terminal. If the machine loses power, the connection stays
+  down, or the run is killed before the worker is back,
+  `out/essay-audio/media-worker-stopped` remains. The worker may then be
+  stopped. The next `publish` from the same checkout starts it. To start it by
+  hand, run `docker start` for the media container on the media host, then
+  delete that file. Run one `publish` at a time. After Ctrl+C while the worker
+  is being stopped, wait a minute before the next one: the host may still be
+  stopping and starting it.
 
 The private feed lists the newest 100 episodes (`FEED_LIMIT` in
 `convex/podcast.ts`). Publish in batches you will listen to.
