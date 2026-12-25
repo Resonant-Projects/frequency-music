@@ -204,7 +204,7 @@ The production-source search for `TODO|FIXME|stub|not implemented|coming soon` f
 
 Active plans 008/13/11/15/16, `docs/plans/README.md`, the meaning checkpoints, listen-first specs and media runbooks were reconciled with the current call sites. `scripts/archive/` was searched/read only, never executed/formatted/edited. “Implemented” in an old plan is not imported as a current proof claim. Root README still has stale storage/prompt descriptions (G12).
 
-Root, web, agent and media package scripts/configs/environment schemas were inspected separately. Root `verify` omits browser fixtures, web unit tests and the web build. CI runs all three ([#352](https://github.com/Resonant-Projects/frequency-music/pull/352)); `agent build` is a LangGraph/container build, not required for these injected graph tests. The media service start and agent worker start would load service config and poll a backend; neither was started. Operator recovery/deployment automation is represented by O07, not exercised against infrastructure.
+Root, web, agent and media package scripts/configs/environment schemas were inspected separately. Root `verify` omits browser fixtures and the web build. CI runs both ([#352](https://github.com/Resonant-Projects/frequency-music/pull/352)); `agent build` is a LangGraph/container build, not required for these injected graph tests. The media service start and agent worker start would load service config and poll a backend; neither was started. Operator recovery/deployment automation is represented by O07, not exercised against infrastructure.
 
 ## Re-enumerate after a source change
 

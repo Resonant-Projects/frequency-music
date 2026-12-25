@@ -46,4 +46,12 @@ describe("CI workflow", () => {
       "- run: node scripts/check-file-tokens.mjs --all",
     );
   });
+
+  test("runs the web unit tests in CI and in the local gate", () => {
+    const web = workflow.split("\n  web:")[1]?.split("\n  agent:")[0] ?? "";
+    expect(web).toMatch(/^ {8}run: vp test$/m);
+    const { scripts } = JSON.parse(read("package.json"));
+    expect(scripts["test:web"]).toBe("cd web && vp test");
+    expect(scripts.verify).toContain("vp run test:web");
+  });
 });
