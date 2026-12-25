@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/solid-router";
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, For, onSettled, Show } from "solid-js";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -13,16 +13,11 @@ import {
   pageTitleClass,
   sectionTitleClass,
   UIBadge,
-  UIButton,
   UICard,
   UIList,
   UINotice,
 } from "../components/ui";
-import {
-  createAction,
-  createQueryWithStatus,
-  describeError,
-} from "../integrations/convex";
+import { createQueryWithStatus } from "../integrations/convex";
 import {
   evidenceStatusTone,
   formatEditorialKind,
@@ -57,11 +52,6 @@ export function EditorialPage() {
     }),
   );
   const missingWhyThisMatters = missingWhyThisMattersQuery.data;
-  const exportForAstro = createAction(api.editorialArtifacts.exportForAstro);
-
-  const [notice, setNotice] = createSignal<string | null>(null);
-  const [noticeError, setNoticeError] = createSignal<string | null>(null);
-  const [exporting, setExporting] = createSignal(false);
 
   const rows = createMemo<Doc<"editorialArtifacts">[]>(
     () => (artifacts.data() ?? []) as Doc<"editorialArtifacts">[],
@@ -73,77 +63,33 @@ export function EditorialPage() {
       ).length,
   );
 
-  async function handleExport() {
-    // aria-busy/aria-disabled rather than `disabled`, so the button keeps
-    // focus while the export runs; this guard stops a second activation.
-    if (exporting() || publishedPublicCount() === 0) return;
-    setExporting(true);
-    setNotice(null);
-    setNoticeError(null);
-    try {
-      const result = await exportForAstro({});
-      setNotice(
-        `Exported ${result.exportedCount} public artifact(s) to ${result.manifestPath}.`,
-      );
-    } catch (error) {
-      setNoticeError(`Export failed: ${describeError(error)}`);
-    } finally {
-      setExporting(false);
-    }
-  }
-
   return (
     <section class={pageClass}>
       <UICard>
+        <h1 class={pageTitleClass}>Editorial</h1>
+        <p
+          class={css({
+            color: "zodiac.cream/66",
+            lineHeight: "prose",
+            maxW: "reading",
+          })}
+        >
+          Curate public-safe narrative artifacts here. The Public Editorial
+          Export workflow on GitHub writes the published ones for Astro.
+        </p>
         <div
           class={css({
             display: "flex",
-            justifyContent: "space-between",
-            gap: "3",
+            gap: "2",
             flexWrap: "wrap",
-            alignItems: "flex-start",
+            mt: "3",
           })}
         >
-          <div>
-            <h1 class={pageTitleClass}>Editorial</h1>
-            <p
-              class={css({
-                color: "zodiac.cream/66",
-                lineHeight: "prose",
-                maxW: "reading",
-              })}
-            >
-              Curate public-safe narrative artifacts here, then export only
-              approved public snapshots for Astro consumption.
-            </p>
-            <div
-              class={css({
-                display: "flex",
-                gap: "2",
-                flexWrap: "wrap",
-                mt: "3",
-              })}
-            >
-              <UIBadge tone="cream">{rows().length} artifacts</UIBadge>
-              <UIBadge tone="gold">
-                {publishedPublicCount()} ready for export
-              </UIBadge>
-            </div>
-          </div>
-          <UIButton
-            variant="outline"
-            onClick={handleExport}
-            aria-busy={`${exporting()}`}
-            aria-disabled={`${exporting() || publishedPublicCount() === 0}`}
-          >
-            {exporting() ? "Exporting..." : "Export public snapshot"}
-          </UIButton>
+          <UIBadge tone="cream">{rows().length} artifacts</UIBadge>
+          <UIBadge tone="gold">
+            {publishedPublicCount()} ready for export
+          </UIBadge>
         </div>
-        <UINotice
-          class={css({ mt: "3" })}
-          status={notice()}
-          error={noticeError()}
-        />
       </UICard>
 
       <UINotice

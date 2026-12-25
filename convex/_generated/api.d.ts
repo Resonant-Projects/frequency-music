@@ -43,7 +43,6 @@ import type * as dashboard from "../dashboard.js";
 import type * as domainMappings from "../domainMappings.js";
 import type * as editCaptures from "../editCaptures.js";
 import type * as editorialArtifacts from "../editorialArtifacts.js";
-import type * as editorialExports from "../editorialExports.js";
 import type * as embeddings from "../embeddings.js";
 import type * as embeddingsStore from "../embeddingsStore.js";
 import type * as episodes from "../episodes.js";
@@ -162,7 +161,6 @@ declare const fullApi: ApiFromModules<{
   domainMappings: typeof domainMappings;
   editCaptures: typeof editCaptures;
   editorialArtifacts: typeof editorialArtifacts;
-  editorialExports: typeof editorialExports;
   embeddings: typeof embeddings;
   embeddingsStore: typeof embeddingsStore;
   episodes: typeof episodes;
