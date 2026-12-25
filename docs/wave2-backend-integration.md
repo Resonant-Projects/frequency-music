@@ -135,7 +135,7 @@ Keep the schema optional until both tables finish migration.
 | --- | --- |
 | Drafts | `createFromAgentRun` initializes zero; shared approve/reject/supersede increment on every decision write |
 | Feeds | `create`, `proposeFeed`, `seedInitialFeeds`, `admin.createFeed` initialize zero |
-| Feeds | `updateLastPolled`, `setEnabled`, `admin.setFeedEnabled`, signed `applyFeedProposal` increment on every write |
+| Feeds | `updateLastPolled`, `recordPollFailure`, `setEnabled`, `admin.setFeedEnabled`, signed `applyFeedProposal` increment on every write |
 | Both | Backfill initializes only absent values; deletion makes confirmation fail as missing |
 
 Polling intentionally invalidates an outstanding enable-feed proposal. There

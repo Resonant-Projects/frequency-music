@@ -22,6 +22,7 @@ import {
   UISelect,
   UITextarea,
 } from "../components/ui";
+import { FeedPollFailure } from "../components/feed-poll-failure";
 import {
   createAction,
   createMutation,
@@ -488,6 +489,7 @@ export function IngestPage() {
                       <p class={feedMetaClass}>
                         {feed().type} · {feed().url}
                       </p>
+                      <FeedPollFailure feed={feed()} />
                     </div>
                     <UIButton
                       variant="outline"

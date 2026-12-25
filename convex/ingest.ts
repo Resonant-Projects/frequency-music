@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { redactError } from "./shared/redactError";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalAction } from "./_generated/server";
@@ -385,8 +386,15 @@ export const pollFeed = internalAction({
         lastItemAt: latestItemDate,
       });
     } catch (fetchError) {
-      errors.push(`Fetch error: ${String(fetchError)}`);
+      const error = `Fetch error: ${redactError(fetchError)}`;
+      errors.push(error);
+      await ctx.runMutation(internal.feeds.recordPollFailure, {
+        id: args.feedId,
+        error,
+      });
     }
+    if (errors.length > 0)
+      console.error(`Feed ${feed.name} poll errors:`, errors);
 
     return { processed, errors };
   },
