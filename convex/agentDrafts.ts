@@ -30,7 +30,8 @@ import { describeConcept } from "./shared/conceptProjection";
 import { agentReviewDraftPayloadValidator } from "./shared/draftPayloads";
 
 const draftKinds = new Set(["hypothesis_draft", "recipe_draft"]);
-const DRAFTABLE_CORRESPONDENCE_SCAN_LIMIT = 100;
+const DRAFTABLE_CORRESPONDENCE_SCAN_LIMIT = 500;
+const DRAFTABLE_CORRESPONDENCE_POOL = 100;
 const REVIEW_EVIDENCE_LIMIT = 20;
 const REVIEW_CORRESPONDENCE_LIMIT_PER_INDEX = 20;
 const REVIEW_HYPOTHESES_LIMIT_PER_CORRESPONDENCE = 5;
@@ -696,33 +697,34 @@ export const listDraftableCorrespondences = internalQuery({
       ctx,
       Date.now(),
     );
-    const [evidenced, conjectured] = await Promise.all([
-      ctx.db
+    // Rows that already produced a hypothesis stay "evidenced", so walk past
+    // them instead of letting a fixed page fill up with finished work.
+    const eligible: Doc<"correspondences">[] = [];
+    for (const status of ["evidenced", "conjectured"] as const) {
+      let scanned = 0;
+      for await (const row of ctx.db
         .query("correspondences")
-        .withIndex("by_status_updatedAt", (q) => q.eq("status", "evidenced"))
-        .take(DRAFTABLE_CORRESPONDENCE_SCAN_LIMIT),
-      ctx.db
-        .query("correspondences")
-        .withIndex("by_status_updatedAt", (q) => q.eq("status", "conjectured"))
-        .take(DRAFTABLE_CORRESPONDENCE_SCAN_LIMIT),
-    ]);
-    const ranked = [...evidenced, ...conjectured]
-      .filter((row) => row.evidence.length > 0)
-      .toSorted(compareDraftableCorrespondences);
+        .withIndex("by_status_updatedAt", (q) => q.eq("status", status))
+        .order("desc")) {
+        if (eligible.length >= DRAFTABLE_CORRESPONDENCE_POOL) break;
+        if (++scanned > DRAFTABLE_CORRESPONDENCE_SCAN_LIMIT) {
+          console.warn(`Draftable scan stopped at its limit: ${status}`);
+          break;
+        }
+        if (row.evidence.length === 0) continue;
+        if (pendingCorrespondenceIds.has(String(row._id))) continue;
+        const existingHypothesis = await ctx.db
+          .query("hypotheses")
+          .withIndex("by_correspondenceId", (q) =>
+            q.eq("correspondenceId", row._id),
+          )
+          .first();
+        if (existingHypothesis === null) eligible.push(row);
+      }
+    }
     const selected = [];
-    for (const row of ranked) {
+    for (const row of eligible.toSorted(compareDraftableCorrespondences)) {
       if (selected.length >= limit) break;
-      if (pendingCorrespondenceIds.has(String(row._id))) continue;
-      // Lazy membership check: only rows that survive the cheaper filters and
-      // are still needed pay the by_correspondenceId read (avoids an up-front
-      // query per ranked row).
-      const existingHypothesis = await ctx.db
-        .query("hypotheses")
-        .withIndex("by_correspondenceId", (q) =>
-          q.eq("correspondenceId", row._id),
-        )
-        .first();
-      if (existingHypothesis !== null) continue;
       const [conceptA, conceptB, evidenceClaims] = await Promise.all([
         ctx.db.get("concepts", row.conceptAId),
         ctx.db.get("concepts", row.conceptBId),
