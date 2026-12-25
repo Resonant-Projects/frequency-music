@@ -4,7 +4,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { schedulePassageIndex } from "./passages";
+import { schedulePassageIndex, sha256Hex } from "./passages";
 import { advanceSourceVersion } from "./shared/sourceRecovery";
 
 type TextFields = Pick<Doc<"sources">, "rawText" | "transcript">;
@@ -29,16 +29,6 @@ export type SourceTextPlan = {
   /** The supplied text is the effective body, not shadowed by stored rawText. */
   suppliesBody: boolean;
 };
-
-export async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 /** Extraction and passages read this body: rawText first, then transcript. */
 export const effectiveText = (source: TextFields): string =>
