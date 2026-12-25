@@ -206,6 +206,10 @@ async function main() {
   console.log(
     `Done: ${success} ingested, ${skipped} skipped, ${failed} failed`,
   );
+  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(console.error);
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

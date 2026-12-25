@@ -42,4 +42,5 @@ if (!apply) {
   console.log(
     `\nDone: ${summary.created} created, ${summary.skipped} skipped, ${summary.failed} failed`,
   );
+  if (summary.failed > 0) process.exitCode = 1;
 }
