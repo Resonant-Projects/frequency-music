@@ -17,7 +17,9 @@ import {
   mutationCalls,
   finishMutation,
   failMutation,
+  setDecidedId,
   setQueuePopulated,
+  setQueuePushes,
   setRetired,
 } from "./convex-fixture";
 const root = createRootRoute({
@@ -26,6 +28,10 @@ const root = createRootRoute({
       <p>Local fixture with synthetic data. No backend connection.</p>
       <button onClick={() => setQueuePopulated(true)}>Populate queue</button>
       <button onClick={() => setRetired(true)}>Retire queue drafts</button>
+      <button onClick={() => setQueuePushes((count) => count + 1)}>
+        Push queue update
+      </button>
+      <button onClick={() => setDecidedId("two")}>Decide draft two</button>
       <button onClick={() => finishMutation()}>Finish mutation</button>
       <button onClick={() => finishMutation(true)}>Reject domain</button>
       <button onClick={failMutation}>Fail transport</button>

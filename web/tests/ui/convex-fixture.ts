@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, flush } from "solid-js";
 import { getFunctionName } from "convex/server";
 import type {
   FunctionArgs,
@@ -14,13 +14,22 @@ export const runQueries: Record<string, unknown> = {};
 export const [queuePopulated, setQueuePopulated] = createSignal(false);
 export const [intentRejected, setIntentRejected] = createSignal(false);
 export const [retired, setRetired] = createSignal(false);
+// Each push rebuilds every row, as a live Convex update does.
+export const [queuePushes, setQueuePushes] = createSignal(0);
+export const [decidedId, setDecidedId] = createSignal<string | null>(null);
+const [contextPending, setContextPending] = createSignal(false);
 function draft(id: string) {
+  queuePushes();
   return {
+    payload: { title: `Synthetic ${id}`, sourceIds: [] },
     _id: id,
     kind: "hypothesis_draft",
     title: `Synthetic ${id}`,
     summary: `Summary ${id}`,
-    status: id === "terminal" || retired() ? "rejected" : "pending_review",
+    status:
+      id === "terminal" || id === decidedId() || retired()
+        ? "rejected"
+        : "pending_review",
     createdAt: 1,
     agentRunId: "run",
     decisionNote: "Synthetic recorded decision",
@@ -53,12 +62,14 @@ export function createQueryWithStatus<Q extends FunctionReference<"query">>(
       value = name === "agentRuns:listRecentPublic" ? [] : {};
     } else if (name === "agentDrafts:listPending")
       value =
-        queuePopulated() && !retired() ? [draft("one"), draft("two")] : [];
+        queuePopulated() && !retired()
+          ? ["one", "two"].filter((id) => id !== decidedId()).map(draft)
+          : [];
     else if (name.includes("countPending"))
       value = queuePopulated() && !retired() ? 2 : 0;
     else if (name === "agentDrafts:getReviewContext") {
       const id = input?.draftId;
-      if (id === "missing") return undefined;
+      if (id === "missing" || contextPending()) return undefined;
       value = {
         draft: draft(id),
         correspondence: null,
@@ -120,6 +131,8 @@ export function createQueryWithStatus<Q extends FunctionReference<"query">>(
     isError: () => error() !== null,
     isLoading: () => {
       const input = resolved();
+      if (name === "agentDrafts:getReviewContext" && contextPending())
+        return true;
       return input !== "skip" && input?.intentId === "loading";
     },
   };
@@ -152,6 +165,17 @@ export function createMutation<M extends FunctionReference<"mutation">>(
 ) {
   return (args: FunctionArgs<M>): Promise<FunctionReturnType<M>> => {
     const name = getFunctionName(mutation);
+    if (name.startsWith("agentDrafts:")) {
+      setMutationCalls((calls) => [...calls, { name, args }]);
+      // Convex delivers the updated queue before the reply, and the next
+      // draft's context is still loading when the reply arrives.
+      setDecidedId(String((args as { draftId: string }).draftId));
+      setContextPending(true);
+      flush();
+      return Promise.resolve({
+        promotedId: "promoted-one",
+      } as FunctionReturnType<M>);
+    }
     if (!name.startsWith("decisionIntents:"))
       throw new Error("Unexpected mutation");
     setMutationCalls((calls) => [...calls, { name, args }]);
