@@ -117,6 +117,7 @@ import type * as users from "../users.js";
 import type * as validators from "../validators.js";
 import type * as vocabulary from "../vocabulary.js";
 import type * as voiceRatings from "../voiceRatings.js";
+import type * as weekendPicks from "../weekendPicks.js";
 import type * as weeklyBriefs from "../weeklyBriefs.js";
 import type * as weeklyBriefsInternal from "../weeklyBriefsInternal.js";
 import type * as workflows from "../workflows.js";
@@ -237,6 +238,7 @@ declare const fullApi: ApiFromModules<{
   validators: typeof validators;
   vocabulary: typeof vocabulary;
   voiceRatings: typeof voiceRatings;
+  weekendPicks: typeof weekendPicks;
   weeklyBriefs: typeof weeklyBriefs;
   weeklyBriefsInternal: typeof weeklyBriefsInternal;
   workflows: typeof workflows;
