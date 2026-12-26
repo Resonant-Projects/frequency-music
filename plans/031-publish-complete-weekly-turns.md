@@ -466,7 +466,7 @@ In `handlePublishToNotion` of `web/src/routes/weekly-brief-detail.tsx`, replace 
 
 `describeError` is already imported there. At the end of section 6 of `docs/notion-setup.md`, add this paragraph:
 
-> A long Turn is sent in several requests. If one fails, the unfinished page moves to Notion's trash and the Turn stays private, so you can publish again. If the page cannot be moved, the message gives its address: delete it by hand first.
+> A long Turn is sent in several requests. If one fails, the unfinished page moves to Notion's trash and the Turn itself does not change, so you can publish again. If the page cannot be moved, the message gives its address: delete it by hand first.
 
 In row S08 of `docs/feature-map/synthesis.md`:
 
