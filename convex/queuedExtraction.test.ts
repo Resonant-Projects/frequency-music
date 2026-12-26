@@ -73,6 +73,22 @@ test("a pasted article is extracted once without a service secret", async () => 
   expect(await attempts()).toHaveLength(1);
 });
 
+test("a very short paste is marked as missing text, not left waiting", async () => {
+  const { t, writer, drain, attempts } = await setup();
+  await writer.action(api.sources.createFromUrlAndQueue, {
+    url: "https://example.org/short",
+    rawText: "Too short to extract.",
+  });
+  await drain();
+  const source = await t.run((ctx) => ctx.db.query("sources").first());
+  expect(source).toMatchObject({
+    status: "review_needed",
+    blockedReason: "no_text",
+  });
+  expect(await attempts()).toEqual([]);
+  expect(provider.prompts).toEqual([]);
+});
+
 test("a pasted transcript is extracted without raw text", async () => {
   const { t, writer, drain } = await setup();
   await writer.action(api.sources.createFromYouTubeAndQueue, {

@@ -155,9 +155,14 @@ test("a picked status does not hold back a rename made elsewhere", async ({
 });
 
 test("a recap saves a picked status first", async ({ page }) => {
+  await page.getByRole("button", { name: "Hold campaign saves" }).click();
   await page.getByLabel("Status").selectOption("completed");
   await page.getByRole("button", { name: /recap|summary/i }).click();
   await expect
     .poll(async () => (await calls(page)).map((call) => call.args.status))
     .toEqual(["completed"]);
+  const names = async () => (await calls(page)).map((call) => call.name);
+  expect(await names()).toEqual(["campaigns:update"]);
+  await page.getByRole("button", { name: "Finish campaign save" }).click();
+  await expect.poll(names).toEqual(["campaigns:update", "campaigns:recap"]);
 });

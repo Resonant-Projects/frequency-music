@@ -88,12 +88,15 @@ export const batchExtractionWorkflow = workflowManager.define({
     const outcomes: boolean[] = [];
     for (const source of sources) {
       try {
-        await ctx.runAction(
+        const outcome = await ctx.runAction(
           internal.extract.extractQueuedSource,
           { sourceId: source._id, model: args.model },
           { retry: false },
         );
-
+        if ("skipped" in outcome) {
+          console.log(`Skipped source ${source._id}: ${outcome.reason}`);
+          continue;
+        }
         outcomes.push(true);
       } catch (e) {
         outcomes.push(false);
