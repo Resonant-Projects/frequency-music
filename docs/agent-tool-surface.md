@@ -142,26 +142,7 @@ Remaining deferred research-data tool: `markFailure`. Source Scout's only source
 
 ## Dataset Quality Criteria
 
-These criteria guide the eval dataset export and manual curation step.
-
-**Good extraction**
-
-- At least 3 claims.
-- Evidence levels are not all `speculative`.
-- At least 1 composition parameter.
-- No obvious hallucination on re-read.
-
-**Good hypothesis**
-
-- Has a non-empty `whyThisMatters` that names a musical stake.
-- Is traceable to source claims.
-- Is not represented in the failure archive.
-
-**Good weekly brief**
-
-- Contains 3 or more experiment cards.
-- References at least one active thesis.
-- Names at least one contradiction, weak path, or low-yield area.
+See [`data/eval/README.md`](../data/eval/README.md#quality-criteria).
 
 ## Document Text Rule
 
