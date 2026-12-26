@@ -15,6 +15,8 @@ Return sources where:
    - extracted/review_needed (needs triage)
 3. updatedAt ASC (oldest first)
 
+The row limit applies after this order, so Sources that are not private or not blocked never hide one that is.
+
 ## Next Action (derived)
 
 - status=ingested:

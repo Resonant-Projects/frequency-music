@@ -1,28 +1,25 @@
-# Plan 032: Select private, blocked Sources before limiting the inbox
+# Plan 032: Show the right private Sources first in the inbox
 
-> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
+> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. You may fix a lint, format or type error in code this plan adds without asking. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 0f37b7ac..HEAD -- convex/inbox.ts convex/validators.ts convex/schema.ts convex/recipeSchemaFields.ts convex/inboxSelection.test.ts plans/README.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 145e46e4..HEAD -- convex/inbox.ts convex/schema.ts convex/shared docs/inbox-logic.md docs/schema.md docs/feature-map/research.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
-- **Priority**: P2
-- **Effort**: L
-- **Risk**: MED
+- **Priority**: P1
+- **Effort**: S
+- **Risk**: LOW
 - **Depends on**: none
 - **Category**: bug
-- **Planned at**: commit `0f37b7ac`, 2026-12-12
-- **Initial status**: TODO. The index tracks execution.
+- **Planned at**: commit `145e46e4`, 2026-12-26. Replaces the version of 2026-12-12, which was larger. The maintainer approved this simpler form on 2026-12-26.
 
 ## Why this matters
 
-The live Display queue requests 24 rows. In one status, 48 older public or follower rows can hide the first private Source. Older unblocked rows can also hide a newer blocked Source that belongs first. Increasing the sample size only moves the failure boundary.
+`/display` shows the first 24 rows of the inbox. The query reads a limited number of the oldest Sources in each status and only then drops the ones that are not private. With enough older public Sources in one status, a private Source that needs work never appears. A blocked Source, which should come first, is hidden in the same way by older ones that are not blocked.
 
 ## Current state
 
-`docs/inbox-logic.md:5-16` specifies private Sources only, blocked before unblocked, then status priority and oldest update first. `convex/inbox.ts:10-17` gives `extracted` and `review_needed` equal rank. The cutoff comes too early:
-
-`convex/inbox.ts:94-104`
+`convex/inbox.ts`, query `list`:
 
 ```ts
     for (const status of statuses) {
@@ -38,126 +35,407 @@ The live Display queue requests 24 rows. In one status, 48 older public or follo
     }
 ```
 
-The schema has separate status and visibility indexes.
+`docs/inbox-logic.md` defines the order: private Sources only, blocked first, then by status (`ingested`, `text_ready`, then `extracted` and `review_needed` together), then the oldest `updatedAt`.
 
-`convex/schema.ts:561-564`
+`blockedReason` is optional and has a fixed list of values, `SOURCE_BLOCKED_REASONS` in `convex/shared/statuses.ts`. One new index can therefore give every group in `updatedAt` order. `mergedStream` from `convex-helpers/server/stream` (installed, 0.1.136) merges several ranges of one index and reads each of them one row at a time.
 
-```ts
-    .index("by_status_updatedAt", ["status", "updatedAt"])
-    // Scout capture backlog: ingested URL Sources, least recently touched first.
-    .index("by_status_type_updatedAt", ["status", "type", "updatedAt"])
-    .index("by_visibility_updatedAt", ["visibility", "updatedAt"])
-```
-
-`convex/shared/statuses.ts:19-30` defines the complete finite set of blocked reasons. `convex/readerQuery.ts` clamps signed-in readers while leaving the service's chosen limit intact. At limit one, the current query reads at most eight Sources across four statuses, two per status. Step 2 evaluates a different algorithm. A separate stream per blocked reason and status would need up to 16 first rows to compare the two tied statuses across eight reasons. `convex/shared/domainMappings.ts:9-14` records a 16 MiB read budget. `convex/extractions.ts:140-159` may read two more documents for each preview. The existing extraction merge illustrates why both row and byte counts matter:
-
-`convex/extractions.ts:83-92`
-
-```ts
-  const streams = [false, undefined].map((historical) =>
-    db
-      .query("extractions")
-      .withIndex("by_historical_createdAt", (q) =>
-        q.eq("historical", historical),
-      )
-      .order("desc")
-      [Symbol.asyncIterator](),
-  );
-  let readBytes = 0;
-```
+`convex/schema.ts` is 46,790 bytes and may not pass 46,799, so two validators must move out to make room.
 
 ## Commands you will need
 
-Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first. The root install prepares the independent web, agent and media packages. Stop on install failure. Use `vite-plus/test` for tests and the existing double-quoted TypeScript style. Mock network calls. Never print credentials.
+Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first; if that script is not on your machine, run `vp install`. Stop on install failure. Never print credentials.
 
 | Purpose | Command | Expected result |
 |---|---|---|
-| Setup if needed | `vp install` | Exit 0, all four packages ready |
-| Focused tests | `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts` | All named suites pass after the fix |
-| Typecheck | `vp run typecheck:scripts` | Exit 0 |
-| Format and lint | `vp run format:check && vp run lint:check` | Exit 0 |
-| Full local gate | `APP_ENV=test vp run verify` | Exit 0 |
+| Focused tests | `APP_ENV=test vp test convex/inboxSelection.test.ts convex/sourceRecovery.test.ts convex/pdfCapture.test.ts convex/pdfCaptureLifecycle.test.ts convex/readerQueryTier1.test.ts harness/dashboard.harness.test.ts` | All pass after the fix |
+| Types | `vp run typecheck` | Exit 0 |
+| Format and lint | `vp run format:check && vp run lint:check` | Exit 0; lint warnings already exist |
+| Full local gate | `APP_ENV=test vp run verify` | Exit 0. `scripts/frequency-semantic-capture.test.ts` has a 5-second process limit and can fail on a busy machine: if only it fails, run it alone and report both results |
 | Staged size and whitespace | `node scripts/check-file-tokens.mjs && git diff --cached --check` | Exit 0 on the staged candidate |
 
 ## Scope
 
-Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
+Only modify the files below and your status row in `plans/README.md`. Keep new files under 20,000 bytes. A file listed in `scripts/file-token-baseline.json` may not grow past its recorded size. Never raise or bypass the baseline.
 
-- `convex/inbox.ts`: existing.
-- `convex/validators.ts`: existing, 21,330 bytes maximum. Change only after step 3 approval.
-- `convex/schema.ts`: existing, 46,799 bytes maximum at planning time.
-- `convex/recipeSchemaFields.ts`: create.
-- `convex/inboxSelection.test.ts`: create.
+- `convex/inboxSelection.test.ts` and `convex/shared/recipeFields.ts`: create.
+- `convex/inbox.ts` and `convex/schema.ts` (baselined; gets smaller).
+- `docs/schema.md`, `docs/inbox-logic.md` and `docs/feature-map/research.md`: one line each.
 
-### Out of scope and constraints
+### Out of scope
 
-Preserve `readerQuery`, `ctx.readLimit`, the four statuses, derived actions, preview shapes, `publicSource` projection and service semantics. No unbounded scans, count-cache changes or edits to the Display route. Steps 1 and 2 need only local fixtures. Step 3 requires an approved expansion of the file list to cover the selected writers and migration. Approval must also cover the shared projection and its tests. This document does not authorize a backfill. The schema has only 30 spare bytes. An index build is a separate operator deployment decision.
+No stored rank, new field, data migration or change to any code that writes Sources. Do not change `counts`, the returned fields, the next-action text or the other `sources` indexes: other queries use them.
 
 ## Git workflow
 
-Use the assigned implementation branch or `advisor/032-select-private-inbox-first`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(convex): select private, blocked Sources before limiting the inbox`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
+Use the assigned branch or `advisor/032-select-private-inbox-first`. One logical change with its tests, for example `fix(inbox): select private and blocked Sources before the row limit`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
 
 ## Steps
 
-### 1. Demonstrate both ordering failures
+### 1. Add the tests
 
-In `convex/inboxSelection.test.ts` use `convexTest(schema, modules)` and `t.withIdentity({ subject: "reader" })` as in `convex/readerQueryTier1.test.ts:12-30,57-60`. Seed 48 non-private rows in one eligible status, then a private row with a larger `updatedAt`. Query `api.inbox.list` with limit 24. Separately seed 48 private unblocked rows and one newer blocked row. Expect the private row and the blocked first row respectively.
+`convex/inboxSelection.test.ts` (new file)
 
-**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts`. The first new case returns no row, the second omits the blocked row. Existing auth and recovery tests pass.
+```ts
+import { convexTest } from "convex-test";
+import { describe, expect, test } from "vite-plus/test";
+import { modules } from "../harness/modules";
+import { api } from "./_generated/api";
+import schema from "./schema";
+import {
+  SOURCE_BLOCKED_REASONS,
+  type SourceBlockedReason,
+  type SourceStatus,
+} from "./shared/statuses";
 
-### 2. Prove the byte bound before changing the schema
+type Row = {
+  title: string;
+  status: SourceStatus;
+  updatedAt: number;
+  visibility?: "private" | "followers" | "public";
+  blockedReason?: SourceBlockedReason;
+};
 
-In `convex/inboxSelection.test.ts`, seed only `extracted` and `review_needed` with one private Source per blocked reason in each. Use 1,025,000 ASCII body bytes per Source and a 600,000-byte current extraction for the oldest row. At limit one the existing query reads four Sources in this fixture, two from each populated status. Its Source bodies total 4,100,000 bytes. Even with all four statuses populated, the current limit-one maximum is eight Source bodies totaling 8,200,000 bytes at this size.
+async function inboxTitles(rows: Row[], limit?: number) {
+  const t = convexTest(schema, modules);
+  await t.run(async (ctx) => {
+    for (const row of rows)
+      await ctx.db.insert("sources", {
+        type: "url",
+        dedupeKey: `url:example.org/${row.title}`,
+        visibility: "private",
+        createdBy: "system",
+        createdAt: 1,
+        ...row,
+      });
+  });
+  const inbox = await t
+    .withIdentity({ subject: "reader" })
+    .query(api.inbox.list, { limit });
+  return inbox.map((source) => source.title);
+}
 
-Separately model the rejected alternative with a test reader. Open one stream per (status, reason) pair and explicitly charge the first full Source from each before choosing the oldest. The 16 Source bodies total 16,400,000 bytes. Reading the winner's extraction brings the payload to 17,000,000 bytes, above 16,777,216 bytes. Count each full document with `getDocumentSize` from `convex/values`, including the legacy extraction candidate when present. Keep the totals for each algorithm separate. The test reader measures the budget locally.
+describe("inbox selection", () => {
+  test("older public and follower Sources do not hide a private one", async () => {
+    const shared: Row[] = [1, 2, 3].map((updatedAt) => ({
+      title: `shared ${updatedAt}`,
+      status: "ingested",
+      updatedAt,
+      visibility: updatedAt === 2 ? "followers" : "public",
+    }));
+    const mine: Row = { title: "private", status: "ingested", updatedAt: 4 };
+    expect(await inboxTitles([...shared, mine], 1)).toEqual(["private"]);
+  });
 
-Reject a reason-by-reason merge. Prototype a single ordered read with a numeric rank derived from the existing comparator. Use 0, 1 and 2 for blocked `ingested`, `text_ready` and the two tied statuses respectively. Add 3 for unblocked rows. Omit ineligible statuses. Sort private rows by rank, `updatedAt`, status, then creation order and ID. For otherwise tied rows the current stable sort keeps the `extracted` stream before `review_needed`. With limit one, charge only the first Source and its preview candidates. Compare its ID against the full reference sort.
+  test("older unblocked Sources do not hide a newer blocked one", async () => {
+    const ready: Row[] = [1, 2, 3, 4].map((updatedAt) => ({
+      title: `ready ${updatedAt}`,
+      status: "text_ready",
+      updatedAt,
+    }));
+    const blocked: Row = {
+      title: "blocked",
+      status: "text_ready",
+      updatedAt: 5,
+      blockedReason: "ai_error",
+    };
+    expect(await inboxTitles([...ready, blocked], 2)).toEqual([
+      "blocked",
+      "ready 1",
+    ]);
+  });
 
-**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts -t 'byte budget'` passes the fixture named `byte budget`. Assert four Source reads for the current query on the two-status fixture, 16 for the rejected merge and one for the ranked lookup. Only the rejected merge exceeds 16 MiB here. The ranked lookup including both preview candidates stays below 4 MiB and returns the oldest eligible ID. The two initial regressions still fail until step 3.
+  test("blocked first, then by status priority, then oldest first", async () => {
+    const rows: Row[] = [
+      { title: "review 3", status: "review_needed", updatedAt: 3 },
+      { title: "extracted 4", status: "extracted", updatedAt: 4 },
+      { title: "extracted 2", status: "extracted", updatedAt: 2 },
+      { title: "text_ready 1", status: "text_ready", updatedAt: 1 },
+      { title: "ingested 6", status: "ingested", updatedAt: 6 },
+      { title: "ingested 5", status: "ingested", updatedAt: 5 },
+      {
+        title: "blocked review 8",
+        status: "review_needed",
+        updatedAt: 8,
+        blockedReason: "duplicate",
+      },
+      {
+        title: "blocked extracted 7",
+        status: "extracted",
+        updatedAt: 7,
+        blockedReason: "needs_tagging",
+      },
+      {
+        title: "blocked text_ready 9",
+        status: "text_ready",
+        updatedAt: 9,
+        blockedReason: "ai_error",
+      },
+      { title: "extracting", status: "extracting", updatedAt: 1 },
+      { title: "triaged", status: "triaged", updatedAt: 1 },
+      { title: "archived", status: "archived", updatedAt: 1 },
+    ];
+    const expected = [
+      "blocked text_ready 9",
+      "blocked extracted 7",
+      "blocked review 8",
+      "ingested 5",
+      "ingested 6",
+      "text_ready 1",
+      "extracted 2",
+      "review 3",
+      "extracted 4",
+    ];
+    expect(await inboxTitles(rows)).toEqual(expected);
+    expect(await inboxTitles(rows, 5)).toEqual(expected.slice(0, 5));
+    expect(await inboxTitles(rows, 0)).toEqual([]);
+  });
 
-### 3. Approve the ordering key before switching the reader
+  test("a limit that is not a whole number still limits the rows", async () => {
+    const rows = [1, 2, 3].map(
+      (updatedAt): Row => ({
+        title: `ready ${updatedAt}`,
+        status: "text_ready",
+        updatedAt,
+      }),
+    );
+    expect(await inboxTitles(rows, 1.5)).toEqual(["ready 1"]);
+    expect(await inboxTitles(rows, Number.NaN)).toEqual([]);
+  });
 
-The single ordered read requires a derived value kept current by all writers. Inventory inserts, replacements, status changes and updates to `blockedReason`, including ID-only patches. Start with `convex/sources.ts`, `convex/extractInternal.ts:340-346` and `convex/transcriptCapture.ts:137-148`.
+  test("Sources with any blocked reason are listed oldest first", async () => {
+    const rows = SOURCE_BLOCKED_REASONS.map(
+      (blockedReason, index): Row => ({
+        title: blockedReason,
+        status: "ingested",
+        updatedAt: SOURCE_BLOCKED_REASONS.length - index,
+        blockedReason,
+      }),
+    );
+    expect(await inboxTitles(rows)).toEqual(
+      SOURCE_BLOCKED_REASONS.toReversed(),
+    );
+  });
+});
+```
 
-Include `publicSource` in `convex/validators.ts:65-103` and its tests in the approval request. It strips only `pdfStorageId`. A ranked row would otherwise return an extra field to the strict `sourceReturnValidator`, including on `api.sources.get` and `internal.sourceReads.get`. Bring the writer list, projection, tests, migration and rollback cost to the maintainer. **Stop before production code** until the maintainer approves that scope and the plan names each affected file and test. Do not substitute an incomplete index or a larger sample.
+**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts` exits 1 with 3 failed and 2 passed. The first test returns `[]` and the second `ready 1` and `ready 2`. The test for limits that are not whole numbers fails because Convex rejects `NaN`. The other two already pass and protect the order.
 
-If approved, move the two recipe validators at `convex/schema.ts:235-253` unchanged to `convex/recipeSchemaFields.ts`, importing and re-exporting them in `schema.ts` to make space. Add optional `inboxRank` and `by_inbox` on `visibility`, `inboxRank`, `updatedAt`, `status`, in that order. Keep all existing indexes. Maintain the rank in the same transaction as every relevant write, based on the merged row. Clear it when a Source leaves the queue. Do not expose the internal field in any public Source response. Test transitions and legacy rows.
+### 2. Make room and add the index
 
-Before any ranked writes, extend the generic input and omitted keys of `publicSource` in `convex/validators.ts`. Destructure away both `inboxRank` and `pdfStorageId`. Keep the return validator unchanged. Shorten section dividers to stay within the existing byte limit.
+`convex/shared/recipeFields.ts` (new file). The two validators move without changes:
 
-In `convex/inboxSelection.test.ts` round-trip a ranked private PDF through `api.sources.get`, `internal.sourceReads.get` and `api.inbox.list`. Require successful validation, no rank or storage ID in any response and the original values still in storage. Repeat with an unranked row on the get paths. Stage projection and writer support before switching readers.
+```ts
+// Pure cross-runtime contract module: imported by convex functions, web, and
+// scripts. May import only convex/values, convex-helpers/validators, or zod —
+// never convex/server or ./_generated/*.
+import { v } from "convex/values";
 
-Require an independently approved, bounded backfill and a zero-mismatch comparison against the reference sort before switching readers. No live operations belong in these steps.
+// Machine-verification result attached to a recipe by the plan-05 verifier.
+export const recipeVerificationValidator = v.object({
+  passed: v.boolean(),
+  checks: v.array(
+    v.object({
+      name: v.string(),
+      passed: v.boolean(),
+      detail: v.optional(v.string()),
+    }),
+  ),
+  notes: v.optional(v.string()),
+  artifacts: v.array(v.string()),
+  verifiedAt: v.number(),
+});
 
-In `convex/inbox.ts` read only private rows with ranks 0 through 5 in ascending index order. Honor `ctx.readLimit`, return immediately for zero and stop before reading the next row once full. Load previews only for selected rows. Preserve next actions and the private PDF projection. Keep the existing reader active until the migration checks pass.
+export const recipeStarterKitValidator = v.object({
+  generatedAt: v.number(),
+  path: v.string(),
+  manifest: v.array(v.string()),
+});
+```
 
-**Verify.** `vp run typecheck:scripts` and `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts convex/recipes.test.ts` exit 0 in the migrated fixture. The two counterexamples pass. `wc -c convex/schema.ts` is at most 46,799. Check for missing ranks and stale ranks after every fixture transition.
+`convex/schema.ts`
 
-### 4. Check the full response budget
+```diff
+@@ line 27 @@
+ import { hypothesisCandidateRowValidator } from "./shared/hypothesisTournament";
++import {
++  recipeStarterKitValidator,
++  recipeVerificationValidator,
++} from "./shared/recipeFields";
+ import { renderPlanSnapshotValidator } from "./shared/renderPlan";
+@@ line 45 @@
+ export {
++  recipeStarterKitValidator,
++  recipeVerificationValidator,
++} from "./shared/recipeFields";
++export {
+   agentDraftHypothesisPayloadValidator,
+@@ line 233 @@
 
-Compare exact IDs against the reference sort at limits 1, 3 and 24. At limit one create a `review_needed` Source before an `extracted` Source with the same blocked state and timestamp. Require `extracted` first. Repeat with an earlier update for `review_needed` and require it first. Include archived rows and absent reasons. Instrument every Source read and use the `currentExtractions(...).first(recordRead)` callback to count **both** candidate reads. Include auth overhead and response bytes in separate totals. Verify one Source read per selected row and no unused partition heads.
+-// Machine-verification result attached to a recipe by the plan-05 verifier.
+-export const recipeVerificationValidator = v.object({
+-  passed: v.boolean(),
+-  checks: v.array(
+-    v.object({
+-      name: v.string(),
+-      passed: v.boolean(),
+-      detail: v.optional(v.string()),
+-    }),
+-  ),
+-  notes: v.optional(v.string()),
+-  artifacts: v.array(v.string()),
+-  verifiedAt: v.number(),
+-});
+-
+-export const recipeStarterKitValidator = v.object({
+-  generatedAt: v.number(),
+-  path: v.string(),
+-  manifest: v.array(v.string()),
+-});
+-
+ // Provenance stamped on hypotheses/recipes created by promoting an agent draft.
+@@ line 561 @@
+     .index("by_status_updatedAt", ["status", "updatedAt"])
++    // Inbox order: each tier is an equality range in updatedAt order.
++    .index("by_visibility_status_blockedReason_updatedAt", [
++      "visibility",
++      "status",
++      "blockedReason",
++      "updatedAt",
++    ])
+     // Scout capture backlog: ingested URL Sources, least recently touched first.
+```
 
-An ordered index cannot make 24 near-limit articles fit in one query. Test this separately from the limit-one comparison. If the requested rows and their previews cannot fit, stop for an approved pagination or summary contract before rollout. Do not truncate the queue, drop previews, reduce the service limit or report an empty inbox on overflow.
+**Verify.** `stat -c %s convex/schema.ts` prints 46799 or less (46,684 expected).
 
-**Verify.** `APP_ENV=test vp test convex/inboxSelection.test.ts convex/readerQueryTier1.test.ts convex/sourceRecovery.test.ts` and `APP_ENV=test vp test convex/pdfCapture.test.ts convex/pdfCaptureLifecycle.test.ts` pass. Record byte totals and the oversized-page decision, not wall-clock timing.
+### 3. Select in inbox order
 
-## Test plan
+`convex/inbox.ts`
 
-Cover an all-nonprivate queue, signed-in access without a writer role, anonymous refusal, private-only results, priority across every status, and a selected row with an extraction preview. Include at least one PDF Source and assert the returned object omits `pdfStorageId`. Do not assume dashboard counts cover exactly the same statuses.
+```diff
+@@ line 1 @@
+ import { v } from "convex/values";
++import { mergedStream, stream } from "convex-helpers/server/stream";
+ import { currentExtractions } from "./extractions";
+ import type { Doc } from "./_generated/dataModel";
++import type { DatabaseReader } from "./_generated/server";
+ import { readStat } from "./dashboard";
+@@ line 6 @@
+ import { readsPdfText } from "./shared/pdfCapture";
+-import { isMissingTextBlock } from "./shared/statuses";
++import schema from "./schema";
++import { isMissingTextBlock, SOURCE_BLOCKED_REASONS } from "./shared/statuses";
+ import { publicSource, sourceReturnValidator } from "./validators";
+
+-type InboxStatus = "ingested" | "text_ready" | "extracted" | "review_needed";
+-
+-const statusPriority: Record<InboxStatus, number> = {
+-  ingested: 0,
+-  text_ready: 1,
+-  extracted: 2,
+-  review_needed: 2,
+-};
++// Statuses in one group have the same priority.
++const STATUS_PRIORITY = [
++  ["ingested"],
++  ["text_ready"],
++  ["extracted", "review_needed"],
++] as const;
++
++/** Private Sources in the order of docs/inbox-logic.md, at most `limit`. */
++async function selectInboxSources(db: DatabaseReader, limit: number) {
++  const selected: Doc<"sources">[] = [];
++  for (const reasons of [SOURCE_BLOCKED_REASONS, [undefined]]) {
++    for (const statuses of STATUS_PRIORITY) {
++      if (selected.length >= limit) return selected;
++      const oldestFirst = mergedStream(
++        statuses.flatMap((status) =>
++          reasons.map((blockedReason) =>
++            stream(db, schema)
++              .query("sources")
++              .withIndex("by_visibility_status_blockedReason_updatedAt", (q) =>
++                q
++                  .eq("visibility", "private")
++                  .eq("status", status)
++                  .eq("blockedReason", blockedReason),
++              ),
++          ),
++        ),
++        ["updatedAt"],
++      );
++      selected.push(...(await oldestFirst.take(limit - selected.length)));
++    }
++  }
++  return selected;
++}
+
+@@ line 84 @@
+-    const limit = ctx.readLimit(args.limit ?? 30);
++    // A stream's `take` stops only at a whole number.
++    const limit = Math.floor(ctx.readLimit(args.limit ?? 30)) || 0;
+-    const statuses: InboxStatus[] = [
+-      "ingested",
+-      "text_ready",
+-      "extracted",
+-      "review_needed",
+-    ];
+-
+-    let candidates: Doc<"sources">[] = [];
+-
+-    for (const status of statuses) {
+-      const rows = await ctx.db
+-        .query("sources")
+-        .withIndex("by_status_updatedAt", (q) => q.eq("status", status))
+-        .order("asc")
+-        .take(limit * 2);
+-
+-      candidates = candidates.concat(
+-        rows.filter((row) => row.visibility === "private"),
+-      );
+-    }
+-
+-    const deduped = Array.from(
+-      new Map(candidates.map((s) => [s._id, s])).values(),
+-    );
+-
+-    deduped.sort((a, b) => {
+-      const blockedDelta =
+-        Number(Boolean(b.blockedReason)) - Number(Boolean(a.blockedReason));
+-      if (blockedDelta !== 0) return blockedDelta;
+-
+-      const ap = statusPriority[a.status as InboxStatus] ?? 99;
+-      const bp = statusPriority[b.status as InboxStatus] ?? 99;
+-      if (ap !== bp) return ap - bp;
+-
+-      return a.updatedAt - b.updatedAt;
+-    });
+-
+-    const selected = deduped.slice(0, limit);
++    const selected = await selectInboxSources(ctx.db, limit);
+
+```
+
+**Verify.** The focused tests pass, including the 5 new ones. Then replace the new `limit` line with the old one: the test for limits that are not whole numbers must fail with all three rows. Undo that edit.
+
+### 4. Describe it
+
+- In the `sources` index list of `docs/schema.md`, change the line for `by_status_updatedAt` to end after its fields (remove `// Inbox queries`). Add after it: ``- `by_visibility_status_blockedReason_updatedAt (visibility, status, blockedReason, updatedAt)` // Inbox order``
+- In `docs/inbox-logic.md`, add under the sort list: `The row limit applies after this order, so Sources that are not private or not blocked never hide one that is.`
+- In row R09 of `docs/feature-map/research.md`, delete the sentence that starts "Planned, not shipped:" (plan 032).
 
 ## Done criteria
 
-- [ ] The two 48-row regressions and bounded-read reference-sort tests pass. The limit-one byte fixture passes. Writer coverage, migration checks and the oversized-page policy have approval and tests. Private-only rows retain the existing preview shape.
-- [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
-- [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
-- [ ] Update the 032 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
+- [ ] Older public or follower Sources do not hide a private one, and older unblocked Sources do not hide a blocked one.
+- [ ] The existing inbox tests pass without changes.
+- [ ] The focused suites pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0.
+- [ ] `git status --short` shows no unrelated edits. `node scripts/check-file-tokens.mjs` and `git diff --cached --check` exit 0 on the staged candidate before any commit.
+- [ ] The 032 status row in `plans/README.md` is updated unless the dispatcher maintains it. The required frozen-candidate `codex-first` review (the maintainer's review skill, in `~/.agents/skills/codex-first`) is complete unless it is assigned to the dispatcher. Without a complete, current review the work is not done: report it.
 
 ## STOP conditions
 
-Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
+Stop for conflicting drift, an unmet dependency, an out-of-scope change, an existing assertion that must change, or a check that fails again after one reasonable correction. No secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
-Stop if an existing schema import would break, writer coverage is incomplete, historical rows would disappear, or the read budget cannot be met. No projection changes, writer migration or change to the response contract without approval. Keep all size and identity checks.
+Stop if a Source can be blocked with a reason that is not in `SOURCE_BLOCKED_REASONS`.
 
 ## Maintenance notes
 
-New blocked reasons must come through the shared list. New queue statuses need an explicit rank and a reference-sort test. Before rollout the operator should confirm index readiness. Local tests do not establish production index build time or row sizes.
+The new index is built at the next deploy; the operator checks that it is ready. The query reads whole Sources, so about 16 of them with 1 MB of text each at the front of the queue could pass Convex's read limit. The maintainer accepted that on 2026-12-26. A new blocked reason is included by itself, because the query uses the shared list.

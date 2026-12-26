@@ -25,6 +25,10 @@ import {
 } from "./shared/draftPayloads";
 import { EMBEDDING_DIMENSIONS } from "./shared/embeddingText";
 import { hypothesisCandidateRowValidator } from "./shared/hypothesisTournament";
+import {
+  recipeStarterKitValidator,
+  recipeVerificationValidator,
+} from "./shared/recipeFields";
 import { renderPlanSnapshotValidator } from "./shared/renderPlan";
 import {
   claimCitationValidator,
@@ -42,6 +46,10 @@ export {
   confidenceBandValidator,
   evidenceLevelValidator,
 } from "./shared/claims";
+export {
+  recipeStarterKitValidator,
+  recipeVerificationValidator,
+} from "./shared/recipeFields";
 export {
   agentDraftHypothesisPayloadValidator,
   agentDraftRecipePayloadValidator,
@@ -230,27 +238,6 @@ export const loopReportValidator = v.object({
 // Discriminated structurally by shape; the draft row's `kind` field is the
 // authoritative discriminator. Zod schemas and derived Convex validators live
 // in shared/draftPayloads.ts so the agent and backend consume one contract.
-
-// Machine-verification result attached to a recipe by the plan-05 verifier.
-export const recipeVerificationValidator = v.object({
-  passed: v.boolean(),
-  checks: v.array(
-    v.object({
-      name: v.string(),
-      passed: v.boolean(),
-      detail: v.optional(v.string()),
-    }),
-  ),
-  notes: v.optional(v.string()),
-  artifacts: v.array(v.string()),
-  verifiedAt: v.number(),
-});
-
-export const recipeStarterKitValidator = v.object({
-  generatedAt: v.number(),
-  path: v.string(),
-  manifest: v.array(v.string()),
-});
 
 // Provenance stamped on hypotheses/recipes created by promoting an agent draft.
 export const agentOriginFields = {
@@ -559,6 +546,13 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_status_updatedAt", ["status", "updatedAt"])
+    // Inbox order: each tier is an equality range in updatedAt order.
+    .index("by_visibility_status_blockedReason_updatedAt", [
+      "visibility",
+      "status",
+      "blockedReason",
+      "updatedAt",
+    ])
     // Scout capture backlog: ingested URL Sources, least recently touched first.
     .index("by_status_type_updatedAt", ["status", "type", "updatedAt"])
     .index("by_visibility_updatedAt", ["visibility", "updatedAt"])
