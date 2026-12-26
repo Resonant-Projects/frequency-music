@@ -1,189 +1,494 @@
-# Plan 031: Publish complete Weekly Turns to Notion
+# Plan 031: Publish a Weekly Turn of any normal length to Notion
 
-> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
+> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. You may fix a lint, format or type error in code this plan adds without asking. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat d673fafa..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/weeklyNotion.test.ts convex/briefMarkdownExport.test.ts docs/weekly-notion-recovery.md plans/README.md` and `git status --short` first. Confirm 027 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 145e46e4..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/ingest.ts convex/briefMarkdownExport.test.ts web/src/routes/weekly-brief-detail.tsx docs/notion-setup.md docs/feature-map/synthesis.md` and `git status --short` first. Compare changed files with the excerpts by symbol.
 
 ## Status
 
-- **Priority**: P2
+- **Priority**: P1
 - **Effort**: M
-- **Risk**: MED
-- **Depends on**: [027](./027-preserve-weekly-turn-markdown.md)
+- **Risk**: MEDIUM
+- **Depends on**: none
 - **Category**: bug
-- **Planned at**: commit `0f37b7ac`, 2026-12-12
-- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
-- **Initial status**: TODO. The index tracks execution.
+- **Planned at**: commit `145e46e4`, 2026-12-26. Replaces the version of 2026-12-12, which was larger. The maintainer approved this simpler form on 2026-12-26.
 
 ## Why this matters
 
-The Notion converter returns only the first 100 blocks. A successful page creation marks the Turn public and stores a final page ID. Later attempts return that ID without sending the missing content. Publish every converted block in order and never treat a partially written page as complete.
+Notion takes at most 100 blocks and 500,000 bytes in one request. A Weekly Turn above that is refused, so a long Turn cannot be published at all. This plan sends the page in parts. If a part fails, the unfinished page goes to Notion's trash and the person presses the button again.
 
 ## Current state
 
-`convex/weeklyBriefs.ts:1013-1132` converts headings, bullets and paragraphs and chunks rich text. An offline conversion of 101 numbered headings returned only 100. Plan 027 moves the converter to `convex/weeklyNotion.ts` and replaces truncation with a single-request size check in the action.
-
-`convex/weeklyBriefs.ts:1128-1132`
+`convex/weeklyBriefs.ts`, action `publishToNotion`, sends one request and refuses the rest:
 
 ```ts
-  flushBuffer();
-
-  // Notion API limits 100 blocks per request
-  return blocks.slice(0, 100);
-}
+    if (
+      children.length > NOTION_MAX_CHILDREN ||
+      new TextEncoder().encode(requestBody).byteLength >
+        NOTION_MAX_REQUEST_BYTES
+    ) {
+      throw new ConvexError({
 ```
 
-`convex/weeklyBriefs.ts:1166-1169`
+`markdownToNotionBlocks` in `convex/weeklyNotion.ts` already returns the complete, ordered block list. `fetchWithTimeout` in `convex/ingest.ts` stops waiting after 30 seconds. The page shows one fixed text for every error.
 
-```ts
-    if (!brief) throw new Error("Brief not found");
-    if (brief.notionPageId) {
-      return { notionPageId: brief.notionPageId, notionUrl: undefined };
-    }
-```
-
-`convex/weeklyBriefs.ts:1206-1212`
-
-```ts
-    const page = (await response.json()) as { id: string; url?: string };
-    await ctx.runMutation(internal.weeklyBriefs.setPublished, {
-      id: args.id,
-      notionPageId: page.id,
-    });
-
-    return { notionPageId: page.id, notionUrl: page.url };
-```
-
-`web/src/routes/weekly-brief-detail.tsx:469-492,650` reports success on a resolved action and hides the button when `notionPageId` exists. Keep that ID final-only. The existing string settings contract supports a small internal progress record without adding partial state to public brief reads:
-
-`convex/settings.ts:45-55`
-
-```ts
-export const get = internalQuery({
-  args: { key: v.string() },
-  returns: v.union(v.string(), v.null()),
-  handler: (ctx, args) => readSetting(ctx, args.key),
-});
-
-export const set = internalMutation({
-  args: { key: v.string(), value: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    await writeSetting(ctx, args.key, args.value);
-```
-
-The REST contract to check before execution is Notion's *Append block children* and *Retrieve block children*. Keep the application's existing `Notion-Version: 2022-06-28` header. The append endpoint accepts at most 100 children per call. The list endpoint returns `results`, `has_more` and `next_cursor`. Use mocks only. No production capability check is part of this plan.
+Facts from Notion's API reference: `PATCH /v1/blocks/{page_id}/children` appends at the end and takes at most 100 blocks. `PATCH /v1/pages/{page_id}` with `{"in_trash": true}` moves a page to the trash, and the answer contains `in_trash`.
 
 ## Commands you will need
 
-Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first. The root install prepares the independent web, agent and media packages. Stop on install failure. Use `vite-plus/test` for tests and the existing double-quoted TypeScript style. Mock network calls. Never print credentials.
+Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first; if that script is not on your machine, run `vp install`. Stop on install failure. Never print credentials.
 
 | Purpose | Command | Expected result |
 |---|---|---|
-| Setup if needed | `vp install` | Exit 0, all four packages ready |
-| Focused tests | `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts` | All named suites pass after the fix |
-| Typecheck | `vp run typecheck:scripts` | Exit 0 |
-| Format and lint | `vp run format:check && vp run lint:check` | Exit 0 |
-| Full local gate | `APP_ENV=test vp run verify` | Exit 0 |
+| Focused tests | `APP_ENV=test vp test convex/briefMarkdownExport.test.ts convex/weeklyBriefs.test.ts` | All pass after the fix |
+| Types | `vp run typecheck` | Exit 0 |
+| Format and lint | `vp run format:check && vp run lint:check` | Exit 0; lint warnings already exist |
+| Full local gate | `APP_ENV=test vp run verify` | Exit 0. `scripts/frequency-semantic-capture.test.ts` has a 5-second process limit and can fail on a busy machine: if only it fails, run it alone and report both results |
 | Staged size and whitespace | `node scripts/check-file-tokens.mjs && git diff --cached --check` | Exit 0 on the staged candidate |
 
 ## Scope
 
-Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
+Only modify the files below and your status row in `plans/README.md`. Keep new files under 20,000 bytes. A file listed in `scripts/file-token-baseline.json` may not grow past its recorded size. Never raise or bypass the baseline.
 
-- `convex/weeklyBriefs.ts`: existing, 38,687 bytes maximum at planning time.
-- `convex/weeklyNotion.ts`: existing after 027, extend the converter and add delivery helpers.
-- `convex/weeklyNotion.test.ts`: create.
-- `convex/briefMarkdownExport.test.ts`: existing after 027, adapt the mock for read-back.
-- `docs/weekly-notion-recovery.md`: create.
+- `convex/notionPage.ts`: create.
+- `convex/weeklyBriefs.ts` (baselined; gets smaller) and `convex/weeklyNotion.ts` (one `export`).
+- `convex/briefMarkdownExport.test.ts`.
+- `web/src/routes/weekly-brief-detail.tsx` (baselined): one line.
+- `docs/notion-setup.md` and `docs/feature-map/synthesis.md`: the text in step 3.
 
-### Out of scope and constraints
+**Replaced assertions.** Three existing tests assert the refusal that this plan removes: "sends 100 blocks and refuses 101", "counts UTF-8 bytes, not characters" and "sends exactly 500,000 bytes and counts the page properties". Step 1 replaces only their `expectRefusal(...)` lines, which the maintainer approved on 2026-12-26. Change no other assertion.
 
-Requires the export fix in 027. The generation fix in #321 leaves export unchanged. Do not strip metadata again. Do not change the independent `publish` mutation, public action signature, approvals, credentials, weekly schedule, audio or Notion database properties. Do not patch old published pages, delete external content, automatically retry an uncertain create, or claim a remote draft is invisible to Notion collaborators.
+### Out of scope
+
+No retries, waiting, saved progress, new table or field, and no change to how Markdown becomes blocks. Do not call Notion.
 
 ## Git workflow
 
-Use the assigned implementation branch or `advisor/031-publish-complete-weekly-turns`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(convex): publish complete Weekly Turns to Notion`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
+Use the assigned branch or `advisor/031-publish-complete-weekly-turns`. One logical change with its tests, for example `fix(weekly): publish long Weekly Turns to Notion in parts`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
 
 ## Steps
 
-### 1. Reproduce truncation with a fake transport
+### 1. Change the tests
 
-Create `convex/weeklyNotion.test.ts`. Seed a private Turn with 101 numbered headings using `convexTest(schema, modules)`. Stub Notion configuration and intercept all fetch calls. Return a fake page ID for creation and collect the children of every write. Call the real action as a test writer. Check the complete ordered heading list, not only the page response. Reset stubs after each test.
+`convex/briefMarkdownExport.test.ts`
 
-**Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. After 027 the new success case fails with a size error and zero requests. The existing rejection tests pass. No external calls occur.
+```diff
+@@ line 31 @@
+   vi.unstubAllEnvs();
++  vi.restoreAllMocks();
+   fetchMock.mockReset();
+@@ line 77 @@
 
-### 2. Separate complete conversion from bounded delivery
++interface NotionRequest {
++  method: string;
++  path: string;
++  body: string;
++}
++
++/** Fakes Notion. `answer` replaces the usual answer to a request. */
++function fakeNotion(answer: (path: string) => Response | undefined) {
++  const requests: NotionRequest[] = [];
++  fetchMock.mockImplementation(async (url, init) => {
++    const path = (url as string).replace("https://api.notion.com/v1/", "");
++    requests.push({ method: init!.method!, path, body: init!.body as string });
++    return (
++      answer(path) ??
++      Response.json({
++        id: "fake-page",
++        url: "https://notion.invalid/fake-page",
++        in_trash: path === "pages/fake-page",
++      })
++    );
++  });
++  return requests;
++}
++
++/** The blocks and size of each request that one publish sent. */
++async function publishParts(bodyMd: string, model?: string) {
++  const { read, send } = await setup(bodyMd, model);
++  const requests = fakeNotion(() => undefined);
++  expect((await send()).notionPageId).toBe("fake-page");
++  expect(await read()).toMatchObject({
++    visibility: "public",
++    notionPageId: "fake-page",
++  });
++  expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
++    "POST pages",
++    ...requests.slice(1).map(() => "PATCH blocks/fake-page/children"),
++  ]);
++  return requests.map(({ body }) => ({
++    bytes: Buffer.byteLength(body),
++    children: JSON.parse(body).children as Child[],
++  }));
++}
++
+ async function expectRefusal(bodyMd: string, model?: string) {
+@@ line 176 @@
 
-Before changing production code, confirm approval for the single-writer and manual recovery policy in step 3. Keep the complete block list returned by 027. In `convex/weeklyNotion.ts`, add page and child request helpers without registering Convex functions. Preserve the page parent, title, date, model and auth headers.
+-  test("sends 100 blocks and refuses 101", async () => {
++  test("sends 100 blocks at once and the 101st in a second request", async () => {
+     const full = `${headings(97)}\n${examples}\n# Last`;
+@@ line 188 @@
+     ]);
+-    await expectRefusal(over);
++    const parts = await publishParts(over);
++    expect(parts.map((part) => part.children.length)).toEqual([100, 1]);
++    expect(outline(parts.flatMap((part) => part.children))).toEqual(blocks);
++  });
++
++  test("sends a Turn of 250 blocks completely and in order", async () => {
++    const parts = await publishParts(headings(250));
++    expect(parts.map((part) => part.children.length)).toEqual([100, 100, 50]);
++    expect(parts.flatMap((part) => part.children)).toEqual(
++      convert(headings(250)),
++    );
+   });
+@@ line 209 @@
+     expect(Buffer.byteLength(children)).toBeGreaterThan(500_000);
+-    await expectRefusal(body);
++    const parts = await publishParts(body);
++    expect(parts).toHaveLength(2);
++    for (const part of parts) expect(part.bytes).toBeLessThanOrEqual(500_000);
++    expect(parts.flatMap((part) => part.children)).toEqual(convert(body));
+   });
+@@ line 218 @@
+     expect((await publish(body, "m".repeat(1 + spare))).bytes).toBe(500_000);
+-    await expectRefusal(body, "m".repeat(2 + spare));
++    const parts = await publishParts(body, "m".repeat(2 + spare));
++    expect(parts.map((part) => part.children.length)).toEqual([2, 1]);
++  });
++
++  test("refuses one paragraph that is too large for any request", async () => {
++    const body = "語".repeat(170_000);
++    expect(convert(body)).toHaveLength(1);
++    await expectRefusal(`Before\n\n${body}`);
++  });
++});
++
++const append = "blocks/fake-page/children";
++
++function lost(): Response {
++  throw new TypeError("connection lost");
++}
++
++function refuse(status: number) {
++  return () => Response.json({ object: "error", status }, { status });
++}
++
++/** Publishes a Turn of three parts that must fail and stay private. */
++async function failedPublish(answers: Record<string, () => Response>) {
++  vi.spyOn(console, "error").mockImplementation(() => undefined);
++  const { read, send } = await setup(headings(250));
++  const before = await read();
++  const requests = fakeNotion((path) => answers[path]?.());
++  const error = await send().then(
++    () => expect.unreachable("the publish must fail"),
++    (reason: unknown) => reason as Error,
++  );
++  expect(await read()).toEqual(before);
++  expect(before).not.toHaveProperty("notionPageId");
++  return {
++    message: error.message,
++    requests: requests.map(({ method, path }) => `${method} ${path}`),
++    lastBody: requests.at(-1)!.body,
++  };
++}
++
++describe("a Turn that does not arrive completely", () => {
++  test.each([
++    ["Notion refuses a part", refuse(400)],
++    ["Notion is busy", refuse(429)],
++    ["the answer to a part is lost", lost],
++  ])("moves the unfinished page to trash when %s", async (_name, answer) => {
++    const failed = await failedPublish({ [append]: answer });
++    // The failed part is not sent again, and no later part follows it.
++    expect(failed.requests).toEqual([
++      "POST pages",
++      `PATCH ${append}`,
++      "PATCH pages/fake-page",
++    ]);
++    expect(JSON.parse(failed.lastBody)).toEqual({ in_trash: true });
++    expect(failed.message).toContain("now in Notion's trash");
++    expect(failed.message).toContain("You can publish again");
++  });
++
++  test.each([
++    ["is refused", refuse(500)],
++    ["is lost", lost],
++    ["does not confirm it", () => Response.json({ in_trash: false })],
++  ])(
++    "gives the page address when the move to trash %s",
++    async (_name, answer) => {
++      const failed = await failedPublish({
++        [append]: refuse(400),
++        "pages/fake-page": answer,
++      });
++      expect(failed.requests).toHaveLength(3);
++      expect(failed.message).toContain("Delete the unfinished page");
++      expect(failed.message).toContain("https://notion.invalid/fake-page");
++    },
++  );
++
++  test.each([
++    ["refuses the new page", refuse(400)],
++    ["does not answer", lost],
++  ])("names the page to look for when Notion %s", async (_name, answer) => {
++    const failed = await failedPublish({ pages: answer });
++    expect(failed.requests).toEqual(["POST pages"]);
++    expect(failed.message).toContain("Weekly Brief — 2026-12-21");
++    expect(failed.message).toContain("Keep older pages");
++  });
++
++  test("can publish again after a failure", async () => {
++    vi.spyOn(console, "error").mockImplementation(() => undefined);
++    const { read, send } = await setup(headings(101));
++    fakeNotion((path) => (path === append ? refuse(503)() : undefined));
++    await expect(send()).rejects.toThrow("You can publish again");
++    const requests = fakeNotion(() => undefined);
++    expect((await send()).notionPageId).toBe("fake-page");
++    expect(requests).toHaveLength(2);
++    expect(await read()).toMatchObject({ notionPageId: "fake-page" });
+   });
+```
 
-Pack ordered children into `POST /v1/pages`, then sequential `PATCH /v1/blocks/{pageId}/children` calls. Use at most 100 blocks and a conservative 500,000 bytes per request. Measure the UTF-8 bytes of the exact JSON string sent, including escaping, the create properties or the append envelope. Check each rich-text array has at most 100 entries.
+**Verify.** `APP_ENV=test vp test convex/briefMarkdownExport.test.ts` exits 1: 13 tests fail and 20 pass.
 
-Preflight the entire delivery before creating a page. If the first block fits only in an append, create the page without children. Reject a property envelope or individual block that cannot fit on its own before sending anything. On resume, pack the missing suffix using the append envelope. Never parallelize appends or send an empty trailing batch. Check every response, reject failed or malformed replies and keep raw responses and headers out of errors.
+### 2. Add the sender
 
-Add helper tests for 0, 1, 99, 100, 101, 200 and 201 blocks. For short blocks verify `201` produces ordered sizes `100,100,1`. Follow 100 short headings with 100 headings of 1,500 emoji each. Require multiple appends, bounded byte lengths and exact ordered text. Test escaped strings, the larger create envelope and an impossible single block with zero calls.
+`convex/notionPage.ts` (new file)
 
-Keep the single-request guard in place until step 3 wires the complete delivery path. Then replace it with the per-request checks and update the 027 overflow fixtures to require successful, ordered delivery across bounded requests. Retain the zero-call rejection of an impossible envelope or block.
+```ts
+import { ConvexError } from "convex/values";
+import { fetchWithTimeout } from "./ingest";
+import type { NotionBlock } from "./weeklyNotion";
 
-**Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts -t 'batch boundaries'` passes the new helper group named `batch boundaries`. `vp run typecheck:scripts` exits 0.
+// Notion's limits for one request.
+const MAX_CHILDREN = 100;
+const MAX_REQUEST_BYTES = 500_000;
 
-### 3. Resume the same page after a failed append
+type RequestBody = { children: NotionBlock[] };
 
-Keep `requireAuth` and the completed-ID short circuit. Two retries can read the same prefix before either appends. Reproduce that with the fake transport before enabling resume. A shared-page retry must have one writer. The proposed change adds one owner token to the proposed per-brief progress record and requires manual reconciliation if an owner dies. Confirm that recovery tradeoff with the maintainer before implementing it. Do not ship uncoordinated retries.
+interface NotionPage {
+  id: string;
+  url?: string;
+}
 
-Use an internal mutation in `weeklyBriefs.ts` to read and claim `weeklyNotion:<id>` in one transaction with `readSetting` and `writeSetting` from `convex/settings.ts:20-43`. Separate get and set calls cannot establish ownership. In the same mutation check the stored brief, return the completed ID if present, reject a mismatched digest or ambiguous create, and reject a second owner before any remote request. Persist a unique attempt token, a versioned digest of the intended content and destination, the pending page ID when known, and the creation state. Compute the digest with `stableContentDigest` from `convex/shared/decisionIntents.ts:254` over the canonical page properties, destination and ordered blocks.
+function byteLength(value: unknown) {
+  return new TextEncoder().encode(JSON.stringify(value)).byteLength;
+}
 
-Persist creation intent before POST, then the returned ID before any PATCH. For a definite no-create rejection, clear only this matching intent with an internal mutation in `weeklyBriefs.ts` using `settings.by_key`. Never clear a saved page ID on a transport error. For ambiguous creation without an ID, report reconciliation required and never blindly create a second page.
+/** Bodies that send every block in order. The first one also makes the page. */
+function requestBodies(page: object, blocks: NotionBlock[]): RequestBody[] {
+  let body: RequestBody = { ...page, children: [] };
+  // Each block adds a comma, except the first one.
+  let bytes = byteLength(body) - 1;
+  const bodies = [body];
+  for (const block of blocks) {
+    const blockBytes = byteLength(block) + 1;
+    if (
+      body.children.length === MAX_CHILDREN ||
+      bytes + blockBytes > MAX_REQUEST_BYTES
+    ) {
+      body = { children: [] };
+      bytes = byteLength(body) - 1;
+      bodies.push(body);
+    }
+    if (bytes + blockBytes > MAX_REQUEST_BYTES) {
+      throw new ConvexError({
+        code: "LIMIT_EXCEEDED",
+        message:
+          "One paragraph of this Weekly Turn exceeds Notion's single-page request limits. Nothing was published.",
+      });
+    }
+    body.children.push(block);
+    bytes += blockBytes;
+  }
+  return bodies;
+}
 
-Require the same owner and digest for every progress write, release and finalization. Hold ownership across all remote reads and writes. Release this owner's claim on a settled failure, retaining the page ID or ambiguous create state.
+async function request(
+  token: string,
+  method: "POST" | "PATCH",
+  path: string,
+  body: object,
+): Promise<unknown> {
+  const response = await fetchWithTimeout(`https://api.notion.com/v1/${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Notion-Version": "2022-06-28",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Notion API error ${response.status}: ${await response.text()}`,
+    );
+  }
+  return await response.json();
+}
 
-For #315, record the intended range and a unique append attempt token before each append. On a caught timeout or lost reply, release the owner but retain the unresolved range and its token. An unresolved range permits inspection only. A retry can acknowledge it if the whole range matches the remote prefix. If any part is missing, require operator confirmation that the request has settled before resending. Do not treat a short prefix as proof of rejection. Never automatically take over an abandoned claim. An operator must verify the writer has stopped and reconcile the remote page before releasing it.
+async function moveToTrash(token: string, page: NotionPage) {
+  try {
+    const answer = await request(token, "PATCH", `pages/${page.id}`, {
+      in_trash: true,
+    });
+    return (answer as { in_trash?: boolean }).in_trash === true;
+  } catch (error) {
+    console.error("Could not move an unfinished Notion page to trash", error);
+    return false;
+  }
+}
 
-Include the confirmation step in the recovery policy submitted for approval. If the operator confirms a missing append has settled, the internal mutation `weeklyBriefs:confirmSettledAppend` must require the operator identity as in `convex/sources.ts:80-90` and check that the claim is free and the page ID, export digest, unresolved range and original append attempt token still match. In one transaction clear only that unresolved range and its token. Keep the pending page and digest. Never send a request from the confirmation mutation. A stale or repeated confirmation must have no effect. The next explicit retry must claim ownership and verify the remote prefix again before sending any missing suffix.
+function publishError(message: string) {
+  return new ConvexError({ code: "NOTION_FAILED", message });
+}
 
-On an explicit retry with a pending ID and newly acquired ownership, verify the digest and read the page's children in order using `GET /v1/blocks/{pageId}/children`, following `start_cursor`. Bound reads by expected length plus one and reject non-advancing cursors. Compare each supported block type and its rich text against the intended prefix. Ignore generated IDs. The exporter writes plain text. Require text runs with matching content, no link or href, default color and no bold, italic, underline, strikethrough or code annotations. Normalize absent defaults and null links. Join adjacent equivalent runs so harmless splitting compares equal. Reject mentions, equations or unexpected formatting even when the displayed text matches. Use this comparison for both resume and final verification. Resume at the first missing block only for an exact prefix.
+/**
+ * Creates a complete page, in as many requests as Notion needs. A request that
+ * fails may still have arrived, so none is sent twice: an unfinished page goes
+ * to Notion's trash and the person publishes again.
+ */
+export async function createNotionPage(
+  token: string,
+  title: string,
+  page: object,
+  blocks: NotionBlock[],
+): Promise<NotionPage> {
+  const [first, ...rest] = requestBodies(page, blocks);
+  let created: NotionPage;
+  try {
+    created = (await request(token, "POST", "pages", first!)) as NotionPage;
+  } catch (error) {
+    console.error("Notion did not confirm a new page", error);
+    throw publishError(
+      `Notion did not confirm the new page. If the Notion database has a page "${title}" that was created just now, delete it before you publish again. Keep older pages with the same title.`,
+    );
+  }
+  try {
+    for (const body of rest)
+      await request(token, "PATCH", `blocks/${created.id}/children`, body);
+  } catch (error) {
+    console.error("Notion did not accept a complete Weekly Turn", error);
+    throw publishError(
+      (await moveToTrash(token, created))
+        ? "Only part of this Weekly Turn reached Notion. The unfinished page is now in Notion's trash. You can publish again."
+        : `Only part of this Weekly Turn reached Notion. Delete the unfinished page there before you publish again: ${created.url ?? created.id}`,
+    );
+  }
+  return created;
+}
+```
 
-All exported blocks are leaves. Reject `has_children: true`, missing child flags, divergent, extra or unreadable content. Never delete a collaborator's additions. Do not infer progress from an attempted PATCH alone. Preserve pending state on failure.
+In `convex/weeklyNotion.ts`, change `interface NotionBlock {` to `export interface NotionBlock {`.
 
-Before calling `internal.weeklyBriefs.setPublished`, read back the entire page using the same paginated comparison. Require the exact ordered list, including the expected count and no extra children. This also applies to a successful create with no appends. A retry that just verified the complete page needs no second read. On mismatch or read failure retain the pending ID and report reconciliation required. This check verifies a snapshot, not an atomic lock against later edits.
+`convex/weeklyBriefs.ts`
 
-Update the 027 export mock to return paginated Notion results on GET with plain text and `has_children: false` for the captured children and assert one create rather than one total request. Keep all text assertions.
+```diff
+@@ line 39 @@
+ import { feedProposalZ } from "./shared/feedProposals";
++import { createNotionPage } from "./notionPage";
+ import { markdownToNotionBlocks } from "./weeklyNotion";
+@@ line 1004 @@
 
-Pass the expected body digest to that internal mutation. Recompute it from the stored body and compare before finalizing. Also require the matching pending page ID and export digest. Clear the pending setting in the same mutation using its indexed row. Leave visibility and publication timestamps unchanged on failure. An existing completed ID remains a no-op. Return the original result shape.
+-const NOTION_MAX_CHILDREN = 100;
+-const NOTION_MAX_REQUEST_BYTES = 500_000;
+-
+ export const setPublished = internalMutation({
+@@ line 1052 @@
 
-**Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. The 101-block action passes. Simulated failure before and after a committed append reuses the same page, with no missing or duplicated blocks. `vp run typecheck:scripts` exits 0.
+-    const children = markdownToNotionBlocks(brief.bodyMd);
+-    const requestBody = JSON.stringify({
+-      parent: { database_id: notionDbId },
+-      properties: {
+-        Name: {
+-          title: [{ text: { content: `Weekly Brief — ${brief.weekOf}` } }],
+-        },
+-        "Week Of": { date: { start: brief.weekOf } },
+-        Model: {
+-          rich_text: [{ text: { content: brief.model } }],
++    const title = `Weekly Brief — ${brief.weekOf}`;
++    const page = await createNotionPage(
++      notionToken,
++      title,
++      {
++        parent: { database_id: notionDbId },
++        properties: {
++          Name: { title: [{ text: { content: title } }] },
++          "Week Of": { date: { start: brief.weekOf } },
++          Model: { rich_text: [{ text: { content: brief.model } }] },
+         },
+       },
+-      children,
+-    });
+-    if (
+-      children.length > NOTION_MAX_CHILDREN ||
+-      new TextEncoder().encode(requestBody).byteLength >
+-        NOTION_MAX_REQUEST_BYTES
+-    ) {
+-      throw new ConvexError({
+-        code: "LIMIT_EXCEEDED",
+-        message:
+-          "This Weekly Turn exceeds Notion's single-page request limits. Nothing was published.",
+-      });
+-    }
+-
+-    const response = await fetch("https://api.notion.com/v1/pages", {
+-      method: "POST",
+-      headers: {
+-        Authorization: `Bearer ${notionToken}`,
+-        "Notion-Version": "2022-06-28",
+-        "Content-Type": "application/json",
+-      },
+-      body: requestBody,
+-    });
+-
+-    if (!response.ok) {
+-      const body = await response.text();
+-      throw new Error(`Notion API error ${response.status}: ${body}`);
+-    }
+-
+-    const page = (await response.json()) as { id: string; url?: string };
++      markdownToNotionBlocks(brief.bodyMd),
++    );
+     await ctx.runMutation(internal.weeklyBriefs.setPublished, {
+```
 
-### 4. Document recovery and confirm the failure states
+**Verify.** The focused tests pass (33 in `briefMarkdownExport.test.ts`).
 
-In `docs/weekly-notion-recovery.md`, distinguish a confirmed rejection from an unresolved append, ambiguous create or edited page. Describe interrupted owners and how to confirm no writer remains. Specify the proposed admin invocation of `weeklyBriefs:confirmSettledAppend` by the deployment operator. Use the admin client pattern at `scripts/wave2-revision-backfill.ts:99-116` for internal function access and require the separate operator argument for the application check. Document the brief ID and matching fields required above. Require approval of this path before implementation. Do not run or modify the backfill script, expose a public endpoint or include credentials. Give the operator the key format, what page content to compare, and when to stop for an approved reconciliation. Do not provide an automatic overwrite or reset command. Include a note that already-truncated linked pages require separate human review.
+### 3. Show the reason
 
-**Verify.** `APP_ENV=test vp test convex/weeklyNotion.test.ts convex/weeklyBriefs.test.ts convex/briefMarkdownExport.test.ts`. The action never reports success on a partial write. `rg -n 'return blocks\.slice\(0, 100\)' convex/weeklyBriefs.ts convex/weeklyNotion.ts` returns no matches.
+In `handlePublishToNotion` of `web/src/routes/weekly-brief-detail.tsx`, replace `setNoticeError("Publish failed. Please try again or contact support.");` with:
 
-## Test plan
+```ts
+      setNoticeError(`Publish failed. ${describeError(error)}`);
+```
 
-Use the registered action with a fake fetch that records pages and can commit a batch before returning an error. Pause one retry after it reads the pending prefix. Start a second retry and verify it exits busy before calling Notion. Resume the first and assert one append per missing batch, one finalization and exact ordered content. A stale token cannot release or finalize a newer attempt.
+`describeError` is already imported there. At the end of section 6 of `docs/notion-setup.md`, add this paragraph:
 
-Add a hyperlink to a paragraph without changing its visible text. Repeat with bold text. Test both changes before resume and again before final verification. Require reconciliation with no further writes and no finalization. A server response splitting plain text into equivalent runs with explicit default annotations must pass.
+> A long Turn is sent in several requests. If one fails, the unfinished page moves to Notion's trash and the Turn itself does not change, so you can publish again. If the page cannot be moved, the message gives its address: delete it by hand first.
 
-Make an initial block disappear between creation and a successful final append. In separate cases add a nested child under an unchanged paragraph before resume and before final verification. Require no finalization, no overwrite and an intact pending ID. Delay a timed-out append's commit until after the next prefix read. Assert no duplicate request and exactly one copy after reconciliation.
+In row S08 of `docs/feature-map/synthesis.md`:
 
-Call `t.mutation(internal.weeklyBriefs.confirmSettledAppend, args)` in the offline fixture with inert operator configuration. Simulate a timed-out append that never committed. An ordinary retry must withhold it. Reject confirmation from a non-operator, for a different page, digest, range or token, or while a writer holds the claim. Confirm the exact settled request, then retry and assert one replacement append. Replay the old confirmation and verify it cannot clear a newer unresolved attempt.
+- Replace the sentence that starts "Notion export still drops everything" with: "Notion export keeps fenced examples and sends a long Turn in parts. If a part fails, the unfinished page moves to Notion's trash."
+- Delete the sentence that starts "Not finished:" (plans 027 and 031).
 
-Cover multi-page prefix reads, a lost append reply, a definite create rejection, an ambiguous create, a changed brief, an edited remote prefix, auth denial, a completed-ID retry and a finalization retry. Assert the number of POSTs, every page ID, ordered text, saved pending state, visibility and `publishedAt`. A retry of a published Turn must make no additional writes. A retry of a complete remote page with pending local state only finalizes the local record. Keep short-page publication and the authored-fence regression green.
+**Verify.** `vp run typecheck` exits 0.
 
 ## Done criteria
 
-- [ ] The mocked 201-block export delivers 201 ordered blocks on one page, including after an interrupted append. Only completion sets the final page ID.
-- [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
-- [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
-- [ ] Update the 031 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
+- [ ] A Turn of 250 blocks sends 100, 100 and 50 blocks in order and becomes public after the last request.
+- [ ] After any failed request the Turn is unchanged and no request was sent twice.
+- [ ] A paragraph that needs one block above 500,000 bytes is still refused before anything is sent.
+- [ ] The focused suites pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0.
+- [ ] `git status --short` shows no unrelated edits. `node scripts/check-file-tokens.mjs` and `git diff --cached --check` exit 0 on the staged candidate before any commit.
+- [ ] The 031 status row in `plans/README.md` is updated unless the dispatcher maintains it. The required frozen-candidate `codex-first` review (the maintainer's review skill, in `~/.agents/skills/codex-first`) is complete unless it is assigned to the dispatcher. Without a complete, current review the work is not done: report it.
 
 ## STOP conditions
 
-Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
-
-Stop if the configured integration cannot read and append children under its pinned version, the settings path cannot represent pending state without publishing it, the single-writer recovery policy lacks approval, or product owners require transactional remote visibility. Do not upgrade Notion, request credentials, or use a live page to find out. This plan does not guarantee automatic recovery of an unacknowledged create.
+Stop for conflicting drift, an unmet dependency, an out-of-scope change, another existing assertion that must change, or a check that fails again after one reasonable correction. No real Notion calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
 ## Maintenance notes
 
-When adding new block kinds, extend the prefix comparison and its fixtures before enabling retries. Keep per-call limits in delivery only. The operator must approve any reconciliation of historical pages or ambiguous creates.
+Two cases still need a person. If the server stops in the middle of a publish, the unfinished page stays in Notion. Two simultaneous presses can make two pages, as today.
