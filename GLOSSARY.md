@@ -14,6 +14,10 @@ _Avoid_: document, item, entry
 Any path by which a source enters the system — RSS cron polling, HTTP ingest routes, or manifest scripts. All intake paths share one dedupe contract.
 _Avoid_: ingestion pipeline (ambiguous with extraction)
 
+**Source Disposition**:
+Where a source stands: its status and, when it is blocked or archived, the reason. An extraction's hold on a source is separate from its disposition, though a change of disposition can end it.
+_Avoid_: source state, status (when the reason is meant too)
+
 **Dedupe Key**:
 The canonical identity of a source. Every intake path and the Source Scout compute it from one shared definition, so URLs that the definition recognizes as one work, such as a publisher page and its doi.org link, share a key. A Source Scout run spends at most one ingest slot on each key.
 _Avoid_: unique key, hash
