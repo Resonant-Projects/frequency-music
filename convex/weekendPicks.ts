@@ -13,6 +13,7 @@ import {
 import { requireAuth } from "./auth";
 import { readerQuery } from "./readerQuery";
 import { evidenceStanceValidator } from "./shared/correspondences";
+import { isHumanListeningSession } from "./shared/listeningPredicates";
 import { truncateText } from "./shared/truncateText";
 import {
   WEEKEND_PICK_GRAPH,
@@ -68,6 +69,21 @@ type PickOutcome = {
   verdict?: Doc<"listeningSessions">["expandVerdict"];
 };
 
+async function newestHumanSession(
+  db: DatabaseReader,
+  compositionId: Id<"compositions">,
+): Promise<Doc<"listeningSessions"> | null> {
+  const newestFirst = db
+    .query("listeningSessions")
+    .withIndex("by_compositionId_createdAt", (q) =>
+      q.eq("compositionId", compositionId),
+    )
+    .order("desc");
+  for await (const session of newestFirst)
+    if (isHumanListeningSession(session)) return session;
+  return null;
+}
+
 /** What became of a pick, read from the work that followed it. */
 async function pickOutcome(
   db: DatabaseReader,
@@ -80,15 +96,7 @@ async function pickOutcome(
     .order("desc")
     .take(COMPOSITIONS_PER_RECIPE);
   const sessions = await Promise.all(
-    compositions.map(({ _id }) =>
-      db
-        .query("listeningSessions")
-        .withIndex("by_compositionId_createdAt", (q) =>
-          q.eq("compositionId", _id),
-        )
-        .order("desc")
-        .first(),
-    ),
+    compositions.map(({ _id }) => newestHumanSession(db, _id)),
   );
   const [newest] = sessions
     .filter((session) => session !== null)

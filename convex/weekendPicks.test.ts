@@ -107,21 +107,31 @@ const addComposition = (recipeId: Id<"recipes">) =>
     }),
   );
 
+/** A person's session, unless `session` says otherwise. */
 const addSession = (
   compositionId: Id<"compositions">,
   expandVerdict: "yes" | "maybe" | "no",
+  session: Partial<Doc<"listeningSessions">> = {},
 ) =>
-  seed((ctx, now) =>
-    ctx.db.insert("listeningSessions", {
+  seed(async (ctx, now) => {
+    const createdBy = await ctx.db.insert("users", {
+      clerkUserId: `listener-${now}`,
+      role: "collaborator",
+      createdAt: now,
+      updatedAt: now,
+    });
+    return await ctx.db.insert("listeningSessions", {
       compositionId,
       participants: [],
       ratings: {},
       feedbackMd: "f",
       expandVerdict,
       ...owned,
+      createdBy,
       createdAt: now,
-    }),
-  );
+      ...session,
+    });
+  });
 
 const addRun = (input: unknown, run: Partial<Doc<"agentRuns">> = {}) =>
   seed((ctx, now) =>
@@ -447,6 +457,28 @@ test("the Turn page reads each state, and the pick before it", async () => {
   expect((await read(next.briefId))?.last).toBeNull();
   await t.run((ctx) => ctx.db.delete("weeklyBriefs", next.briefId));
   expect(await read(next.briefId)).toBeNull();
+});
+
+test("only a person's session makes a pick heard", async () => {
+  const writer = await asWriter(t, "writer");
+  const { recipeId, briefId } = await offer("rendered by a machine");
+  const compositionId = await addComposition(recipeId);
+  const outcome = async () => {
+    const turn = await writer.query(api.weekendPicks.forBrief, { briefId });
+    return { state: turn?.pick?.state, verdict: turn?.pick?.verdict };
+  };
+  const machine = { participants: [{ role: "machine" }] };
+
+  await addSession(compositionId, "no", { createdBy: "system" });
+  await addSession(compositionId, "no", machine);
+  const machinesOnly = await outcome();
+  await addSession(compositionId, "yes");
+  await addSession(compositionId, "no", machine);
+
+  expect({ machinesOnly, personThenMachine: await outcome() }).toEqual({
+    machinesOnly: { state: "made", verdict: undefined },
+    personThenMachine: { state: "heard", verdict: "yes" },
+  });
 });
 
 test("reading needs a sign-in and answering needs a writer", async () => {
