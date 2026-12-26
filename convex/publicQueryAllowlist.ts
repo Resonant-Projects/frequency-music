@@ -87,5 +87,4 @@ export const UNGATED_PUBLIC_QUERIES: Record<string, string> = {
   "weeklyBriefs:list": "legacy: not yet gated",
   "weeklyBriefs:get": "legacy: not yet gated",
   "weeklyBriefs:getLatest": "legacy: not yet gated",
-  "workflows:getStatus": "legacy: not yet gated",
 };

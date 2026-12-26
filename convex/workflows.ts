@@ -8,7 +8,7 @@ import { v } from "convex/values";
 import type { WorkflowId } from "@convex-dev/workflow";
 import type { Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { requireAuth } from "./auth";
 import { workflowManager } from "./components";
 
@@ -30,8 +30,10 @@ export function countBatchExtractionOutcomes(outcomes: boolean[]) {
   };
 }
 
-// Auth bypass secret is threaded through workflow args: the workflow component
-// sets `process` to undefined inside handlers to keep replays deterministic.
+// Hypothesis and recipe steps get the auth bypass secret through workflow args:
+// the workflow component sets `process` to undefined inside handlers to keep
+// replays deterministic. Extraction steps call an internal action instead,
+// because a scheduled step has no user identity.
 
 // ============================================================================
 // EXTRACTION WORKFLOW
@@ -41,10 +43,8 @@ export const extractSourceWorkflow = workflowManager.define({
   args: {
     sourceId: v.id("sources"),
     model: v.optional(v.string()),
-    devBypassSecret: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<void> => {
-    const devBypassSecret = args.devBypassSecret;
     const source = await ctx.runQuery(internal.sourceReads.get, {
       id: args.sourceId,
     });
@@ -54,15 +54,15 @@ export const extractSourceWorkflow = workflowManager.define({
       return;
     }
 
-    if (!source.rawText || source.rawText.length < 100) {
+    if (!source.rawText?.trim() && !source.transcript?.trim()) {
       console.log(`Source ${args.sourceId} has no content`);
       return;
     }
 
     // Operational recovery owns generation retries for this snapshot
     await ctx.runAction(
-      api.extract.extractSource,
-      { sourceId: args.sourceId, model: args.model, devBypassSecret },
+      internal.extract.extractQueuedSource,
+      { sourceId: args.sourceId, model: args.model },
       { retry: false },
     );
 
@@ -74,11 +74,9 @@ export const batchExtractionWorkflow = workflowManager.define({
   args: {
     limit: v.optional(v.number()),
     model: v.optional(v.string()),
-    devBypassSecret: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<void> => {
     const limit = args.limit ?? 10;
-    const devBypassSecret = args.devBypassSecret;
 
     const sources = await ctx.runQuery(internal.sourceReads.listByStatus, {
       status: "text_ready",
@@ -91,8 +89,8 @@ export const batchExtractionWorkflow = workflowManager.define({
     for (const source of sources) {
       try {
         await ctx.runAction(
-          api.extract.extractSource,
-          { sourceId: source._id, model: args.model, devBypassSecret },
+          internal.extract.extractQueuedSource,
+          { sourceId: source._id, model: args.model },
           { retry: false },
         );
 
@@ -220,8 +218,8 @@ export const fullPipelineWorkflow = workflowManager.define({
     for (const source of sources) {
       try {
         await ctx.runAction(
-          api.extract.extractSource,
-          { sourceId: source._id, model: args.model, devBypassSecret },
+          internal.extract.extractQueuedSource,
+          { sourceId: source._id, model: args.model },
           { retry: false },
         );
       } catch (e) {
@@ -285,11 +283,7 @@ export const startBatchExtraction = mutation({
     const workflowId: WorkflowId = await workflowManager.start(
       ctx,
       internal.workflows.batchExtractionWorkflow,
-      {
-        limit: args.limit,
-        model: args.model,
-        devBypassSecret: args.devBypassSecret,
-      },
+      { limit: args.limit, model: args.model },
     );
     return { workflowId };
   },
@@ -310,11 +304,7 @@ export const startSingleSourceExtraction = mutation({
     const workflowId: WorkflowId = await workflowManager.start(
       ctx,
       internal.workflows.extractSourceWorkflow,
-      {
-        sourceId: args.sourceId,
-        model: args.model,
-        devBypassSecret: args.devBypassSecret,
-      },
+      { sourceId: args.sourceId, model: args.model },
     );
     return { workflowId };
   },
@@ -330,19 +320,10 @@ export const startBatchExtractionInternal = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    // Internal mutations can access process.env; pass bypass secret to workflow
-    const devBypassSecret =
-      process.env.AUTH_BYPASS_ENABLED === "true"
-        ? process.env.AUTH_BYPASS_SECRET
-        : undefined;
     await workflowManager.start(
       ctx,
       internal.workflows.batchExtractionWorkflow,
-      {
-        limit: args.limit,
-        model: args.model,
-        devBypassSecret,
-      },
+      { limit: args.limit, model: args.model },
     );
     return null;
   },
@@ -436,7 +417,7 @@ export const startFullPipeline = mutation({
 /**
  * Get workflow status
  */
-export const getStatus = query({
+export const getStatus = internalQuery({
   args: { workflowId: v.string() },
   returns: v.any(),
   handler: async (ctx, args) => {

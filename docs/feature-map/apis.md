@@ -4,7 +4,7 @@
 
 Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole table was re-checked at `0701052d` on 2026-12-15; `dashboard.hasAtlasMention` is the one addition. Re-checked at `8b1efb76` on 2026-12-22: `scoutRecapture.rearmScoutRecapture` ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367)) is the one addition. `strandedFailures.settle` was added on 2026-12-26.
 
-48 modules / 252 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
+48 modules / 251 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
 
 | Module / feature | Declared public functions |
 | --- | --- |
@@ -55,4 +55,4 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole tab
 | [vocabulary](../../convex/vocabulary.ts) — R12 | `seedMissionConceptDomains` (m), `cleanupProvisionalConceptDomainDuplicates` (m), `seedKnownRelationshipKinds` (m), `seedKnownParameterKinds` (m), `rekeyLegacyParameterKinds` (m), `promoteEntry` (m), `rejectEntry` (m), `mergeEntry` (m), `mergeVocabularyReferenceBatch` (m), `triageBoard` (q), `reviewSummary` (q) |
 | [voiceRatings](../../convex/voiceRatings.ts) — M09 | `submit` (m), `forGroup` (q) |
 | [weeklyBriefs](../../convex/weeklyBriefs.ts) — S08 | `list` (q), `get` (q), `getLatest` (q), `publish` (m), `editBrief` (m), `generate` (a), `publishToNotion` (a), `deleteById` (m) |
-| [workflows](../../convex/workflows.ts) — R08/S02 | `startBatchExtraction` (m), `startSingleSourceExtraction` (m), `startBatchHypothesis` (m), `startFullPipeline` (m), `getStatus` (q) |
+| [workflows](../../convex/workflows.ts) — R08/S02 | `startBatchExtraction` (m), `startSingleSourceExtraction` (m), `startBatchHypothesis` (m), `startFullPipeline` (m) |

@@ -60,7 +60,9 @@ test("the full pipeline disables extraction retries and continues independent wo
       unknown,
       unknown,
     ][]) {
-      expect(getFunctionName(call[0] as never)).toBe("extract:extractSource");
+      expect(getFunctionName(call[0] as never)).toBe(
+        "extract:extractQueuedSource",
+      );
       expect(call[2]).toEqual({ retry: false });
     }
     expect(runQuery).toHaveBeenCalledTimes(2);
