@@ -225,8 +225,9 @@ function DecideBar(props: {
 
   const draft = () => props.context.draft;
 
+  // A live update rebuilds the row; only a different draft clears the form.
   createEffect(
-    () => draft()._id,
+    createMemo(() => draft()._id),
     () => {
       setDecision(null);
       setOverflowOpen(false);
@@ -243,7 +244,8 @@ function DecideBar(props: {
   const canConfirm = createMemo(() => {
     if (decision() === "approve") return Boolean(props.payload);
     if (decision() === "reject") return note().trim().length > 0;
-    if (decision() === "supersede") return supersedingDraftId().length > 0;
+    if (decision() === "supersede")
+      return alternatives().some((row) => row._id === supersedingDraftId());
     return false;
   });
 
@@ -284,8 +286,8 @@ function DecideBar(props: {
     // Capture before awaiting: the queue subscription can retire this draft
     // (and unmount this bar) before the mutation promise resolves.
     const decidedId = draft()._id;
-    const decidedTitle = draft().title;
-    const onDecided = props.onDecided;
+    const { kind, title: decidedTitle } = draft();
+    const { onApproved, onDecided } = props;
     setBusy(true);
     setError(null);
     try {
@@ -298,10 +300,7 @@ function DecideBar(props: {
             ? { amendedPayload: payload }
             : {}),
         });
-        props.onApproved({
-          kind: draft().kind,
-          promotedId: String(result.promotedId),
-        });
+        onApproved({ kind, promotedId: String(result.promotedId) });
       } else if (selected === "reject") {
         await reject({
           draftId: draft()._id,
@@ -528,8 +527,8 @@ function DecideBar(props: {
             }
           >
             <option value="">Choose a pending draft…</option>
-            <For each={alternatives()}>
-              {(row) => <option value={row._id}>{row.title}</option>}
+            <For each={alternatives()} keyed={(row) => row._id}>
+              {(row) => <option value={row()._id}>{row().title}</option>}
             </For>
           </UISelect>
         </div>
