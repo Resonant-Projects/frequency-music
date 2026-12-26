@@ -76,8 +76,8 @@ APP_ENV=test vp run verify
 ```
 
 `verify` covers formatting, linting, all four typechecks, root tests, the
-backend harness, agent tests and media tests. Its pass does not include the web
-build, web unit tests or browser fixtures. CI runs those in its web jobs. Preserve exact failures and distinguish pre-existing
+backend harness, web unit tests, agent tests and media tests. Its pass does not
+include the web build or browser fixtures. CI runs those in its web jobs. Preserve exact failures and distinguish pre-existing
 failures from changes under review; never weaken configuration to get a pass.
 
 ## Run and exercise
