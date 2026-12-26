@@ -57,6 +57,7 @@ Use it as the rotation checklist.
 | `searchTournamentEvidence` | `/agent-tools/searchTournamentEvidence` | `internal.hypothesisTournamentNode:searchEvidence` | Semantically search active claims for a tournament statement and report the embedding usage. | Tournament graph only. One provider attempt, refused without a call when its input bound exceeds maxTotalTokens. |
 | `embedTournamentStatement` | `/agent-tools/embedTournamentStatement` | `internal.hypothesisTournamentNode:embedStatement` | Embed one statement with the claims embedding model and report provider token usage. | Tournament graph only. One provider attempt, refused without a call when its input bound exceeds maxTotalTokens. |
 | `findTournamentNeighbors` | `/agent-tools/findTournamentNeighbors` | `internal.hypothesisTournamentNode:findNeighbors` | Return the nearest hypotheses, pending drafts and archived candidates of other runs for a statement, with embedding usage. | Tournament graph only. Missing or stale hypothesis vectors are re-embedded at query time; too many fail closed. Refused without a call when the re-embedding bound exceeds maxTotalTokens. |
+| `getWeekendPickContext` | `/agent-tools/getWeekendPickContext` | `internal.weekendPicks:loadForAgent` | Read this run's Weekly Turn, earlier picks and the recipes open for a pick. | Weekend Pick graph only. Never offers a picked or composed recipe. |
 
 ### Direct provenance-stamped research write tools
 
@@ -95,6 +96,7 @@ These tools write only to agent audit/review records and must not substitute for
 | `submitTournamentDraft` | `/agent-tools/submitTournamentDraft` | `internal.hypothesisTournament:submitDraft` | Atomically fence the lease, enforce the pending-draft cap, verify provenance, create at most one human-review hypothesis draft and save the run result. | Tournament graph only. Creates a pending draft; publication remains a human decision. |
 | `finalizeTournamentRun` | `/agent-tools/finalizeTournamentRun` | `internal.hypothesisTournament:finalizeRun` | Set a tournament run's terminal status from its durable result and lease. | Tournament graph only. Never overwrites needs_review or another live attempt; a saved result completes, anything else fails. |
 | `requestTournamentRun` | `/agent-tools/requestTournamentRun` | `internal.hypothesisTournament:request` | Queue one hypothesis-tournament run with an optional seed hint. | Disabled unless HYPOTHESIS_TOURNAMENT_ENABLED=true. Returns an existing queued or running tournament instead of a second. |
+| `saveWeekendPick` | `/agent-tools/saveWeekendPick` | `internal.weekendPicks:savePick` | Save the one Weekend Pick of this run's Weekly Turn. | Weekend Pick graph only. Changes no research data. |
 
 ### Human decision proposal tools
 

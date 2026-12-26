@@ -32,6 +32,7 @@ import {
   TOURNAMENT_STATEMENT_MAX_CHARS,
 } from "./hypothesisTournament";
 import { PASSAGE_QUERY_MAX_CHARS, PASSAGE_SOURCE_TYPES } from "./passages";
+import { weekendPickPayloadZ } from "./weekendPicks";
 
 const limit = z.number().int().positive().max(100).optional();
 
@@ -281,6 +282,11 @@ export const agentToolArgs = {
       .min(1)
       .max(TOURNAMENT_SEED_HINT_MAX_CHARS)
       .optional(),
+  }),
+  getWeekendPickContext: z.object({ agentRunId: zid("agentRuns") }),
+  saveWeekendPick: z.object({
+    agentRunId: zid("agentRuns"),
+    pick: weekendPickPayloadZ,
   }),
 } as const;
 

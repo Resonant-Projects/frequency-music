@@ -393,6 +393,22 @@ export const AGENT_TOOL_MANIFEST: readonly AgentToolManifestEntry[] = [
     { langchain: false },
   ),
   ...TOURNAMENT_TOOLS,
+  entry(
+    "getWeekendPickContext",
+    "read",
+    "internal.weekendPicks:loadForAgent",
+    "Read this run's Weekly Turn, earlier picks and the recipes open for a pick.",
+    "Weekend Pick graph only. Never offers a picked or composed recipe.",
+    { langchain: false },
+  ),
+  entry(
+    "saveWeekendPick",
+    "audit_write",
+    "internal.weekendPicks:savePick",
+    "Save the one Weekend Pick of this run's Weekly Turn.",
+    "Weekend Pick graph only. Changes no research data.",
+    { langchain: false },
+  ),
 ];
 
 export const AGENT_TOOL_NAMES: readonly AgentToolName[] =
