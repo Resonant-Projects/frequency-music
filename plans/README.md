@@ -35,9 +35,9 @@ The `weekly-brief` agent wrote a second Weekly Turn that nothing stored. Keith c
 
 | Plan | Title | Priority | Effort | Risk | Depends on | Status |
 |------|-------|----------|--------|------|------------|--------|
-| [054](./054-store-weekend-picks.md) | Store one Weekend Pick for each Friday's Weekly Turn | P1 | M | LOW | none | TODO |
-| [055](./055-choose-weekend-pick.md) | Let the `weekly-brief` agent choose the Weekend Pick | P1 | M | MED | 054 | TODO |
-| [056](./056-show-weekend-pick.md) | Show the Weekend Pick on the Weekly Turn page | P1 | S | LOW | 054 | TODO |
+| [054](./054-store-weekend-picks.md) | Store one Weekend Pick for each Friday's Weekly Turn | P1 | M | LOW | none | IN PROGRESS: ready since 2026-12-26 at `e3fcd749`, not pushed. All gates and the independent review pass |
+| [055](./055-choose-weekend-pick.md) | Let the `weekly-brief` agent choose the Weekend Pick | P1 | M | MED | 054 | IN PROGRESS: ready since 2026-12-26 at `8ffb3b2c`, not pushed. All gates and the independent review pass. The model schema has plain types, so that a wrong value becomes feedback for the second try. No real model was called |
+| [056](./056-show-weekend-pick.md) | Show the Weekend Pick on the Weekly Turn page | P1 | S | LOW | 054 | IN PROGRESS: ready since 2026-12-26 at `4df99ece`, not pushed. All gates and the independent review pass. It also registers the new calls in the deployment coverage guard, which the plan missed |
 
 Release order: 054 and a backend deploy, 055 and its worker image, 056, then `WEEKEND_PICK_ENABLED=true`. Each deploy, image and setting needs its own approval.
 
