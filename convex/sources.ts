@@ -21,6 +21,7 @@ import {
 import { schedulePassageRemoval } from "./passages";
 import {
   type ExternalUpsertResult,
+  RSS_TEXT_KINDS,
   upsertExternalSource,
 } from "./externalSource";
 import {
@@ -779,14 +780,15 @@ export const upsertExternal = internalMutation({
     tags: v.optional(v.array(v.string())),
     topics: v.optional(v.array(v.string())),
     metadata: v.optional(v.any()),
+    rssTextKind: v.optional(literals(...RSS_TEXT_KINDS)),
   },
   returns: v.object({
     id: v.id("sources"),
     created: v.boolean(),
     contentChanged: v.boolean(),
   }),
-  handler: async (ctx, args) => {
-    return await upsertExternalSource(ctx, args);
+  handler: async (ctx, { rssTextKind, ...args }) => {
+    return await upsertExternalSource(ctx, args, rssTextKind);
   },
 });
 
