@@ -257,6 +257,7 @@ describe("wave 2 deployment coverage", () => {
       "search-titles-035",
       "pdf-capture",
       "role-gated-writes-018",
+      "weekend-pick-054",
     ]);
     expect(report.groups.every((group) => !group.deployed)).toBe(true);
     const passages = report.groups.find((g) => g.id === "passages-153");
@@ -327,6 +328,10 @@ describe("wave 2 deployment coverage", () => {
     expect(report.webCalls.missing).toEqual(
       expect.arrayContaining(viewerCalls),
     );
+    const weekendPickCalls = ["weekendPicks:answer", "weekendPicks:forBrief"];
+    expect(report.webCalls.missing).toEqual(
+      expect.arrayContaining(weekendPickCalls),
+    );
     const candidateCalls = new Set([
       ...studioCalls,
       ...pdfCalls,
@@ -334,6 +339,7 @@ describe("wave 2 deployment coverage", () => {
       ...atlasMentions,
       ...searchTitleCalls,
       ...viewerCalls,
+      ...weekendPickCalls,
     ]);
     expect(
       report.webCalls.missing.filter((call) => !candidateCalls.has(call)),
