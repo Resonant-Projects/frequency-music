@@ -149,7 +149,7 @@ The manifest/registry tests in V check tool coverage, argument/schema agreement,
 | --- | --- |
 | `failure-investigation` | O02; run/events on O01, draft outputs through S03 where applicable. |
 | `research-pipeline` | S03/O07; run/events on O01, draft outputs through S03 where applicable. |
-| `weekly-brief` | S08; run/events on O01, draft outputs through S03 where applicable. |
+| `weekly-brief` | S08; saves the Weekend Pick of the Friday Turn; run/events on O01. |
 | `correspondence-miner` | R13; run/events on O01, draft outputs through S03 where applicable. |
 | `evidence-hunter` | R13; run/events on O01, draft outputs through S03 where applicable. |
 | `hypothesis-drafter` | S02; run/events on O01, draft outputs through S03 where applicable. |

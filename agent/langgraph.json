@@ -1,6 +1,6 @@
 {
   "graphs": {
-    "weekly-brief": "./src/agents/weekly-brief/index.ts:agent",
+    "weekly-brief": "./src/graphs/weekend-pick/index.ts:graph",
     "research-pipeline": "./src/graphs/research-pipeline/index.ts:graph",
     "correspondence-miner": "./src/graphs/correspondence-miner/index.ts:graph",
     "evidence-hunter": "./src/graphs/evidence-hunter/index.ts:graph",

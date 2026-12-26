@@ -6,7 +6,7 @@ This directory hosts LangGraph/LangChain agents for the research-to-composition 
 
 `agent/langgraph.json` currently registers:
 
-- `weekly-brief` — existing DeepAgents weekly brief graph.
+- `weekly-brief`: chooses the Weekend Pick for a Friday Weekly Turn and saves it. It changes no research data.
 - `research-pipeline` — new dry-run LangGraph skeleton for externalizing orchestration from Convex.
 - `source-scout` — need-directed source and feed discovery driven by graph gaps.
 
