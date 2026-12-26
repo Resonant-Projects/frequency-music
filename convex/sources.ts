@@ -18,6 +18,7 @@ import { settleCaptureFailures } from "./operationFailures";
 import { schedulePassageRemoval } from "./passages";
 import {
   type ExternalUpsertResult,
+  RSS_TEXT_KINDS,
   upsertExternalSource,
 } from "./externalSource";
 import {
@@ -724,14 +725,7 @@ type QueuedSourceResult = ExternalUpsertResult & {
 export const upsertExternal = internalMutation({
   args: {
     dedupeKey: v.string(),
-    type: v.union(
-      v.literal("notion"),
-      v.literal("rss"),
-      v.literal("url"),
-      v.literal("youtube"),
-      v.literal("pdf"),
-      v.literal("podcast"),
-    ),
+    type: literals("notion", "rss", "url", "youtube", "pdf", "podcast"),
     title: v.optional(v.string()),
     canonicalUrl: v.optional(v.string()),
     publishedAt: v.optional(v.number()),
@@ -743,15 +737,15 @@ export const upsertExternal = internalMutation({
     tags: v.optional(v.array(v.string())),
     topics: v.optional(v.array(v.string())),
     metadata: v.optional(v.any()),
+    rssTextKind: v.optional(literals(...RSS_TEXT_KINDS)),
   },
   returns: v.object({
     id: v.id("sources"),
     created: v.boolean(),
     contentChanged: v.boolean(),
   }),
-  handler: async (ctx, args) => {
-    return await upsertExternalSource(ctx, args);
-  },
+  handler: (ctx, { rssTextKind, ...args }) =>
+    upsertExternalSource(ctx, args, rssTextKind),
 });
 
 /**

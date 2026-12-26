@@ -40,6 +40,8 @@ Payload:
 - `link: string`
 - `publishedAt?: number`
 - `summaryText?: string` (optional)
+- `textKind?: "summary" | "full"` (optional; only `"full"` replaces the
+  text of an arXiv Source that already has some; see `docs/n8n.md`)
   Behavior:
 - dedupeKey `rss:<feedUrl>:<guid>`
 - Create source; `rawText` may be summaryText
