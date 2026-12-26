@@ -8,7 +8,7 @@ and 5, a DONE row with a commit passed all gates and the independent review.
 - **Wave 2 (2026-07-15)** at `86f0751`, plans 011–015. All DONE 2026-07-18.
 - **Wave 3 (2026-11-09)** at `cf4a8174`, plans 017–024. All DONE 2026-11-10. (016 was
   used informally for a lint cleanup; the number is skipped.)
-- **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. 031 and 032 were rewritten on 2026-12-26 in a simpler form. Only 031 is still in progress.
+- **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. 031 and 032 were rewritten on 2026-12-26 in a simpler form. All DONE.
 - **Wave 5 (2026-12-25)**, plans 037 through 052, audited at `94b30731`. It also rewrote 028, 029 and 030 and refreshed 035. All DONE. 053 covers what the pull request reviews found afterwards.
 
 Waves 1 to 3 are archived:
@@ -32,7 +32,7 @@ plan status is in `docs/plans/README.md`.
 
 These plans cover findings 2 to 15 of the 2026-12-25 audit, issue #327 and one measurement. Finding 1 is the rewritten 028. The bug and security fixes were tried in a scratch copy first: their tests failed on the original code and passed with the change. Each plan lists its own decisions, defaults and stop conditions.
 
-All merged on 2026-12-26. The backend runs `475c935d`, which contains every DONE plan of waves 4 and 5 except 032 and 053; those two wait for the next backend deploy. The agent image is rolled out separately, so the worker part of 040 reaches production only with its next rollout. 047 changes the operator's `publish` script and works as soon as `publish` runs from an updated checkout.
+All merged on 2026-12-26. The backend runs `c6b7df77`, which contains every plan of waves 4 and 5. The agent image is rolled out separately, so the worker part of 040 reaches production only with its next rollout. 047 changes the operator's `publish` script and works as soon as `publish` runs from an updated checkout.
 
 Keith approved the wave on 2026-12-25 with these answers:
 
@@ -65,8 +65,9 @@ Keith approved the wave on 2026-12-25 with these answers:
 
 - After 045, a title that someone types and undoes by hand while a save runs still counts as unsaved. If the campaign is then renamed elsewhere, the next save restores the old title. Filed as [#394](https://github.com/Resonant-Projects/frequency-music/issues/394).
 - After 037, `docs/service-identity-inventory.md` does not list `scripts/langsmith/export-outcomes.ts` and `scripts/export-eval-datasets.ts` as users of the bypass secret, and the header of `export-outcomes.ts` does not name it.
-- After 029, `docs/feature-map/operations.md:17` still says that the web unit tests are not in `verify`. After 026, 027, 030, 033 and 036, `synthesis.md:14` and `:18`, `research.md:14` and `:21`, and `operations.md:14` there describe the old behavior. After 035, so do `docs/plans/2026-10-13-16-webmcp-readiness.md:83` and `.impeccable/surfaces/web-src-routes-zodiac-3d-tsx.md:37`.
+- After 029, `docs/feature-map/operations.md:17` still says that the web unit tests are not in `verify`. After 026, 030, 033 and 036, `synthesis.md:14`, `research.md:14` and `:21`, and `operations.md:14` there describe the old behavior. After 035, so do `docs/plans/2026-10-13-16-webmcp-readiness.md:83` and `.impeccable/surfaces/web-src-routes-zodiac-3d-tsx.md:37`.
 - The smoke test in `publish-agent-image.yml` says `! command -v npm`. Under `sh -e` a failing `!` command does not stop the script, so that check never fails. The next check, for npm's folder, does work. The file has 34 bytes left under the size limit.
+- After 031, a few rare cases still need a person. A server that stops in the middle of a publish leaves the unfinished page in Notion. Two publishes of one Turn at the same time, for example from two tabs, can make two pages, and the app records only one of them. If the page is complete but saving its id fails, the next publish makes a second page. The time limit of a request ends when Notion starts to answer, so a stalled answer is not cut off. The message about a busy Notion does not say how long to wait.
 - After 053, no test checks that the batch extraction passes `retry: false`. Without that option a failed paid call could run twice.
 - After 032, `docs/frequency-backend-deployment-preparation.md:36` and `docs/frequency-candidate-semantic-review.md:152` and `:422` list the `sources` indexes without the new one. They were already incomplete.
 - After 049, `docs/service-identity-inventory.md` still says that `smart-fetch` takes the bypass secret from `convexClient.ts`. It then takes it only through `scripts/lib/ingest.ts`, which also reads `sources:get`. Correct both points in one edit.
@@ -92,12 +93,12 @@ These plans cover the twelve selected findings in audit order. Priority describe
 |------|-------|----------|--------|------|------------|--------|
 | [025](./025-preserve-source-text.md) | Preserve Source text on blank intake | P1 | S | LOW | none | DONE 2026-12-14 in [#340](https://github.com/Resonant-Projects/frequency-music/pull/340). All 35 new tests and `vp run verify` passed. A local Scout run preserved all 1,831 characters on blank resubmission and removed the indexed Passage on reset. |
 | [026](./026-normalize-generated-recipes.md) | Return the same recipe protocol that was saved | P1 | S | LOW | none | DONE 2026-12-26 in `8c76a840`, [#401](https://github.com/Resonant-Projects/frequency-music/pull/401), merged |
-| [027](./027-preserve-weekly-turn-markdown.md) | Preserve authored Markdown in Weekly Turns | P1 | S | LOW | none | DONE 2026-12-26 in `3a31844f`, [#402](https://github.com/Resonant-Projects/frequency-music/pull/402), merged. Until 031, a Turn over 100 Notion blocks is refused, not cut |
+| [027](./027-preserve-weekly-turn-markdown.md) | Preserve authored Markdown in Weekly Turns | P1 | S | LOW | none | DONE 2026-12-26 in `3a31844f`, [#402](https://github.com/Resonant-Projects/frequency-music/pull/402), merged |
 | [028](./028-extract-pasted-transcripts.md) | Let queued extraction run without a signed-in caller | P1 | S | MED | none | DONE 2026-12-25 in `d8cac0b8`, updated with `main` in `c16c713c`, [#382](https://github.com/Resonant-Projects/frequency-music/pull/382), merged. The three extraction tests fail on the old code |
 | [029](./029-run-web-unit-tests.md) | Run web unit tests in the local gate | P1 | S | LOW | none | DONE 2026-12-25 in `9e7d823a`, [#383](https://github.com/Resonant-Projects/frequency-music/pull/383), merged. `verify` now runs the 49 web unit tests |
 | [030](./030-retry-atlas-connections.md) | Make Atlas Retry ask again | P2 | S | LOW | none | DONE 2026-12-26 in `22fee25a`, [#405](https://github.com/Resonant-Projects/frequency-music/pull/405), merged. Rewritten for Solid 2 |
-| [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P2 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | IN PROGRESS. Built and reviewed, but not pushed: the maintainer must first approve three replaced test checks |
-| [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | S | LOW | none | DONE 2026-12-26 in `13279f9d`, [#409](https://github.com/Resonant-Projects/frequency-music/pull/409), merged. Adds one index, which the next backend deploy builds |
+| [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P1 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | DONE 2026-12-26 in `34c1ba3e` and `a6f51d85`, [#412](https://github.com/Resonant-Projects/frequency-music/pull/412), merged. Not yet tried against the real Notion |
+| [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | S | LOW | none | DONE 2026-12-26 in `13279f9d`, [#409](https://github.com/Resonant-Projects/frequency-music/pull/409), merged. The new index is built |
 | [033](./033-protect-full-arxiv-text.md) | Keep RSS abstracts from replacing full arXiv text | P2 | M | MED | [025](./025-preserve-source-text.md) | DONE 2026-12-26 in `6200c462`, updated in `09160b99`, [#406](https://github.com/Resonant-Projects/frequency-music/pull/406), merged. No n8n workflow posts to this endpoint |
 | [034](./034-show-recorded-atlas-mentions.md) | Show recorded Source mentions in the atlas | P2 | M | MED | none | DONE 2026-12-13 |
 | [035](./035-project-search-titles.md) | Use title projections for global search | P3 | M | MED | none | DONE 2026-12-26 in `1bef29aa`, [#408](https://github.com/Resonant-Projects/frequency-music/pull/408), merged |
@@ -109,7 +110,7 @@ Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for
 
 Keith approved the simple forms on 2026-12-26.
 
-- **031** sends a Weekly Turn in several requests. If a request fails, the unfinished page goes to Notion's trash and the person presses Publish again. No recovery state is stored. The plan file still describes the older design: the new text arrives with the pull request, so do not execute the old one.
+- **031** sends a Weekly Turn in several requests. If a request fails, the unfinished page goes to Notion's trash and the person presses Publish again. No recovery state is stored. Issues #315, #331 and #332 described the older design and are closed.
 - **032** adds one index and merges the rows as it reads them. It stores no rank and needs no data migration.
 
 ### Scope decisions
