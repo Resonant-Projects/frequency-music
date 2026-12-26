@@ -77,7 +77,12 @@ for (const row of page.page) {
 return { domains, done: page.isDone, next: page.continueCursor };
 ```
 
-Each domain shows `[rows, rows with an embedding]`. Its size is about 14,682 bytes for each row with an embedding plus 807 for each row without. For a sector, add its domains and `general`; the `conceptDomains` table shows each domain's sector in `sectorMapping`. If all domains together stay under 8.4 MB, every sector is under half the limit.
+Each run counts only its own page and shows `[rows, rows with an embedding]` for each domain. Add up both numbers of each domain over all runs. The size is about 14,682 bytes for each row with an embedding plus 807 for each row without. If all domains together stay under 8.4 MB, every sector is under half the limit.
+
+For a sector, add its domains and `general`. The `conceptDomains` table shows a domain's sector in `sectorMapping`.
+
+- **No `sectorMapping`:** add the domain to every sector. That can only make a total too high. If only this puts a sector over half the limit, look up the real sector in `inferDisplaySectorFromDomain` (`convex/shared/domainMappings.ts`).
+- **Not in the table:** leave the domain out, because the query does not read it. The exceptions are `mathematics`, `acoustics`, `tuning`, `theory`, `psychoacoustics`, `geometry`, `production` and `instrument`: add those to every sector too.
 
 | Result | Bytes | Share of 16 MiB | Date |
 |---|---|---|---|
