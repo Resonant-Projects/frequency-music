@@ -159,9 +159,38 @@ export const updateLastPolled = internalMutation({
     await ctx.db.patch("feeds", args.id, {
       revision: nextRevision(feed),
       lastPolledAt: args.lastPolledAt,
-      lastItemAt: args.lastItemAt,
+      // A poll that found nothing new carries no date.
+      ...(args.lastItemAt === undefined ? {} : { lastItemAt: args.lastItemAt }),
+      ...(feed.metadata?.pollFailure
+        ? { metadata: { ...feed.metadata, pollFailure: undefined } }
+        : {}),
       updatedAt: Date.now(),
     });
+  },
+});
+
+/** Keep the last poll failure on the feed until a poll succeeds. */
+export const recordPollFailure = internalMutation({
+  args: { id: v.id("feeds"), error: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const feed = await ctx.db.get("feeds", args.id);
+    if (!feed) return null;
+    const now = Date.now();
+    const previous = feed.metadata?.pollFailure;
+    await ctx.db.patch("feeds", args.id, {
+      metadata: {
+        ...feed.metadata,
+        pollFailure: {
+          error: args.error.slice(0, 500),
+          since: previous?.since ?? now,
+          count: (previous?.count ?? 0) + 1,
+        },
+      },
+      revision: nextRevision(feed),
+      updatedAt: now,
+    });
+    return null;
   },
 });
 
