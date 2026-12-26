@@ -37,6 +37,7 @@ import {
   PENDING_DRAFT_CAP,
 } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
+import { markdownToNotionBlocks } from "./weeklyNotion";
 import {
   campaignReturnValidator,
   editorialSignalClusterValidator,
@@ -1001,126 +1002,8 @@ export const generateInternal = internalAction({
 // NOTION PUBLISHING
 // ============================================================================
 
-interface NotionRichText {
-  type: "text";
-  text: { content: string };
-}
-
-interface NotionBlock {
-  object: "block";
-  type: string;
-  [key: string]: unknown;
-}
-
-function chunkText(text: string, maxLen = 2000): NotionRichText[] {
-  const chunks: NotionRichText[] = [];
-  for (let i = 0; i < text.length; i += maxLen) {
-    chunks.push({ type: "text", text: { content: text.slice(i, i + maxLen) } });
-  }
-  return chunks;
-}
-
-function stripTrailingFencedBlock(md: string): string {
-  const trimmed = md.trimEnd();
-  const match = trimmed.match(
-    /^(?<body>[\s\S]*?)\n```(?:[a-zA-Z0-9_-]+)?[^\n]*\n[\s\S]*\n```$/,
-  );
-
-  return match?.groups?.body?.trimEnd() ?? trimmed;
-}
-
-function markdownToNotionBlocks(md: string): NotionBlock[] {
-  const blocks: NotionBlock[] = [];
-  const lines = stripTrailingFencedBlock(md).split("\n");
-  let buffer: string[] = [];
-
-  function flushBuffer() {
-    const text = buffer.join("\n").trim();
-    if (!text) {
-      buffer = [];
-      return;
-    }
-    // Split bullet lists
-    const bulletLines = text.split("\n");
-    let paragraphLines: string[] = [];
-
-    for (const line of bulletLines) {
-      const bulletMatch = line.match(/^[-*]\s+(.*)/);
-      if (bulletMatch) {
-        // Flush any paragraph lines first
-        if (paragraphLines.length > 0) {
-          const pText = paragraphLines.join("\n").trim();
-          if (pText) {
-            blocks.push({
-              object: "block",
-              type: "paragraph",
-              paragraph: { rich_text: chunkText(pText) },
-            });
-          }
-          paragraphLines = [];
-        }
-        blocks.push({
-          object: "block",
-          type: "bulleted_list_item",
-          bulleted_list_item: {
-            rich_text: chunkText(bulletMatch[1] ?? ""),
-          },
-        });
-      } else {
-        paragraphLines.push(line);
-      }
-    }
-
-    if (paragraphLines.length > 0) {
-      const pText = paragraphLines.join("\n").trim();
-      if (pText) {
-        blocks.push({
-          object: "block",
-          type: "paragraph",
-          paragraph: { rich_text: chunkText(pText) },
-        });
-      }
-    }
-
-    buffer = [];
-  }
-
-  for (const line of lines) {
-    const h1Match = line.match(/^#\s+(.*)/);
-    const h2Match = line.match(/^##\s+(.*)/);
-    const h3Match = line.match(/^###\s+(.*)/);
-
-    if (h3Match) {
-      flushBuffer();
-      blocks.push({
-        object: "block",
-        type: "heading_3",
-        heading_3: { rich_text: chunkText(h3Match[1] ?? "") },
-      });
-    } else if (h2Match) {
-      flushBuffer();
-      blocks.push({
-        object: "block",
-        type: "heading_2",
-        heading_2: { rich_text: chunkText(h2Match[1] ?? "") },
-      });
-    } else if (h1Match) {
-      flushBuffer();
-      blocks.push({
-        object: "block",
-        type: "heading_1",
-        heading_1: { rich_text: chunkText(h1Match[1] ?? "") },
-      });
-    } else {
-      buffer.push(line);
-    }
-  }
-
-  flushBuffer();
-
-  // Notion API limits 100 blocks per request
-  return blocks.slice(0, 100);
-}
+const NOTION_MAX_CHILDREN = 100;
+const NOTION_MAX_REQUEST_BYTES = 500_000;
 
 export const setPublished = internalMutation({
   args: {
@@ -1167,6 +1050,32 @@ export const publishToNotion = action({
       );
     }
 
+    const children = markdownToNotionBlocks(brief.bodyMd);
+    const requestBody = JSON.stringify({
+      parent: { database_id: notionDbId },
+      properties: {
+        Name: {
+          title: [{ text: { content: `Weekly Brief — ${brief.weekOf}` } }],
+        },
+        "Week Of": { date: { start: brief.weekOf } },
+        Model: {
+          rich_text: [{ text: { content: brief.model } }],
+        },
+      },
+      children,
+    });
+    if (
+      children.length > NOTION_MAX_CHILDREN ||
+      new TextEncoder().encode(requestBody).byteLength >
+        NOTION_MAX_REQUEST_BYTES
+    ) {
+      throw new ConvexError({
+        code: "LIMIT_EXCEEDED",
+        message:
+          "This Weekly Turn exceeds Notion's single-page request limits. Nothing was published.",
+      });
+    }
+
     const response = await fetch("https://api.notion.com/v1/pages", {
       method: "POST",
       headers: {
@@ -1174,19 +1083,7 @@ export const publishToNotion = action({
         "Notion-Version": "2022-06-28",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        parent: { database_id: notionDbId },
-        properties: {
-          Name: {
-            title: [{ text: { content: `Weekly Brief — ${brief.weekOf}` } }],
-          },
-          "Week Of": { date: { start: brief.weekOf } },
-          Model: {
-            rich_text: [{ text: { content: brief.model } }],
-          },
-        },
-        children: markdownToNotionBlocks(brief.bodyMd),
-      }),
+      body: requestBody,
     });
 
     if (!response.ok) {
