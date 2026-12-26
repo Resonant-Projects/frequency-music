@@ -1,9 +1,9 @@
 import { docketAudioUrlZ } from "./shared/docketTools";
 import { makeFunctionReference } from "convex/server";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { HOUSE_VOICE_KEY, readSetting, writeSetting } from "./settings";
-import { RENDERER_VERSION_FOR_JOBS } from "./shared/mediaJobs";
+import { docketNarrationInput, finishedNarration } from "./docketNarration";
 import { voiceById } from "./shared/voices";
 import { ConvexError, v } from "convex/values";
 import {
@@ -602,25 +602,20 @@ export const narrateCard = internalMutation({
     // is an operator retry, not permission for every hourly rebuild to spend again.
     const key = `docketNarration:${card._id}`;
     const signature = JSON.stringify([card.contentHash, voiceId]);
-    if ((await readSetting(ctx, key)) === signature) return null;
-    await ctx.runMutation(internal.mediaJobs.enqueue, {
-      input: {
-        kind: "narrate",
-        script: {
-          paragraphs: [card.spokenBlurb],
-          chapters: [{ title: "Docket card", startParagraph: 0 }],
-        },
-        voiceId,
-        promptVersion: `${DOCKET_PROMPT_VERSION}:${card.contentHash}`,
-        target: "spoken",
-        title: card.title,
-        access: "private",
-        refs: { docketCardId: card._id },
-        assembleOnDone: false,
-        rendererVersion: RENDERER_VERSION_FOR_JOBS,
-      },
-    });
-    await writeSetting(ctx, key, signature);
+    const input = docketNarrationInput(card, voiceId);
+    let jobId: Id<"mediaJobs"> | undefined;
+    if ((await readSetting(ctx, key)) !== signature) {
+      const queued = await ctx.runMutation(internal.mediaJobs.enqueue, {
+        input,
+      });
+      await writeSetting(ctx, key, signature);
+      if (queued.created) return null;
+      jobId = queued.jobId;
+    }
+    // Completion withholds audio from a deferred card, so attach it here.
+    const finished = await finishedNarration(ctx, input, jobId);
+    if (finished && finished.delivery._id !== card.blurbArtifactId)
+      await attachDocketNarration(ctx, finished.job, finished.delivery);
     return null;
   },
 });
