@@ -41,7 +41,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 
 ## Root schema ownership
 
-[schema.ts](../../convex/schema.ts): 41 tables. Shared statuses and validators govern lifecycle; schema field existence does not establish an input control.
+[schema.ts](../../convex/schema.ts): 42 tables. Shared statuses and validators govern lifecycle; schema field existence does not establish an input control.
 
 | Table | Feature owner / UI consequence |
 | --- | --- |
