@@ -10,6 +10,8 @@ GHCR for its live consumer; existing GHCR packages are retained.
 `.github/workflows/publish-agent-image.yml` runs the same artifact build on pull
 requests and releases. GitHub-hosted runners build once, with BuildKit provenance
 `mode=max` and SBOM enabled, and export an OCI archive without pushing anywhere.
+The image build starts the worker once, without network or Convex settings, and
+fails if the worker cannot load its modules.
 The build records the index digest from the archive's single root descriptor.
 Skopeo loads its linux/amd64 image into Docker for the hardened runtime smoke
 test, and Trivy scans an extracted layout from the same archive with `--input`.
