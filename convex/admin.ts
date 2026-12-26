@@ -6,12 +6,12 @@ import { api } from "./_generated/api";
 import { action, mutation, query } from "./_generated/server";
 import { requireAuth } from "./auth";
 import { readStat } from "./dashboard";
+import { sourceBlockedReasonValidator, visibilityValidator } from "./schema";
 import {
-  sourceBlockedReasonValidator,
-  sourceStatusValidator,
-  visibilityValidator,
-} from "./schema";
-import { advanceSourceVersion } from "./shared/sourceRecovery";
+  setDisposition,
+  settableSourceStatusValidator,
+} from "./sourceDisposition";
+import { setSourceVisibility } from "./sources";
 import { feedReturnValidator } from "./validators";
 
 // Intentionally public — read-only data, personal research tool.
@@ -112,7 +112,7 @@ export const setFeedEnabled = mutation({
 export const setSourceStatus = mutation({
   args: {
     id: v.id("sources"),
-    status: sourceStatusValidator,
+    status: settableSourceStatusValidator,
     blockedReason: v.optional(sourceBlockedReasonValidator),
     blockedDetails: v.optional(v.string()),
     devBypassSecret: v.optional(v.string()),
@@ -125,11 +125,10 @@ export const setSourceStatus = mutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "Source not found" });
     }
 
-    await ctx.db.patch("sources", args.id, {
-      status: args.status,
-      blockedReason: args.blockedReason,
-      blockedDetails: args.blockedDetails,
-      updatedAt: advanceSourceVersion(source.updatedAt),
+    await setDisposition(ctx, source, {
+      to: args.status,
+      block: { reason: args.blockedReason, details: args.blockedDetails },
+      asAdmin: true,
     });
 
     return null;
@@ -182,18 +181,7 @@ export const promoteVisibility = mutation({
               code: "NOT_FOUND",
               message: "Source not found",
             });
-          const statusPatch =
-            input.visibility === "followers"
-              ? { status: "promoted_followers" as const }
-              : input.visibility === "public"
-                ? { status: "promoted_public" as const }
-                : {};
-
-          await ctx.db.patch("sources", input.id, {
-            visibility: input.visibility,
-            ...statusPatch,
-            updatedAt: advanceSourceVersion(source.updatedAt, now),
-          });
+          await setSourceVisibility(ctx, source, input.visibility);
         }
         break;
       case "hypotheses":

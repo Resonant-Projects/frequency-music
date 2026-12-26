@@ -82,6 +82,7 @@ import type * as renders from "../renders.js";
 import type * as scoutRecapture from "../scoutRecapture.js";
 import type * as searchTitles from "../searchTitles.js";
 import type * as settings from "../settings.js";
+import type * as strandedFailures from "../strandedFailures.js";
 import type * as studioComparisons from "../studioComparisons.js";
 import type * as shared_agentContract from "../shared/agentContract.js";
 import type * as shared_agentRunClaim from "../shared/agentRunClaim.js";
@@ -201,6 +202,7 @@ declare const fullApi: ApiFromModules<{
   scoutRecapture: typeof scoutRecapture;
   searchTitles: typeof searchTitles;
   settings: typeof settings;
+  strandedFailures: typeof strandedFailures;
   studioComparisons: typeof studioComparisons;
   "shared/agentContract": typeof shared_agentContract;
   "shared/agentRunClaim": typeof shared_agentRunClaim;

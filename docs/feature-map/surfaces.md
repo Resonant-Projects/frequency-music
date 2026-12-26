@@ -89,7 +89,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 
 ## Public backend APIs
 
-The [API declaration inventory](apis.md) maps all **48 public modules / 252 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
+The [API declaration inventory](apis.md) maps all **49 public modules / 253 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
 
 ## Public capabilities without a direct web call
 
