@@ -182,7 +182,6 @@ Status:
 - `editorialArtifacts:approve`
 - `editorialArtifacts:publish`
 - `editorialArtifacts:listPublicExport`
-- `editorialArtifacts:exportForAstro`
 
 #### UI and workflow
 

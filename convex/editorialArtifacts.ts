@@ -1,15 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { currentExtractions } from "./extractions";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internal } from "./_generated/api";
-import {
-  action,
-  type DatabaseReader,
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { type DatabaseReader, mutation, query } from "./_generated/server";
 import { type AppIdentity, requireAuth } from "./auth";
 import { creatorOf } from "./creatorIdentity";
 import { deriveFailureArchiveEntries } from "./failures";
@@ -1300,56 +1292,5 @@ export const setAstroExportMetadata = mutation({
   handler: async (ctx, args) => {
     await requireAuth(ctx, args);
     return await patchAstroExportMetadata(ctx, args);
-  },
-});
-
-export const setAstroExportMetadataInternal = internalMutation({
-  args: {
-    id: v.id("editorialArtifacts"),
-    exportPath: v.string(),
-    exportSha: v.string(),
-    exportedAt: v.number(),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    return await patchAstroExportMetadata(ctx, args);
-  },
-});
-
-export const getExportBundleInternal = internalQuery({
-  args: {},
-  returns: exportBundleReturnValidator,
-  handler: async (ctx) => {
-    return await loadPublishedExportBundle(ctx.db);
-  },
-});
-
-export const exportForAstro = action({
-  args: {
-    outputDir: v.optional(v.string()),
-    devBypassSecret: v.optional(v.string()),
-  },
-  returns: v.object({
-    version: v.literal(PUBLIC_EDITORIAL_EXPORT_VERSION),
-    outputDir: v.string(),
-    exportedCount: v.number(),
-    manifestPath: v.string(),
-  }),
-  handler: async (
-    ctx,
-    args,
-  ): Promise<{
-    version: typeof PUBLIC_EDITORIAL_EXPORT_VERSION;
-    outputDir: string;
-    exportedCount: number;
-    manifestPath: string;
-  }> => {
-    await requireAuth(ctx, args);
-    return await ctx.runAction(
-      internal.editorialExports.exportForAstroInternal,
-      {
-        outputDir: args.outputDir,
-      },
-    );
   },
 });

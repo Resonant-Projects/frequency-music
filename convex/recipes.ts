@@ -443,7 +443,7 @@ export const generateFromHypothesis = action({
   }),
   handler: async (ctx, args): Promise<GeneratedRecipeResult> => {
     await requireAuth(ctx, args);
-    const hypothesis = await ctx.runQuery(api.hypotheses.get, {
+    const hypothesis = await ctx.runQuery(internal.hypotheses.getInternal, {
       id: args.hypothesisId,
     });
 

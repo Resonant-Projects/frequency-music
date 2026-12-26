@@ -30,7 +30,7 @@ import {
 } from "./shared/extractionPrompt";
 import { failureCause } from "./shared/failureCause";
 import { advanceSourceVersion } from "./shared/sourceRecovery";
-import { unextractableTextReason } from "./shared/sourceText";
+import { unextractableSourceReason } from "./shared/sourceText";
 import { truncateText } from "./shared/truncateText";
 
 /**
@@ -413,7 +413,7 @@ export const beginExtraction = internalMutation({
     const inputHash = await extractionInputHash(content);
     if (args.expectedInputHash && inputHash !== args.expectedInputHash)
       return { skipped: true as const, reason: "Source changed since export" };
-    const reason = unextractableTextReason(content);
+    const reason = unextractableSourceReason(source);
     if (reason) {
       await setSourceStatus(ctx, source, "review_needed", {
         reason: "no_text",
@@ -819,7 +819,7 @@ export const storeOperatorExtraction = internalMutation({
       args.inputHash,
     );
     if (checked.outcome) return checked.outcome;
-    const refused = unextractableTextReason(checked.content);
+    const refused = unextractableSourceReason(checked.source);
     if (refused) {
       await setSourceStatus(ctx, checked.source, "review_needed", {
         reason: "no_text",
@@ -872,7 +872,7 @@ export const parkOperatorUnextractable = internalMutation({
     if (checked.outcome) {
       return { parked: false, reason: checked.outcome.reason };
     }
-    const reason = unextractableTextReason(checked.content);
+    const reason = unextractableSourceReason(checked.source);
     if (!reason) return { parked: false, reason: "text is extractable" };
     await setSourceStatus(ctx, checked.source, "review_needed", {
       reason: "no_text",

@@ -4,7 +4,7 @@
 
 Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole table was re-checked at `0701052d` on 2026-12-15; `dashboard.hasAtlasMention` is the one addition. Re-checked at `8b1efb76` on 2026-12-22: `scoutRecapture.rearmScoutRecapture` ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367)) is the one addition. `strandedFailures.settle` was added on 2026-12-26.
 
-48 modules / 252 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
+48 modules / 250 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
 
 | Module / feature | Declared public functions |
 | --- | --- |
@@ -25,7 +25,7 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole tab
 | [decisionIntents](../../convex/decisionIntents.ts) — O04 | `propose` (m), `get` (q), `applyWeb` (m), `cancelWeb` (m), `deferWeb` (m) |
 | [docket](../../convex/docket.ts) — O04 | `listWeb` (q) |
 | [editCaptures](../../convex/editCaptures.ts) — O06 | `listUnexported` (q), `markExported` (m) |
-| [editorialArtifacts](../../convex/editorialArtifacts.ts) — S09 | `list` (q), `get` (q), `createDraftFromWeeklyBrief` (m), `createDraftFromCampaign` (m), `createDraftFromThesis` (m), `update` (m), `submitForReview` (m), `approve` (m), `publish` (m), `listPublicExport` (q), `getPublicExportBundle` (q), `setAstroExportMetadata` (m), `exportForAstro` (a) |
+| [editorialArtifacts](../../convex/editorialArtifacts.ts) — S09 | `list` (q), `get` (q), `createDraftFromWeeklyBrief` (m), `createDraftFromCampaign` (m), `createDraftFromThesis` (m), `update` (m), `submitForReview` (m), `approve` (m), `publish` (m), `listPublicExport` (q), `getPublicExportBundle` (q), `setAstroExportMetadata` (m) |
 | [embeddings](../../convex/embeddings.ts) — R14 | `backfillBatch` (a), `probe` (a) |
 | [extract](../../convex/extract.ts) — R08 | `extractSource` (a), `beginOperatorExtraction` (a), `storeOperatorExtraction` (a), `parkOperatorUnextractable` (a), `extractAllReady` (a), `listModels` (a) |
 | [extractions](../../convex/extractions.ts) — R08/R10 | `get` (q), `getByInputHash` (q), `getBySourceId` (q), `listRecent` (q), `editExtraction` (m), `backfillClaims` (m), `startConceptBackfill` (m) |
@@ -55,4 +55,4 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole tab
 | [vocabulary](../../convex/vocabulary.ts) — R12 | `seedMissionConceptDomains` (m), `cleanupProvisionalConceptDomainDuplicates` (m), `seedKnownRelationshipKinds` (m), `seedKnownParameterKinds` (m), `rekeyLegacyParameterKinds` (m), `promoteEntry` (m), `rejectEntry` (m), `mergeEntry` (m), `mergeVocabularyReferenceBatch` (m), `triageBoard` (q), `reviewSummary` (q) |
 | [voiceRatings](../../convex/voiceRatings.ts) — M09 | `submit` (m), `forGroup` (q) |
 | [weeklyBriefs](../../convex/weeklyBriefs.ts) — S08 | `list` (q), `get` (q), `getLatest` (q), `publish` (m), `editBrief` (m), `generate` (a), `publishToNotion` (a), `deleteById` (m) |
-| [workflows](../../convex/workflows.ts) — R08/S02 | `startBatchExtraction` (m), `startSingleSourceExtraction` (m), `startBatchHypothesis` (m), `startFullPipeline` (m), `getStatus` (q) |
+| [workflows](../../convex/workflows.ts) — R08/S02 | `startBatchExtraction` (m), `startSingleSourceExtraction` (m), `startBatchHypothesis` (m), `startFullPipeline` (m) |

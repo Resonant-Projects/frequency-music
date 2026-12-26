@@ -146,8 +146,8 @@ async function loadFallbackHypotheses(
     .take(12);
   if (active.length > 0) return active;
   // When nothing is active (the common state while every hypothesis is still
-  // a draft), fall back to the newest rows regardless of status so downstream
-  // consumers — the weekly brief especially — still see this week's movement.
+  // a draft), fall back to the newest rows regardless of status so consumers
+  // still see recent work. Weekly Turns also read their own window.
   return await db.query("hypotheses").order("desc").take(12);
 }
 

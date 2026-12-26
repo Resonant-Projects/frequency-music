@@ -11,7 +11,7 @@ import { requireAuth } from "./auth";
 import { creatorOf } from "./creatorIdentity";
 import { assertPublicHttpUrl } from "./ingest";
 import { settleCaptureFailures } from "./operationFailures";
-import { patchSourceText } from "./sourceTextStore";
+import { advanceDisposition } from "./sourceDisposition";
 import {
   isRetryablePdfFailure,
   PDF_ATTEMPT_DEADLINE_MS,
@@ -288,13 +288,12 @@ async function requeueWithPdf(
     { ...source, ...(pdfStorageId ? { pdfStorageId } : {}) },
     "url" in pdf ? pdf.url : undefined,
   );
-  await ctx.db.patch("sources", source._id, {
-    ...(pdfStorageId ? { pdfStorageId } : {}),
-    status: "ingested",
-    blockedReason: undefined,
-    blockedDetails: undefined,
-    updatedAt: advanceSourceVersion(source.updatedAt),
-    metadata: { ...source.metadata, pdfCapture },
+  await advanceDisposition(ctx, source, {
+    to: "ingested",
+    alongside: () => ({
+      ...(pdfStorageId ? { pdfStorageId } : {}),
+      metadata: { ...source.metadata, pdfCapture },
+    }),
   });
 }
 
@@ -450,17 +449,20 @@ async function recordFailure(
     code === "pdf_file_missing" &&
     source.pdfStorageId !== undefined &&
     !(await ctx.db.system.get(source.pdfStorageId));
-  await ctx.db.patch("sources", source._id, {
-    ...(fileGone ? { pdfStorageId: undefined } : {}),
-    status: "review_needed",
-    blockedReason: PDF_FAILURES[code].reason,
-    blockedDetails:
-      capture.tries > 1 ? `${detail} Failed ${capture.tries} times.` : detail,
-    metadata: {
-      ...source.metadata,
-      pdfCapture: { ...attempt, state: "blocked" },
+  await advanceDisposition(ctx, source, {
+    to: "review_needed",
+    block: {
+      reason: PDF_FAILURES[code].reason,
+      details:
+        capture.tries > 1 ? `${detail} Failed ${capture.tries} times.` : detail,
     },
-    updatedAt: advanceSourceVersion(source.updatedAt, now),
+    alongside: () => ({
+      ...(fileGone ? { pdfStorageId: undefined } : {}),
+      metadata: {
+        ...source.metadata,
+        pdfCapture: { ...attempt, state: "blocked" },
+      },
+    }),
   });
 }
 
@@ -508,14 +510,10 @@ export const recordPdfCapture = internalMutation({
       return { updated: true };
     }
     const now = Date.now();
-    await patchSourceText(
-      ctx,
-      source,
-      { rawText: text },
-      {
-        status: "text_ready",
-        blockedReason: undefined,
-        blockedDetails: undefined,
+    await advanceDisposition(ctx, source, {
+      to: "text_ready",
+      text: { rawText: text },
+      alongside: () => ({
         metadata: {
           ...source.metadata,
           pdfCapture: {
@@ -532,9 +530,8 @@ export const recordPdfCapture = internalMutation({
             ...(args.numPages !== undefined ? { numPages: args.numPages } : {}),
           },
         },
-      },
-      now,
-    );
+      }),
+    });
     // Captured text settles failures of earlier captures of this Source, as
     // canonical Scout intake does.
     await settleCaptureFailures(ctx, {

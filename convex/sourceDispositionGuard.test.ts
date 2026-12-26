@@ -7,11 +7,7 @@ import { expect, test } from "vite-plus/test";
 // Blind spot: a patch that names neither the table nor a Source and writes only
 // `status`, such as db.patch(row._id, { status }).
 const REMAINING_WRITES = {
-  "externalSource.ts": 1,
   "extractInternal.ts": 7,
-  "pdfCapture.ts": 3,
-  "sources.ts": 5,
-  "transcriptCapture.ts": 2,
   // Permanent: a vocabulary entry held in a variable named `source`.
   "vocabulary.ts": 1,
 };

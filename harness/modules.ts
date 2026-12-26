@@ -40,7 +40,6 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "./domainMappings.ts": () => import("../convex/domainMappings"),
   "./editCaptures.ts": () => import("../convex/editCaptures"),
   "./editorialArtifacts.ts": () => import("../convex/editorialArtifacts"),
-  "./editorialExports.ts": () => import("../convex/editorialExports"),
   "./embeddings.ts": () => import("../convex/embeddings"),
   "./embeddingsStore.ts": () => import("../convex/embeddingsStore"),
   "./episodes.ts": () => import("../convex/episodes"),

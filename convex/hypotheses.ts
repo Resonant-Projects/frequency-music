@@ -15,6 +15,7 @@ import {
 export { assertWhyThisMatters };
 import { linkedExtractionIds } from "./hypothesisLinks";
 import { modelForTask, extractJsonObject } from "./llm";
+import { readerQuery } from "./readerQuery";
 import { hypothesisStatusValidator } from "./schema";
 import {
   extractionReturnValidator,
@@ -129,7 +130,7 @@ export const listByStatus = query({
 /**
  * Get a single hypothesis with its linked sources
  */
-export const get = query({
+export const get = readerQuery({
   args: { id: v.id("hypotheses") },
   returns: v.union(
     v.object({
@@ -158,6 +159,13 @@ export const get = query({
       thesis,
     };
   },
+});
+
+/** For server callers, which have no user identity. */
+export const getInternal = internalQuery({
+  args: { id: v.id("hypotheses") },
+  returns: v.union(hypothesisReturnValidator, v.null()),
+  handler: (ctx, args) => ctx.db.get("hypotheses", args.id),
 });
 
 /**

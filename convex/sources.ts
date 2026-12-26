@@ -22,14 +22,11 @@ import {
   upsertExternalSource,
 } from "./externalSource";
 import {
+  advanceDisposition,
   setDisposition,
   settableSourceStatusValidator,
 } from "./sourceDisposition";
-import {
-  insertSourceWithText,
-  patchSourceText,
-  suppliesText,
-} from "./sourceTextStore";
+import { insertSourceWithText, suppliesText } from "./sourceTextStore";
 import {
   looksLikeBotChallenge,
   SCOUTED_CONTENT_PROVIDERS,
@@ -48,7 +45,10 @@ import {
   extractionContent,
   extractionInputHash,
 } from "./shared/extractionPrompt";
-import { unextractableTextReason } from "./shared/sourceText";
+import {
+  unextractableSourceReason,
+  unextractableTextReason,
+} from "./shared/sourceText";
 import { isMissingTextBlock } from "./shared/statuses";
 import { awaitsPdfText, queuePdfCapture } from "./pdfCapture";
 import {
@@ -148,6 +148,9 @@ export const operatorExtractionPage = query({
     const page = await Promise.all(
       result.page.map(async (source) => {
         const text = source.rawText || source.transcript || "";
+        const unextractable = text
+          ? unextractableSourceReason(source)
+          : "no text";
         return {
           sourceId: source._id,
           title: source.title,
@@ -155,12 +158,7 @@ export const operatorExtractionPage = query({
           type: source.type,
           ...(text ? { inputHash: await extractionInputHash(text) } : {}),
           content: extractionContent(text),
-          ...(text
-            ? (() => {
-                const reason = unextractableTextReason(text);
-                return reason ? { unextractable: reason } : {};
-              })()
-            : { unextractable: "no text" }),
+          ...(unextractable ? { unextractable } : {}),
         };
       }),
     );
@@ -460,17 +458,14 @@ export const updateText = mutation({
         code: "INVALID_TEXT",
         message: "Provide nonblank rawText or transcript.",
       });
-    await patchSourceText(
-      ctx,
-      source,
-      { rawText: args.rawText, transcript: args.transcript, exclusive: true },
-      {
-        status: "text_ready",
-        ...(isMissingTextBlock(source.blockedReason)
-          ? { blockedReason: undefined, blockedDetails: undefined }
-          : {}),
+    await advanceDisposition(ctx, source, {
+      to: "text_ready",
+      text: {
+        rawText: args.rawText,
+        transcript: args.transcript,
+        exclusive: true,
       },
-    );
+    });
     return null;
   },
 });
@@ -605,18 +600,13 @@ export const provideRecoveryText = mutation({
             ? "Supplied transcript. Visual content, diagrams and scores are not covered by the transcript."
             : "Supplied article text. Coverage is limited to the text below.";
     const capturedText = `Capture supplied during source recovery. ${coverage}\n${provenanceUrl ? `Evidence URL: ${provenanceUrl}\n` : ""}${note ? `Coverage note: ${note}\n` : ""}\n${text}${args.kind === "excerpt" ? "\n\n[End of supplied excerpt. Full text was not supplied.]" : ""}`;
-    const now = advanceSourceVersion(source.updatedAt);
-    await patchSourceText(
-      ctx,
-      source,
-      {
+    await advanceDisposition(ctx, source, {
+      to: "text_ready",
+      text: {
         [args.kind === "transcript" ? "transcript" : "rawText"]: capturedText,
         exclusive: true,
       },
-      {
-        status: "text_ready",
-        blockedReason: undefined,
-        blockedDetails: undefined,
+      alongside: (version) => ({
         metadata: {
           ...source.metadata,
           sourceRecovery: {
@@ -624,21 +614,20 @@ export const provideRecoveryText = mutation({
             kind: args.kind,
             provenanceUrl,
             note,
-            providedAt: now,
+            providedAt: version,
             providedBy: identity.subject,
             previousBlock:
               source.metadata?.sourceRecovery?.previousBlock ??
               source.blockedDetails,
           },
         },
-      },
-      now,
-    );
+      }),
+    });
     // Reuse the canonical completion check and bounded settlement. A
     // transcript-only recovery does not satisfy Scout's raw-text contract.
     await ctx.runMutation(internal.operationFailures.settleCaptured, {
       dedupeKey: source.dedupeKey,
-      capturedAt: now,
+      capturedAt: Date.now(),
     });
     return null;
   },
@@ -666,8 +655,6 @@ export const requestSourceRecovery = mutation({
         code: "INVALID_NOTE",
         message: `Describe what access changed, in at most ${RECOVERY_NOTE_MAX_CHARS.toLocaleString()} characters.`,
       });
-    // Even a same-millisecond access update must invalidate an old snapshot.
-    const now = advanceSourceVersion(source.updatedAt);
     const transcriptQueued =
       source.type === "youtube" &&
       !source.rawText &&
@@ -682,34 +669,39 @@ export const requestSourceRecovery = mutation({
       ? await queuePdfCapture(ctx, source._id, source)
       : undefined;
     const queued = transcriptQueued || pdfQueued;
-    await ctx.db.patch("sources", source._id, {
-      status: queued ? "ingested" : "review_needed",
-      blockedReason: queued ? undefined : (source.blockedReason ?? "no_text"),
-      blockedDetails: queued
-        ? undefined
-        : "Access updated. Source text still needs recovery.",
-      updatedAt: now,
-      metadata: {
-        ...source.metadata,
-        ...(pdfCapture ? { pdfCapture } : {}),
-        ...(transcriptQueued
-          ? {
-              transcriptCapture: {
-                ...source.metadata?.transcriptCapture,
-                attempts: 0,
-              },
-            }
-          : {}),
-        sourceRecovery: {
-          ...source.metadata?.sourceRecovery,
-          accessChangedAt: now,
-          accessNote: note,
-          requestedBy: identity.subject,
-          previousBlock:
-            source.metadata?.sourceRecovery?.previousBlock ??
-            source.blockedDetails,
+    await advanceDisposition(ctx, source, {
+      ...(queued
+        ? { to: "ingested" }
+        : {
+            to: "review_needed",
+            block: {
+              reason: source.blockedReason ?? "no_text",
+              details: "Access updated. Source text still needs recovery.",
+            },
+          }),
+      alongside: (version) => ({
+        metadata: {
+          ...source.metadata,
+          ...(pdfCapture ? { pdfCapture } : {}),
+          ...(transcriptQueued
+            ? {
+                transcriptCapture: {
+                  ...source.metadata?.transcriptCapture,
+                  attempts: 0,
+                },
+              }
+            : {}),
+          sourceRecovery: {
+            ...source.metadata?.sourceRecovery,
+            accessChangedAt: version,
+            accessNote: note,
+            requestedBy: identity.subject,
+            previousBlock:
+              source.metadata?.sourceRecovery?.previousBlock ??
+              source.blockedDetails,
+          },
         },
-      },
+      }),
     });
     if (transcriptQueued)
       await ctx.scheduler.runAfter(
@@ -809,23 +801,18 @@ export const resetScoutCapture = mutation({
       captureAttempts: _captureAttempts,
       ...scoutProvenance
     } = scoutedBy;
-    const now = Date.now();
     // Cleared text schedules removal of the bot wall's passages.
-    await patchSourceText(
-      ctx,
-      source,
-      { clearText: true },
-      {
-        status: "ingested",
-        blockedReason: "no_text",
-        blockedDetails: args.reason,
+    await advanceDisposition(ctx, source, {
+      to: "ingested",
+      clearText: true,
+      block: { reason: "no_text", details: args.reason },
+      alongside: () => ({
         metadata: {
           ...metadata,
-          scoutedBy: { ...scoutProvenance, resetAt: now },
+          scoutedBy: { ...scoutProvenance, resetAt: Date.now() },
         },
-      },
-      now,
-    );
+      }),
+    });
     return null;
   },
 });
@@ -1035,16 +1022,10 @@ export const createScoutedSource = internalMutation({
         }
         return { id: existing._id, created: false };
       }
-      const capturedAt = Date.now();
-      await patchSourceText(
-        ctx,
-        existing,
-        { rawText },
-        {
-          status: "text_ready",
-          // A reset capture was marked no_text; real text clears that block.
-          blockedReason: undefined,
-          blockedDetails: undefined,
+      await advanceDisposition(ctx, existing, {
+        to: "text_ready",
+        text: { rawText },
+        alongside: () => ({
           metadata: {
             ...metadata,
             scoutedBy: {
@@ -1053,10 +1034,9 @@ export const createScoutedSource = internalMutation({
               capturedByAgentRunId: args.agentRunId,
             },
           },
-        },
-        capturedAt,
-      );
-      await settleCaptureFailures(ctx, { dedupeKey, capturedAt });
+        }),
+      });
+      await settleCaptureFailures(ctx, { dedupeKey, capturedAt: Date.now() });
       return { id: existing._id, created: false, enriched: true };
     }
 

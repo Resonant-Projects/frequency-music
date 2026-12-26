@@ -1,10 +1,7 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import {
-  insertSourceWithText,
-  patchSourceText,
-  suppliesText,
-} from "./sourceTextStore";
+import { advanceDisposition } from "./sourceDisposition";
+import { insertSourceWithText, suppliesText } from "./sourceTextStore";
 
 export type ExternalUpsertArgs = {
   dedupeKey: string;
@@ -101,21 +98,10 @@ export async function upsertExternalSource(
   const defined = Object.fromEntries(
     Object.entries(supplied).filter(([, value]) => value !== undefined),
   ) as Partial<typeof supplied>;
-  let contentChanged = false;
-  await patchSourceText(
-    ctx,
-    existing,
-    { rawText, transcript },
-    (plan) => {
-      contentChanged =
-        plan.suppliesBody && (plan.changed || existing.status === "ingested");
-      return {
-        ...defined,
-        status: contentChanged ? "text_ready" : existing.status,
-        blockedReason: contentChanged ? undefined : existing.blockedReason,
-      };
-    },
-    now,
-  );
+  const contentChanged = await advanceDisposition(ctx, existing, {
+    to: "text_ready",
+    text: { rawText, transcript },
+    alongside: () => defined,
+  });
   return { id: existing._id, created: false, contentChanged };
 }

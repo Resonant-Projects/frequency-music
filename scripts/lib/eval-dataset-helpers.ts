@@ -62,10 +62,16 @@ export function createEvalQuery(
         sourceId: asId<"sources">(sourceId),
       }),
     hypothesis: (id) =>
-      client.query(api.hypotheses.get, { id: asId<"hypotheses">(id) }),
+      client.query(api.hypotheses.get, {
+        id: asId<"hypotheses">(id),
+        devBypassSecret,
+      }),
     recipe: (id) => client.query(api.recipes.get, { id: asId<"recipes">(id) }),
     weeklyBrief: (id) =>
-      client.query(api.weeklyBriefs.get, { id: asId<"weeklyBriefs">(id) }),
+      client.query(api.weeklyBriefs.get, {
+        id: asId<"weeklyBriefs">(id),
+        devBypassSecret,
+      }),
     thesesByIds: (ids) =>
       client.query(api.theses.getByIds, {
         ids: ids.map((id) => asId<"theses">(id)),

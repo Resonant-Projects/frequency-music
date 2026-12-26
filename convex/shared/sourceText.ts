@@ -19,14 +19,17 @@ const EXCERPT_MARKERS = [
   // A standalone call to action closing the text: it follows a sentence end,
   // a closing bracket or a line break, so "wanted to read more." is prose.
   /(?:[.!?…"”’)\]]\s*|\n\s*)(?:read more|continue reading|keep reading|read the full (?:article|story|post))\s*(?:→|»|›|&rarr;|&raquo;|…|\.\.\.)?\s*[.!]?$/i,
-  // A truncated description: an ellipsis or a bracketed one closes the text.
-  /(?:\[\s*(?:…|\.\.\.|&hellip;)\s*\]|…|&hellip;|\.\.\.)$/,
+  // A truncated description: a bracketed ellipsis closes the text.
+  /\[\s*(?:…|\.\.\.|&hellip;)\s*\]$/,
 ];
+// A bare closing ellipsis marks a truncated description, but in a transcript
+// it is a speaker trailing off.
+const TRAILING_ELLIPSIS = /(?:…|&hellip;|\.\.\.)$/;
 
 /** Why captured text should not be extracted, or null when it should. */
 export function unextractableTextReason(
   text: string,
-  options: { allowExcerpt?: boolean } = {},
+  options: { allowExcerpt?: boolean; spoken?: boolean } = {},
 ): string | null {
   const trimmed = text.trim();
   if (looksLikeBotChallenge(trimmed)) {
@@ -47,9 +50,21 @@ export function unextractableTextReason(
   if (
     !options.allowExcerpt &&
     words <= EXCERPT_MAX_WORDS &&
-    EXCERPT_MARKERS.some((marker) => marker.test(prose))
+    (EXCERPT_MARKERS.some((marker) => marker.test(prose)) ||
+      (!options.spoken && TRAILING_ELLIPSIS.test(prose)))
   ) {
     return `Captured text is a ${words}-word feed excerpt; the full text was not captured.`;
   }
   return null;
+}
+
+/** The same check for the text a stored Source would send to Extraction. */
+export function unextractableSourceReason(source: {
+  type: string;
+  rawText?: string;
+  transcript?: string;
+}): string | null {
+  return unextractableTextReason(source.rawText || source.transcript || "", {
+    spoken: source.type === "youtube" && !source.rawText,
+  });
 }
