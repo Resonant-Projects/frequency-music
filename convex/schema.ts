@@ -35,6 +35,7 @@ import {
   recommendedActionValidator,
   studioPromptVariantsValidator,
 } from "./shared/weeklyTurnFields";
+import { weekendPickFields } from "./shared/weekendPicks";
 import {
   claimCitationValidator,
   claimValidator,
@@ -1014,6 +1015,10 @@ export default defineSchema({
   })
     .index("by_weekOf", ["weekOf"])
     .index("by_visibility_createdAt", ["visibility", "createdAt"]),
+
+  weekendPicks: defineTable(weekendPickFields)
+    .index("by_weeklyBriefId", ["weeklyBriefId"])
+    .index("by_recipeId", ["recipeId"]),
 
   stats: defineTable({
     key: v.string(),
