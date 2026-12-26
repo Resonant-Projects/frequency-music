@@ -3,7 +3,7 @@ import { Link } from "@tanstack/solid-router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { SOURCE_STATUSES } from "../../../convex/shared/statuses";
+import { SETTABLE_SOURCE_STATUSES } from "../../../convex/shared/statuses";
 import { css, cx } from "../../styled-system/css";
 import {
   badgeRowClass,
@@ -298,7 +298,7 @@ export function AdminPage() {
             setSourceStatusValue(event.currentTarget.value as SourceStatus)
           }
         >
-          <For each={SOURCE_STATUSES}>
+          <For each={SETTABLE_SOURCE_STATUSES}>
             {(status) => <option value={status}>{status}</option>}
           </For>
         </UISelect>
