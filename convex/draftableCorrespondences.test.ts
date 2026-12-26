@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { modules } from "../harness/modules";
 import { internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
@@ -113,3 +113,38 @@ test.each(["oldest", "newest"])(
     expect(JSON.stringify(rows)).toContain(open);
   },
 );
+
+test("a full scan of evidenced rows does not stop the conjectured ones", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const t = convexTest(schema, modules);
+  const open = await t.run(async (ctx) => {
+    const { claimId, ...pair } = await seedPair(ctx);
+    const insert = (index: number, status: "evidenced" | "conjectured") =>
+      ctx.db.insert("correspondences", {
+        ...pair,
+        pairKey: `pair-${index}`,
+        statement: `statement ${index}`,
+        rationaleMd: "r",
+        // A row without evidence can never be drafted, but it is scanned.
+        evidence:
+          status === "conjectured"
+            ? [{ claimId, stance: "supports", addedBy: "agent", addedAt: 1 }]
+            : [],
+        status,
+        createdBy: "system",
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    for (let i = 0; i < 501; i++) await insert(i, "evidenced");
+    return await insert(501, "conjectured");
+  });
+  const rows = await t.query(
+    internal.agentDrafts.listDraftableCorrespondences,
+    {},
+  );
+  expect(rows.map((row) => row.correspondenceId)).toEqual([open]);
+  expect(warn.mock.calls).toEqual([
+    ["Draftable scan stopped at its limit: evidenced"],
+  ]);
+  warn.mockRestore();
+});

@@ -45,9 +45,15 @@ const fixtureUrl = (scenario: string) =>
 test("signed-in user sees the app and Convex gets the convex template token", async ({
   page,
 }) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.goto(fixtureUrl("signed-in"));
   // While clerk-js loads, neither the app nor the sign-in notice shows.
+  await expect
+    .poll(async () => (await fixtureLog(page)).clerk.loadOptions.length)
+    .toBe(1);
   await expect(page.getByRole("heading")).toHaveCount(0);
+  await page.clock.resume();
   await expect(
     page.getByRole("heading", { name: "Protected content" }),
   ).toBeVisible();

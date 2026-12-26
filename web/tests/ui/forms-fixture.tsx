@@ -95,7 +95,12 @@ render(
           });
           await heldSave;
         }}
-        onCreateRecap={async () => {}}
+        onCreateRecap={async (id) => {
+          setCalls((previous) => [
+            ...previous,
+            { name: "campaigns:recap", args: { id } },
+          ]);
+        }}
         onSave={async (args) => {
           setCalls((previous) => [
             ...previous,
