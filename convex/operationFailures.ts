@@ -22,6 +22,7 @@ import {
   failureStatusValidator,
   MAX_GROUP_FAILURES,
   MAX_RECOVERY_ATTEMPTS,
+  openFailureStatusZ,
   type RecoveryTarget,
 } from "./shared/operationRecovery";
 import { redactError } from "./shared/redactError";
@@ -159,13 +160,7 @@ export async function settleCaptureFailures(
   },
 ) {
   let changed = false;
-  for (const status of [
-    "recorded",
-    "retrying",
-    "recovering",
-    "investigating",
-    "needsReview",
-  ] as const) {
+  for (const status of openFailureStatusZ.options) {
     const rows = await ctx.db
       .query("operationFailures")
       .withIndex("by_capture_status_created", (q) =>

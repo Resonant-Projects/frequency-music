@@ -1,6 +1,7 @@
 // The one place that decides a Source's stored text: which field it keeps,
 // the SHA-256 of the effective body and whether passages need reindexing.
 // Callers keep their own auth, ownership, freshness and settlement checks.
+// sourceDisposition.ts owns what a decision does to a Source's status.
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";

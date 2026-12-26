@@ -78,6 +78,7 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "./pdfCapture.ts": () => import("../convex/pdfCapture"),
   "./pdfCaptureNode.ts": () => import("../convex/pdfCaptureNode"),
   "./settings.ts": () => import("../convex/settings"),
+  "./strandedFailures.ts": () => import("../convex/strandedFailures"),
   "./studioComparisons.ts": () => import("../convex/studioComparisons"),
   "./sources.ts": () => import("../convex/sources"),
   "./sourceReads.ts": () => import("../convex/sourceReads"),
