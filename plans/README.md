@@ -32,7 +32,7 @@ plan status is in `docs/plans/README.md`.
 
 These plans cover findings 2 to 15 of the 2026-12-25 audit, issue #327 and one measurement. Finding 1 is the rewritten 028. The bug and security fixes were tried in a scratch copy first: their tests failed on the original code and passed with the change. Each plan lists its own decisions, defaults and stop conditions.
 
-All merged on 2026-12-26. The backend runs `475c935d`, which contains every DONE plan of waves 4 and 5 except 032 and 053; those two wait for the next backend deploy. The agent and media images are rolled out separately, so 040 and 047 reach production only with the next image rollout.
+All merged on 2026-12-26. The backend runs `475c935d`, which contains every DONE plan of waves 4 and 5 except 032 and 053; those two wait for the next backend deploy. The agent image is rolled out separately, so the worker part of 040 reaches production only with its next rollout. 047 changes the operator's `publish` script and works as soon as `publish` runs from an updated checkout.
 
 Keith approved the wave on 2026-12-25 with these answers:
 
@@ -96,7 +96,7 @@ These plans cover the twelve selected findings in audit order. Priority describe
 | [028](./028-extract-pasted-transcripts.md) | Let queued extraction run without a signed-in caller | P1 | S | MED | none | DONE 2026-12-25 in `d8cac0b8`, updated with `main` in `c16c713c`, [#382](https://github.com/Resonant-Projects/frequency-music/pull/382), merged. The three extraction tests fail on the old code |
 | [029](./029-run-web-unit-tests.md) | Run web unit tests in the local gate | P1 | S | LOW | none | DONE 2026-12-25 in `9e7d823a`, [#383](https://github.com/Resonant-Projects/frequency-music/pull/383), merged. `verify` now runs the 49 web unit tests |
 | [030](./030-retry-atlas-connections.md) | Make Atlas Retry ask again | P2 | S | LOW | none | DONE 2026-12-26 in `22fee25a`, [#405](https://github.com/Resonant-Projects/frequency-music/pull/405), merged. Rewritten for Solid 2 |
-| [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P2 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | IN PROGRESS. Built and reviewed in `34c1ba3e`; the maintainer must first approve three replaced test checks |
+| [031](./031-publish-complete-weekly-turns.md) | Publish complete Weekly Turns to Notion | P2 | M | MED | [027](./027-preserve-weekly-turn-markdown.md) | IN PROGRESS. Built and reviewed, but not pushed: the maintainer must first approve three replaced test checks |
 | [032](./032-select-private-inbox-first.md) | Select private, blocked Sources before limiting the inbox | P2 | S | LOW | none | DONE 2026-12-26 in `13279f9d`, [#409](https://github.com/Resonant-Projects/frequency-music/pull/409), merged. Adds one index, which the next backend deploy builds |
 | [033](./033-protect-full-arxiv-text.md) | Keep RSS abstracts from replacing full arXiv text | P2 | M | MED | [025](./025-preserve-source-text.md) | DONE 2026-12-26 in `6200c462`, updated in `09160b99`, [#406](https://github.com/Resonant-Projects/frequency-music/pull/406), merged. No n8n workflow posts to this endpoint |
 | [034](./034-show-recorded-atlas-mentions.md) | Show recorded Source mentions in the atlas | P2 | M | MED | none | DONE 2026-12-13 |
