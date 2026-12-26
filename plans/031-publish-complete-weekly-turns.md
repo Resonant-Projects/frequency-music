@@ -480,7 +480,7 @@ In row S08 of `docs/feature-map/synthesis.md`:
 
 - [ ] A Turn of 250 blocks sends 100, 100 and 50 blocks in order and becomes public after the last request.
 - [ ] After any failed request the Turn is unchanged and no request was sent twice.
-- [ ] One paragraph above 500,000 bytes is still refused before anything is sent.
+- [ ] A paragraph that needs one block above 500,000 bytes is still refused before anything is sent.
 - [ ] The focused suites pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0.
 - [ ] `git status --short` shows no unrelated edits. `node scripts/check-file-tokens.mjs` and `git diff --cached --check` exit 0 on the staged candidate before any commit.
 - [ ] The 031 status row in `plans/README.md` is updated unless the dispatcher maintains it. The required frozen-candidate `codex-first` review (the maintainer's review skill, in `~/.agents/skills/codex-first`) is complete unless it is assigned to the dispatcher. Without a complete, current review the work is not done: report it.
