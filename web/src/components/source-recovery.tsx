@@ -1,4 +1,4 @@
-import { createSignal, Show, untrack } from "solid-js";
+import { createSignal, flush, Show, untrack } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
 import {
@@ -463,7 +463,8 @@ export function SourceRecovery(props: {
                 disabled={busy()}
                 onClick={(event) => {
                   const form = event.currentTarget.form;
-                  setExpectedUpdatedAt(props.source.updatedAt);
+                  // submit() reads the version synchronously.
+                  flush(() => setExpectedUpdatedAt(props.source.updatedAt));
                   form?.requestSubmit();
                 }}
               >

@@ -48,11 +48,11 @@ export function TargetAudio(props: {
         <hr class={goldDivider} />
         <h2 class={sectionLabel}>Listen</h2>
         <div class={css({ display: "grid", gap: "4", minInlineSize: "0" })}>
-          <For each={artifacts.data()}>
+          <For each={artifacts.data()} keyed={(row) => row.artifactId}>
             {(artifact) => (
               <ArtifactPlayer
-                artifactId={artifact.artifactId}
-                title={artifact.title}
+                artifactId={artifact().artifactId}
+                title={artifact().title}
               />
             )}
           </For>

@@ -4,6 +4,7 @@ import solid from "@solidjs/vite-plugin";
 
 const essayIndex = "\0virtual:essay-index";
 const mockConvexFor = /\/(agent-drafts|agent-runs|intent-review-binding)\.tsx$/;
+const mockFormsFor = /\/(source-recovery|weekly-turns)\.tsx$/;
 
 // Standalone fixtures never import the app bootstrap, Clerk, or Convex client.
 export default defineConfig({
@@ -14,6 +15,12 @@ export default defineConfig({
       enforce: "pre",
       resolveId(source, importer) {
         if (source === "virtual:essay-index") return essayIndex;
+        if (
+          source === "../integrations/convex" &&
+          importer &&
+          mockFormsFor.test(importer)
+        )
+          return new URL("./forms-convex-fixture.ts", import.meta.url).pathname;
         if (
           source === "../integrations/convex" &&
           importer &&
@@ -41,6 +48,7 @@ export default defineConfig({
       "tests/ui/drafts.html",
       "tests/ui/agent-runs.html",
       "tests/ui/search.html",
+      "tests/ui/forms.html",
     ],
   },
   server: {

@@ -133,9 +133,9 @@ export function FailuresPage() {
               onChange={(event) => setThesisId(event.currentTarget.value)}
             >
               <option value="">All theses</option>
-              <For each={theses() ?? []}>
-                {(thesis: { _id: string; title: string }) => (
-                  <option value={String(thesis._id)}>{thesis.title}</option>
+              <For each={theses() ?? []} keyed={(row) => row._id}>
+                {(thesis) => (
+                  <option value={thesis()._id}>{thesis().title}</option>
                 )}
               </For>
             </UISelect>

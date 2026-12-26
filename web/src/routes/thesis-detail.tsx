@@ -366,10 +366,13 @@ export function ThesisDetailPage() {
                       }}
                     >
                       <option value="">Select campaign</option>
-                      <For each={attachableCampaigns()}>
+                      <For
+                        each={attachableCampaigns()}
+                        keyed={(row) => row._id}
+                      >
                         {(campaign) => (
-                          <option value={String(campaign._id)}>
-                            {campaign.title}
+                          <option value={campaign()._id}>
+                            {campaign().title}
                           </option>
                         )}
                       </For>

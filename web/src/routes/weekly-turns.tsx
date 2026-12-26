@@ -88,7 +88,6 @@ type CampaignDraft = {
   title: string;
   question: string;
   descriptionMd: string;
-  status: CampaignStatus;
 };
 
 type CampaignSaveArgs = {
@@ -96,7 +95,7 @@ type CampaignSaveArgs = {
   title: string;
   question: string;
   descriptionMd?: string;
-  status: CampaignStatus;
+  status?: CampaignStatus;
 };
 
 const cardHeaderClass = css({
@@ -181,11 +180,10 @@ function buildDraft(campaign: Doc<"campaigns">): CampaignDraft {
     title: campaign.title,
     question: campaign.question,
     descriptionMd: campaign.descriptionMd ?? "",
-    status: campaign.status,
   };
 }
 
-function CampaignCard(props: {
+export function CampaignCard(props: {
   campaign: Doc<"campaigns">;
   thesisTitleById: Map<string, string>;
   onActivate: (id: Id<"campaigns">) => Promise<unknown>;
@@ -200,6 +198,8 @@ function CampaignCard(props: {
     const campaign = savedCampaign();
     return previous && untrack(dirty) ? previous : buildDraft(campaign);
   });
+  // Unset means "whatever the campaign is now".
+  const [pickedStatus, setPickedStatus] = createSignal<CampaignStatus>();
   const [saving, setSaving] = createSignal(false);
   const [activating, setActivating] = createSignal(false);
   const [creatingRecap, setCreatingRecap] = createSignal(false);
@@ -219,6 +219,11 @@ function CampaignCard(props: {
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
+  /** Forgets a settled pick, but not one made while the call ran. */
+  function settleStatus(settled: CampaignStatus | undefined) {
+    setPickedStatus((current) => (current === settled ? undefined : current));
+  }
+
   function clearNotice() {
     setNotice(null);
     setNoticeError(null);
@@ -226,6 +231,7 @@ function CampaignCard(props: {
 
   async function saveCampaign() {
     const currentDraft = draft();
+    const status = pickedStatus();
     const title = currentDraft.title.trim();
     const question = currentDraft.question.trim();
     if (!title || !question) {
@@ -241,9 +247,11 @@ function CampaignCard(props: {
         title,
         question,
         descriptionMd: currentDraft.descriptionMd.trim() || undefined,
-        status: currentDraft.status,
+        status,
       });
-      setDirty(false);
+      // An edit made while the save ran is still unsaved.
+      setDirty(dirty() && draft() !== currentDraft);
+      settleStatus(status);
       setNotice("Campaign updated.");
       // A save bumps `updatedAt`, which reorders the list and can drop focus
       // from the moved card's button.
@@ -265,6 +273,7 @@ function CampaignCard(props: {
 
   async function handleActivate() {
     if (busy()) return;
+    const status = pickedStatus();
     setActivating(true);
     clearNotice();
     // Activation hides this button for the now-active card, and the Convex
@@ -277,7 +286,7 @@ function CampaignCard(props: {
     heading?.focus();
     try {
       await props.onActivate(props.campaign._id);
-      setDirty(false);
+      settleStatus(status);
       setNotice("Active campaign updated.");
       // Activation bumps `updatedAt`, which reorders the list; moving the
       // card node resets focus inside it, so put it back on the heading.
@@ -296,7 +305,8 @@ function CampaignCard(props: {
     setCreatingRecap(true);
     clearNotice();
     try {
-      if (dirty() && !(await saveCampaign())) return;
+      const unsaved = dirty() || pickedStatus() !== undefined;
+      if (unsaved && !(await saveCampaign())) return;
       await props.onCreateRecap(props.campaign._id);
     } catch (error) {
       setNoticeError(`Campaign summary draft failed: ${describeError(error)}`);
@@ -392,9 +402,9 @@ function CampaignCard(props: {
       </label>
       <UISelect
         id={`campaign-${props.campaign._id}-status`}
-        value={draft().status}
+        value={pickedStatus() ?? props.campaign.status}
         onChange={(event) =>
-          updateDraft("status", event.currentTarget.value as CampaignStatus)
+          setPickedStatus(event.currentTarget.value as CampaignStatus)
         }
       >
         <option value="active">active</option>

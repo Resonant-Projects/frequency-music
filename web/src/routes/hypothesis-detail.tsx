@@ -352,10 +352,10 @@ export function HypothesisDetailPage() {
                   }}
                 >
                   <option value="">No thesis yet</option>
-                  <For each={thesesQuery.data() ?? []}>
-                    {(thesis: Doc<"theses">) => (
-                      <option value={String(thesis._id)}>
-                        {thesis.title} ({thesis.status})
+                  <For each={thesesQuery.data() ?? []} keyed={(row) => row._id}>
+                    {(thesis) => (
+                      <option value={thesis()._id}>
+                        {thesis().title} ({thesis().status})
                       </option>
                     )}
                   </For>

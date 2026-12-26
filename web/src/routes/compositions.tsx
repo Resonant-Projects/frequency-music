@@ -155,9 +155,9 @@ export function CompositionsPage() {
               onChange={(event) => setRecipeId(event.currentTarget.value)}
             >
               <option value="">Select recipe</option>
-              <For each={recipes() ?? []}>
-                {(recipe: { _id: string; title: string }) => (
-                  <option value={String(recipe._id)}>{recipe.title}</option>
+              <For each={recipes() ?? []} keyed={(row) => row._id}>
+                {(recipe) => (
+                  <option value={recipe()._id}>{recipe().title}</option>
                 )}
               </For>
             </UISelect>
@@ -192,10 +192,10 @@ export function CompositionsPage() {
               }
             >
               <option value="">Original composition</option>
-              <For each={compositions.data() ?? []}>
+              <For each={compositions.data() ?? []} keyed={(row) => row._id}>
                 {(item) => (
-                  <option value={String(item._id)}>
-                    {item.title} ({item.version})
+                  <option value={item()._id}>
+                    {item().title} ({item().version})
                   </option>
                 )}
               </For>

@@ -239,10 +239,8 @@ export function HypothesesPage() {
           onChange={(event) => setThesisId(event.currentTarget.value)}
         >
           <option value="">No thesis yet</option>
-          <For each={thesisRows()}>
-            {(thesis) => (
-              <option value={String(thesis._id)}>{thesis.title}</option>
-            )}
+          <For each={thesisRows()} keyed={(row) => row._id}>
+            {(thesis) => <option value={thesis()._id}>{thesis().title}</option>}
           </For>
         </UISelect>
 
