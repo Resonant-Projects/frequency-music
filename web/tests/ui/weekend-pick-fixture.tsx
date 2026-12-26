@@ -26,6 +26,14 @@ import {
 const compositionId = "composition-one" as Id<"compositions">;
 const unbroken = "x".repeat(600);
 
+const retitleSources = (sourceTitle: string) =>
+  pushPick({
+    reasons: picks()!.pick!.reasons.map((reason) => ({
+      ...reason,
+      sourceTitle,
+    })),
+  });
+
 const controls: Record<string, () => void> = {
   "Hold answers": holdAnswers,
   "Finish answer": finishAnswer,
@@ -52,6 +60,8 @@ const controls: Record<string, () => void> = {
         sourceTitle: unbroken,
       })),
     }),
+  "Empty the source titles": () => retitleSources(""),
+  "Use only spaces as source titles": () => retitleSources("   "),
   "Remove the pick": () =>
     setPicks((previous) => previous && { ...previous, pick: null }),
   "Remove both picks": () => setPicks({ pick: null, last: null }),

@@ -104,11 +104,13 @@ function Point(props: { label: string; text: string }) {
 }
 
 function ReasonSource(props: { title?: string; url?: string }) {
+  // Capture stores what the page's title tag holds, also when it is blank.
+  const title = () => props.title?.trim() || undefined;
   return (
-    <Show when={props.title ?? publicSourceUrl(props.url)}>
+    <Show when={title() ?? publicSourceUrl(props.url)}>
       <p class={helperClass}>
         Source:{" "}
-        <Show when={publicSourceUrl(props.url)} fallback={props.title}>
+        <Show when={publicSourceUrl(props.url)} fallback={title()}>
           {(href) => (
             <a
               class={sourceLinkClass}
@@ -116,7 +118,7 @@ function ReasonSource(props: { title?: string; url?: string }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              {props.title ?? "Untitled source"}
+              {title() ?? "Untitled source"}
             </a>
           )}
         </Show>

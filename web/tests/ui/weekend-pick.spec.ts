@@ -70,6 +70,25 @@ test("an offered pick shows the experiment, its reasons and the other recipes", 
   await expect(card.getByText("Note: No time this weekend.")).toBeVisible();
 });
 
+for (const control of [
+  "Empty the source titles",
+  "Use only spaces as source titles",
+])
+  test(`a blank source title counts as missing: ${control}`, async ({
+    page,
+  }) => {
+    await button(page, control).click();
+    const reasons = turn(page)
+      .getByRole("listitem")
+      .filter({ hasText: "Claim:" });
+    await expect(reasons).toHaveCount(2);
+    await expect(
+      reasons.nth(0).getByRole("link", { name: "Untitled source" }),
+    ).toHaveAttribute("href", "https://example.com/consonance");
+    // The second source has no public address, so nothing is left to show.
+    await expect(reasons.nth(1)).not.toContainText("Source:");
+  });
+
 test("two fast presses take the pick once", async ({ page }) => {
   await button(page, "Hold answers").click();
   const take = button(page, "I will make this");
