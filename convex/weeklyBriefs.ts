@@ -37,6 +37,7 @@ import {
   PENDING_DRAFT_CAP,
 } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
+import { createNotionPage } from "./notionPage";
 import { markdownToNotionBlocks } from "./weeklyNotion";
 import {
   campaignReturnValidator,
@@ -1002,9 +1003,6 @@ export const generateInternal = internalAction({
 // NOTION PUBLISHING
 // ============================================================================
 
-const NOTION_MAX_CHILDREN = 100;
-const NOTION_MAX_REQUEST_BYTES = 500_000;
-
 export const setPublished = internalMutation({
   args: {
     id: v.id("weeklyBriefs"),
@@ -1050,48 +1048,20 @@ export const publishToNotion = action({
       );
     }
 
-    const children = markdownToNotionBlocks(brief.bodyMd);
-    const requestBody = JSON.stringify({
-      parent: { database_id: notionDbId },
-      properties: {
-        Name: {
-          title: [{ text: { content: `Weekly Brief — ${brief.weekOf}` } }],
-        },
-        "Week Of": { date: { start: brief.weekOf } },
-        Model: {
-          rich_text: [{ text: { content: brief.model } }],
+    const title = `Weekly Brief — ${brief.weekOf}`;
+    const page = await createNotionPage(
+      notionToken,
+      title,
+      {
+        parent: { database_id: notionDbId },
+        properties: {
+          Name: { title: [{ text: { content: title } }] },
+          "Week Of": { date: { start: brief.weekOf } },
+          Model: { rich_text: [{ text: { content: brief.model } }] },
         },
       },
-      children,
-    });
-    if (
-      children.length > NOTION_MAX_CHILDREN ||
-      new TextEncoder().encode(requestBody).byteLength >
-        NOTION_MAX_REQUEST_BYTES
-    ) {
-      throw new ConvexError({
-        code: "LIMIT_EXCEEDED",
-        message:
-          "This Weekly Turn exceeds Notion's single-page request limits. Nothing was published.",
-      });
-    }
-
-    const response = await fetch("https://api.notion.com/v1/pages", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${notionToken}`,
-        "Notion-Version": "2022-06-28",
-        "Content-Type": "application/json",
-      },
-      body: requestBody,
-    });
-
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`Notion API error ${response.status}: ${body}`);
-    }
-
-    const page = (await response.json()) as { id: string; url?: string };
+      markdownToNotionBlocks(brief.bodyMd),
+    );
     await ctx.runMutation(internal.weeklyBriefs.setPublished, {
       id: args.id,
       notionPageId: page.id,

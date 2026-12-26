@@ -471,7 +471,7 @@ export function WeeklyBriefDetailPage() {
       setNotice(`Published to Notion: ${result.notionUrl ?? "success"}`);
     } catch (error) {
       console.error("Weekly brief publish failed", error);
-      setNoticeError("Publish failed. Please try again or contact support.");
+      setNoticeError(`Publish failed. ${describeError(error)}`);
       if (trigger?.isConnected) trigger.focus();
     } finally {
       setPublishingToNotion(false);

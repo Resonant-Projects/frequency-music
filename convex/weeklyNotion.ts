@@ -5,7 +5,7 @@ interface NotionRichText {
   text: { content: string };
 }
 
-interface NotionBlock {
+export interface NotionBlock {
   object: "block";
   type: string;
   [key: string]: unknown;
