@@ -95,7 +95,9 @@ export async function upsertExternalSource(
     rawText,
     transcript,
     ...supplied
-  } = args;
+  } = keepsStoredText(existing, args, rssTextKind)
+    ? { ...args, rawText: undefined, transcript: undefined }
+    : args;
   const defined = Object.fromEntries(
     Object.entries(supplied).filter(([, value]) => value !== undefined),
   ) as Partial<typeof supplied>;
@@ -103,7 +105,7 @@ export async function upsertExternalSource(
   await patchSourceText(
     ctx,
     existing,
-    keepsStoredText(existing, args, rssTextKind) ? {} : { rawText, transcript },
+    { rawText, transcript },
     (plan) => {
       contentChanged =
         plan.suppliesBody && (plan.changed || existing.status === "ingested");

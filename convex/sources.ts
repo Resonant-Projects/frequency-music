@@ -14,16 +14,17 @@ import { requireAuth } from "./auth";
 import { readerQuery } from "./readerQuery";
 import { creatorOf } from "./creatorIdentity";
 import { currentExtractions } from "./extractions";
-import {
-  settleCaptureFailures,
-  settleExtractionFailures,
-} from "./operationFailures";
+import { settleCaptureFailures } from "./operationFailures";
 import { schedulePassageRemoval } from "./passages";
 import {
   type ExternalUpsertResult,
   RSS_TEXT_KINDS,
   upsertExternalSource,
 } from "./externalSource";
+import {
+  setDisposition,
+  settableSourceStatusValidator,
+} from "./sourceDisposition";
 import {
   insertSourceWithText,
   patchSourceText,
@@ -380,7 +381,7 @@ export const create = mutation({
 export const updateStatus = mutation({
   args: {
     id: v.id("sources"),
-    status: sourceStatusValidator,
+    status: settableSourceStatusValidator,
     blockedReason: v.optional(sourceBlockedReasonValidator),
     blockedDetails: v.optional(v.string()),
     expectedUpdatedAt: v.optional(v.number()),
@@ -399,40 +400,20 @@ export const updateStatus = mutation({
 
     assertCaptureVersion(source, args.expectedUpdatedAt);
     if (
-      (source.status === "archived" &&
-        args.status !== "archived" &&
-        (isMissingTextBlock(args.blockedReason) ||
-          args.expectedUpdatedAt === undefined)) ||
-      (isMissingTextBlock(args.blockedReason) &&
-        (source.metadata?.sourceRecovery?.providedAt !== undefined ||
-          source.metadata?.sourceRecovery?.accessChangedAt !== undefined) &&
-        args.expectedUpdatedAt === undefined)
+      isMissingTextBlock(args.blockedReason) &&
+      (source.metadata?.sourceRecovery?.providedAt !== undefined ||
+        source.metadata?.sourceRecovery?.accessChangedAt !== undefined) &&
+      args.expectedUpdatedAt === undefined
     ) {
       throw new ConvexError({
         code: "CONFLICT",
-        message:
-          "Source was archived or recovered; discard this capture result.",
+        message: "Source was recovered; discard this capture result.",
       });
     }
-    await ctx.db.patch("sources", args.id, {
-      status: args.status,
-      activeExtractionAttemptId: undefined,
-      lastExtractionAttemptId:
-        source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-      blockedReason: args.blockedReason,
-      blockedDetails: args.blockedDetails,
-      updatedAt: advanceSourceVersion(source.updatedAt),
+    await setDisposition(ctx, source, {
+      to: args.status,
+      block: { reason: args.blockedReason, details: args.blockedDetails },
     });
-    await settleExtractionFailures(
-      ctx,
-      source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-    );
-    if (args.status === "archived") {
-      await settleCaptureFailures(ctx, {
-        dedupeKey: source.dedupeKey,
-        capturedAt: Date.now(),
-      });
-    }
     return null;
   },
 });
@@ -552,30 +533,21 @@ export const archiveRecoverySource = mutation({
       args.id,
       args.expectedUpdatedAt,
     );
-    const now = advanceSourceVersion(source.updatedAt);
-    await ctx.db.patch("sources", source._id, {
-      status: "archived",
-      activeExtractionAttemptId: undefined,
-      lastExtractionAttemptId:
-        source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-      updatedAt: now,
-      metadata: {
-        ...source.metadata,
-        sourceRecovery: {
-          ...source.metadata?.sourceRecovery,
-          archivedAt: now,
-          archivedBy: identity.subject,
-          archiveReason: "Unavailable source dismissed from the Action Queue.",
+    await setDisposition(ctx, source, {
+      to: "archived",
+      block: "keep",
+      alongside: (version) => ({
+        metadata: {
+          ...source.metadata,
+          sourceRecovery: {
+            ...source.metadata?.sourceRecovery,
+            archivedAt: version,
+            archivedBy: identity.subject,
+            archiveReason:
+              "Unavailable source dismissed from the Action Queue.",
+          },
         },
-      },
-    });
-    await settleExtractionFailures(
-      ctx,
-      source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-    );
-    await settleCaptureFailures(ctx, {
-      dedupeKey: source.dedupeKey,
-      capturedAt: now,
+      }),
     });
     return null;
   },
@@ -761,14 +733,7 @@ type QueuedSourceResult = ExternalUpsertResult & {
 export const upsertExternal = internalMutation({
   args: {
     dedupeKey: v.string(),
-    type: v.union(
-      v.literal("notion"),
-      v.literal("rss"),
-      v.literal("url"),
-      v.literal("youtube"),
-      v.literal("pdf"),
-      v.literal("podcast"),
-    ),
+    type: literals("notion", "rss", "url", "youtube", "pdf", "podcast"),
     title: v.optional(v.string()),
     canonicalUrl: v.optional(v.string()),
     publishedAt: v.optional(v.number()),
@@ -787,9 +752,8 @@ export const upsertExternal = internalMutation({
     created: v.boolean(),
     contentChanged: v.boolean(),
   }),
-  handler: async (ctx, { rssTextKind, ...args }) => {
-    return await upsertExternalSource(ctx, args, rssTextKind);
-  },
+  handler: (ctx, { rssTextKind, ...args }) =>
+    upsertExternalSource(ctx, args, rssTextKind),
 });
 
 /**
@@ -1119,6 +1083,24 @@ export const createScoutedSource = internalMutation({
   },
 });
 
+/** Sharing a Source promotes it. Making it private changes no disposition. */
+export async function setSourceVisibility(
+  ctx: MutationCtx,
+  source: Doc<"sources">,
+  visibility: Doc<"sources">["visibility"],
+): Promise<void> {
+  if (visibility === "private")
+    await ctx.db.patch("sources", source._id, {
+      visibility,
+      updatedAt: advanceSourceVersion(source.updatedAt),
+    });
+  else
+    await setDisposition(ctx, source, {
+      to: visibility === "public" ? "promoted_public" : "promoted_followers",
+      alongside: () => ({ visibility }),
+    });
+}
+
 /**
  * Promote source visibility
  */
@@ -1143,16 +1125,7 @@ export const setVisibility = mutation({
       });
     }
 
-    await ctx.db.patch("sources", args.id, {
-      visibility: args.visibility,
-      status:
-        args.visibility === "followers"
-          ? "promoted_followers"
-          : args.visibility === "public"
-            ? "promoted_public"
-            : source.status,
-      updatedAt: advanceSourceVersion(source.updatedAt),
-    });
+    await setSourceVisibility(ctx, source, args.visibility);
     return null;
   },
 });
@@ -1330,6 +1303,11 @@ export const createFromYouTubeAndQueue = action({
 // ARCHIVE
 // ============================================================================
 
+const archiveDecision = (reason?: string) => ({
+  to: "archived" as const,
+  block: { details: reason || "Archived: off-topic or irrelevant" },
+});
+
 /**
  * Archive a source (mark as off-topic/irrelevant)
  */
@@ -1349,22 +1327,7 @@ export const archive = mutation({
         message: "Source not found",
       });
     }
-    await ctx.db.patch("sources", args.id, {
-      status: "archived",
-      blockedDetails: args.reason || "Archived: off-topic or irrelevant",
-      activeExtractionAttemptId: undefined,
-      lastExtractionAttemptId:
-        source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-      updatedAt: advanceSourceVersion(source.updatedAt),
-    });
-    await settleExtractionFailures(
-      ctx,
-      source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-    );
-    await settleCaptureFailures(ctx, {
-      dedupeKey: source.dedupeKey,
-      capturedAt: Date.now(),
-    });
+    await setDisposition(ctx, source, archiveDecision(args.reason));
     return null;
   },
 });
@@ -1432,37 +1395,17 @@ async function archiveDedupeCollision(
   source: Doc<"sources">,
   winnerId: Id<"sources">,
   winnerUpdatedAt: number,
-  now: number,
-  dedupeKey?: string,
+  dedupeKey = source.dedupeKey,
 ) {
-  const attemptId =
-    source.activeExtractionAttemptId ?? source.lastExtractionAttemptId;
-  await ctx.db.patch(source._id, {
-    status: "archived",
-    blockedReason: "duplicate",
-    blockedDetails: `dedupe-migration: duplicate of ${winnerId}`,
-    activeExtractionAttemptId: undefined,
-    lastExtractionAttemptId: attemptId,
-    ...(dedupeKey === undefined ? {} : { dedupeKey }),
-    updatedAt: advanceSourceVersion(source.updatedAt, now),
-  });
-  await ctx.scheduler.runAfter(
-    0,
-    internal.operationFailures.settleArchivedSource,
-    {
-      sourceId: source._id,
-      attemptId,
-      dedupeKeys: [
-        ...new Set([
-          source.dedupeKey,
-          computeCanonicalDedupeKey(source) ?? source.dedupeKey,
-        ]),
-      ],
-      capturedAt: now,
-      winnerId,
-      winnerUpdatedAt,
+  await setDisposition(ctx, source, {
+    to: "archived",
+    block: {
+      reason: "duplicate",
+      details: `dedupe-migration: duplicate of ${winnerId}`,
     },
-  );
+    alongside: () => ({ dedupeKey }),
+    survivor: { winnerId, winnerUpdatedAt },
+  });
 }
 
 /**
@@ -1554,13 +1497,7 @@ export const recomputeDedupeKeys = mutation({
         )
       ) {
         // The holder is further along (or as far along and older): archive this row.
-        await archiveDedupeCollision(
-          ctx,
-          source,
-          holder._id,
-          holder.updatedAt,
-          now,
-        );
+        await archiveDedupeCollision(ctx, source, holder._id, holder.updatedAt);
         collisionsArchived++;
       } else if (holder) {
         // This row should own the canonical key. Archive the holder first.
@@ -1569,7 +1506,6 @@ export const recomputeDedupeKeys = mutation({
           holder,
           source._id,
           advanceSourceVersion(source.updatedAt, now),
-          now,
           generateArchivedDedupeKey(holder.dedupeKey, holder._id),
         );
         await ctx.db.patch("sources", source._id, {
@@ -1605,35 +1541,12 @@ export const bulkArchive = mutation({
   returns: v.object({ archived: v.number() }),
   handler: async (ctx, args) => {
     await requireAuth(ctx, args);
-    let archived = 0;
-    for (const id of args.ids) {
-      const source = await ctx.db.get("sources", id);
-      if (source) {
-        await ctx.db.patch("sources", id, {
-          status: "archived",
-          activeExtractionAttemptId: undefined,
-          lastExtractionAttemptId:
-            source.activeExtractionAttemptId ?? source.lastExtractionAttemptId,
-          blockedDetails: args.reason || "Archived: off-topic or irrelevant",
-          updatedAt: advanceSourceVersion(source.updatedAt),
-        });
-        const attemptId =
-          source.activeExtractionAttemptId ?? source.lastExtractionAttemptId;
-        if (attemptId)
-          await ctx.scheduler.runAfter(
-            0,
-            internal.operationFailures.settleExtractionChain,
-            { attemptId },
-          );
-        await ctx.scheduler.runAfter(
-          0,
-          internal.operationFailures.settleCaptured,
-          { dedupeKey: source.dedupeKey, capturedAt: Date.now() },
-        );
-        archived++;
-      }
-    }
-    return { archived };
+    const rows = await Promise.all(
+      [...new Set(args.ids)].map((id) => ctx.db.get("sources", id)),
+    );
+    const sources = rows.filter((row) => row !== null);
+    await setDisposition(ctx, sources, archiveDecision(args.reason));
+    return { archived: sources.length };
   },
 });
 
