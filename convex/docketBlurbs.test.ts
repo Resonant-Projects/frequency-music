@@ -1,12 +1,15 @@
-import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { modules } from "../harness/modules";
-import { internal } from "./_generated/api";
 import {
-  DOCKET_REBUILD_KEY,
-  markDocketStale,
-  attachDocketNarration,
-} from "./docket";
+  blurb,
+  completeNarration,
+  flush,
+  generated,
+  narrationFixture,
+  setup,
+  state,
+} from "../harness/docketNarrationFixtures";
+import { internal } from "./_generated/api";
+import { markDocketStale } from "./docket";
 import { generateLlmText } from "./llmNode";
 import { DEFAULT_MODEL, modelForTask, TOKEN_BUDGETS } from "./llm";
 import {
@@ -18,17 +21,9 @@ import {
   DOCKET_REBUILD_LEASE_MS,
   docketBlurbZ,
 } from "./shared/docket";
-import { readSetting, writeSetting, HOUSE_VOICE_KEY } from "./settings";
-import schema from "./schema";
+import { writeSetting, HOUSE_VOICE_KEY } from "./settings";
 
 vi.mock("./llmNode", () => ({ generateLlmText: vi.fn() }));
-const generated =
-  "This draft asks whether a focused listening experiment can clarify the proposed musical relationship. Review the source context and the proposal before deciding what should happen next. A human review can reject the draft, replace it with another draft, or defer it for later attention. No decision has been made yet, and the next step remains yours to choose after reading the available evidence.";
-const blurb = { blurbMd: generated, spokenBlurb: generated };
-const testModules = {
-  ...modules,
-  "./docketBlurbs.ts": () => import("./docketBlurbs"),
-};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -41,40 +36,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
-
-async function setup() {
-  const t = convexTest(schema, testModules);
-  const draftId = await t.run(async (ctx) => {
-    const agentRunId = await ctx.db.insert("agentRuns", {
-      graphName: "test",
-      status: "needs_review",
-      input: null,
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    return ctx.db.insert("agentReviewDrafts", {
-      agentRunId,
-      graphName: "test",
-      kind: "hypothesis_draft",
-      title: "Review experiment",
-      summary: "Usable source text",
-      candidateIds: [],
-      status: "pending_review",
-      createdBy: "agent",
-      createdAt: 1,
-      updatedAt: 1,
-    });
-  });
-  return { t, draftId };
-}
-async function state(t: ReturnType<typeof convexTest>) {
-  return JSON.parse(
-    (await t.run((ctx) => readSetting(ctx, DOCKET_REBUILD_KEY)))!,
-  );
-}
-async function flush(t: ReturnType<typeof convexTest>) {
-  await t.finishAllScheduledFunctions(() => vi.runAllTimers());
-}
 
 test("bounded docket task uses the direct Sonnet adaptive medium policy", () => {
   expect(modelForTask("docket_blurb_v1")).toBe(DEFAULT_MODEL);
@@ -233,37 +194,6 @@ test("narration enqueue failure preserves generated text", async () => {
   ).toHaveLength(0);
 });
 
-async function narrationFixture() {
-  const { t, draftId } = await setup();
-  await t.run((ctx) => writeSetting(ctx, HOUSE_VOICE_KEY, "inworld-max"));
-  const [card] = await t.mutation(internal.docket.list, {});
-  await flush(t);
-  const job = (await t.run((ctx) => ctx.db.query("mediaJobs").collect()))[0]!;
-  const deliveryId = await t.run((ctx) =>
-    ctx.db.insert("audioArtifacts", {
-      kind: "narration",
-      role: "delivery",
-      status: "ready",
-      metadataStripped: true,
-      encoding: { codec: "mp3", sampleRate: 48000, channels: 2 },
-      normalization: "applied",
-      access: "private",
-      title: "Docket narration",
-      refs: { docketCardId: card!._id, mediaJobId: job._id },
-      contentHash: "audio",
-      createdBy: "system",
-      createdAt: 1,
-      updatedAt: 1,
-    }),
-  );
-  const attach = () =>
-    t.run(async (ctx) => {
-      const delivery = (await ctx.db.get(deliveryId))!;
-      await attachDocketNarration(ctx, job, delivery);
-    });
-  return { t, card: card!, job, deliveryId, attach, draftId };
-}
-
 test("completion attaches current private narration, never creates listening feedback", async () => {
   const { t, card, deliveryId, attach } = await narrationFixture();
   await attach();
@@ -311,46 +241,8 @@ test("completion rejects foreign or public artifacts", async () => {
 
 test("media completion attaches its ready delivery and invalidates the docket without episode assembly", async () => {
   const { t, job, card, deliveryId } = await narrationFixture();
-  const claim = await t.mutation(internal.mediaJobs.claimNext, {
-    workerId: "mock-worker",
-    kinds: ["narrate"],
-  });
-  const masterId = await t.run(async (ctx) => {
-    const storageId = await ctx.storage.store(new Blob(["mock audio"]));
-    const delivery = (await ctx.db.get(deliveryId))!;
-    const { _id, _creationTime, ...fields } = delivery;
-    const masterId = await ctx.db.insert("audioArtifacts", {
-      ...fields,
-      role: "masterNormalized",
-      status: "pending",
-      storageId,
-      encoding: { codec: "wav", sampleRate: 48000, channels: 1 },
-    });
-    await ctx.db.patch(deliveryId, {
-      status: "pending",
-      masterArtifactId: masterId,
-      storageId,
-    });
-    return masterId;
-  });
   const before = await state(t);
-  const measurements = {
-    durationSecs: 25,
-    loudnessLufs: -16,
-    truePeakDbtp: -1.5,
-  };
-  await t.mutation(internal.mediaJobs.complete, {
-    jobId: job._id,
-    leaseToken: claim!.leaseToken,
-    result: {
-      kind: "narrate",
-      artifacts: [
-        { ...measurements, artifactId: masterId, mimeType: "audio/wav" },
-        { ...measurements, artifactId: deliveryId, mimeType: "audio/mpeg" },
-      ],
-      chapters: [{ title: "Docket card", startSecs: 0 }],
-    },
-  });
+  await completeNarration(t, job, deliveryId);
   expect(
     (await t.query(internal.docket.card, { cardId: card._id }))
       ?.blurbArtifactId,
