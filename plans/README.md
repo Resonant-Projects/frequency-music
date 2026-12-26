@@ -1,6 +1,6 @@
 # Implementation Plans
 
-Five improve-skill waves live here. Each executor: read the plan fully before
+Six improve-skill waves live here. Each executor: read the plan fully before
 starting, honor its STOP conditions, and update your row when done. In waves 4
 and 5, a DONE row with a commit passed all gates and the independent review.
 
@@ -10,6 +10,7 @@ and 5, a DONE row with a commit passed all gates and the independent review.
   used informally for a lint cleanup; the number is skipped.)
 - **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. 031 and 032 were rewritten on 2026-12-26 in a simpler form. All DONE.
 - **Wave 5 (2026-12-25)**, plans 037 through 052, audited at `94b30731`. It also rewrote 028, 029 and 030 and refreshed 035. All DONE. 053 covers what the pull request reviews found afterwards.
+- **Wave 6 (2026-12-26)** at `eea1feb7`, plans 054 through 056: the Weekend Pick.
 
 Waves 1 to 3 are archived:
 [status ledger for 1 and 2](./archive/ledger-waves-1-2.md),
@@ -27,6 +28,18 @@ plan status is in `docs/plans/README.md`.
 - `AUTH_BYPASS_ENABLED=true` in production is intentional (decision log
   2026-07-16). Do not file plans to disable it.
 - Never commit with `--no-verify`. If the size hook blocks a file, report it.
+
+## Wave 6 (2026-12-26): the Weekend Pick
+
+The `weekly-brief` agent wrote a second Weekly Turn that nothing stored. Keith chose to finish it in a more useful form, and approved the [design](https://uwl7g19xsvp8.postplan.dev/v/2) on 2026-12-26 with these answers: the agent picks one experiment to make, it picks a different recipe each week, and the trial lasts three Fridays.
+
+| Plan | Title | Priority | Effort | Risk | Depends on | Status |
+|------|-------|----------|--------|------|------------|--------|
+| [054](./054-store-weekend-picks.md) | Store one Weekend Pick for each Friday's Weekly Turn | P1 | M | LOW | none | TODO |
+| [055](./055-choose-weekend-pick.md) | Let the `weekly-brief` agent choose the Weekend Pick | P1 | M | MED | 054 | TODO |
+| [056](./056-show-weekend-pick.md) | Show the Weekend Pick on the Weekly Turn page | P1 | S | LOW | 054 | TODO |
+
+Release order: 054 and a backend deploy, 055 and its worker image, 056, then `WEEKEND_PICK_ENABLED=true`. Each deploy, image and setting needs its own approval.
 
 ## Wave 5 (2026-12-25): execution order and status
 
@@ -78,8 +91,6 @@ Keith approved the wave on 2026-12-25 with these answers:
 
 - **Bun is unpinned**: a recorded decision (#365). Plan 046 adds the missing start test.
 - **Set aside as intended or low value.** The reasons were not recorded, so check again before you rely on this list: the row limit of the operator export, visibility promotion changing a status, the signer's role at execution time, the listening study's blind panel, and research runs that fail on a recommended action.
-
-**Open question for Keith.** `agent/src/worker/graphInput.ts:29-32` tells the weekly-brief agent to save its result as a review draft, but no draft kind for a Weekly Turn exists. Retire that agent, or finish it? No plan covers it.
 
 ### Audit coverage
 
