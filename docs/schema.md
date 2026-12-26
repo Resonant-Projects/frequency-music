@@ -57,7 +57,8 @@ Fields:
 
 Indexes (critical):
 
-- `by_status_updatedAt (status, updatedAt)` // Inbox queries
+- `by_status_updatedAt (status, updatedAt)`
+- `by_visibility_status_blockedReason_updatedAt (visibility, status, blockedReason, updatedAt)` // Inbox order
 - `by_visibility_updatedAt (visibility, updatedAt)`
 - `by_type_updatedAt (type, updatedAt)`
 - `by_dedupeKey (dedupeKey)` // hard dedupe

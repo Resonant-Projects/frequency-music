@@ -1,20 +1,48 @@
 import { v } from "convex/values";
+import { mergedStream, stream } from "convex-helpers/server/stream";
 import { currentExtractions } from "./extractions";
 import type { Doc } from "./_generated/dataModel";
+import type { DatabaseReader } from "./_generated/server";
 import { readStat } from "./dashboard";
 import { readerQuery } from "./readerQuery";
 import { readsPdfText } from "./shared/pdfCapture";
-import { isMissingTextBlock } from "./shared/statuses";
+import schema from "./schema";
+import { isMissingTextBlock, SOURCE_BLOCKED_REASONS } from "./shared/statuses";
 import { publicSource, sourceReturnValidator } from "./validators";
 
-type InboxStatus = "ingested" | "text_ready" | "extracted" | "review_needed";
+// Statuses in one group have the same priority.
+const STATUS_PRIORITY = [
+  ["ingested"],
+  ["text_ready"],
+  ["extracted", "review_needed"],
+] as const;
 
-const statusPriority: Record<InboxStatus, number> = {
-  ingested: 0,
-  text_ready: 1,
-  extracted: 2,
-  review_needed: 2,
-};
+/** Private Sources in the order of docs/inbox-logic.md, at most `limit`. */
+async function selectInboxSources(db: DatabaseReader, limit: number) {
+  const selected: Doc<"sources">[] = [];
+  for (const reasons of [SOURCE_BLOCKED_REASONS, [undefined]]) {
+    for (const statuses of STATUS_PRIORITY) {
+      if (selected.length >= limit) return selected;
+      const oldestFirst = mergedStream(
+        statuses.flatMap((status) =>
+          reasons.map((blockedReason) =>
+            stream(db, schema)
+              .query("sources")
+              .withIndex("by_visibility_status_blockedReason_updatedAt", (q) =>
+                q
+                  .eq("visibility", "private")
+                  .eq("status", status)
+                  .eq("blockedReason", blockedReason),
+              ),
+          ),
+        ),
+        ["updatedAt"],
+      );
+      selected.push(...(await oldestFirst.take(limit - selected.length)));
+    }
+  }
+  return selected;
+}
 
 function nextActionForSource(source: {
   status: string;
@@ -81,45 +109,9 @@ export const list = readerQuery({
     }),
   ),
   handler: async (ctx, args) => {
-    const limit = ctx.readLimit(args.limit ?? 30);
-    const statuses: InboxStatus[] = [
-      "ingested",
-      "text_ready",
-      "extracted",
-      "review_needed",
-    ];
-
-    let candidates: Doc<"sources">[] = [];
-
-    for (const status of statuses) {
-      const rows = await ctx.db
-        .query("sources")
-        .withIndex("by_status_updatedAt", (q) => q.eq("status", status))
-        .order("asc")
-        .take(limit * 2);
-
-      candidates = candidates.concat(
-        rows.filter((row) => row.visibility === "private"),
-      );
-    }
-
-    const deduped = Array.from(
-      new Map(candidates.map((s) => [s._id, s])).values(),
-    );
-
-    deduped.sort((a, b) => {
-      const blockedDelta =
-        Number(Boolean(b.blockedReason)) - Number(Boolean(a.blockedReason));
-      if (blockedDelta !== 0) return blockedDelta;
-
-      const ap = statusPriority[a.status as InboxStatus] ?? 99;
-      const bp = statusPriority[b.status as InboxStatus] ?? 99;
-      if (ap !== bp) return ap - bp;
-
-      return a.updatedAt - b.updatedAt;
-    });
-
-    const selected = deduped.slice(0, limit);
+    // A stream's `take` stops only at a whole number.
+    const limit = Math.floor(ctx.readLimit(args.limit ?? 30)) || 0;
+    const selected = await selectInboxSources(ctx.db, limit);
 
     return await Promise.all(
       selected.map(async (source) => {
