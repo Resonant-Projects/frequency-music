@@ -73,6 +73,22 @@ function assertStringArray(
   return value as string[];
 }
 
+function assertOptionalString(
+  value: unknown,
+  field: string,
+  raw: unknown,
+): string | undefined {
+  if (value !== undefined && typeof value !== "string") {
+    throw new ConvexError({
+      code: "INVALID_ARGUMENT",
+      message: `${field} must be a string`,
+      field,
+      raw: raw as Value,
+    });
+  }
+  return value;
+}
+
 export function validateGeneratedRecipePayload(
   raw: unknown,
 ): ParsedRecipePayload {
@@ -149,9 +165,13 @@ export function validateGeneratedRecipePayload(
   });
   assertStringArray(row.dawChecklist, "dawChecklist", raw);
 
-  const protocol = row.protocol;
-  if (protocol !== undefined) {
-    if (!protocol || typeof protocol !== "object" || Array.isArray(protocol)) {
+  let protocol: RecipeProtocol | undefined;
+  if (row.protocol !== undefined) {
+    if (
+      !row.protocol ||
+      typeof row.protocol !== "object" ||
+      Array.isArray(row.protocol)
+    ) {
       throw new ConvexError({
         code: "INVALID_ARGUMENT",
         message: "generated recipe protocol must be an object",
@@ -160,7 +180,7 @@ export function validateGeneratedRecipePayload(
       });
     }
 
-    const p = protocol as Record<string, unknown>;
+    const p = row.protocol as Record<string, unknown>;
     if (
       p.studyType !== undefined &&
       p.studyType !== "litmus" &&
@@ -181,12 +201,37 @@ export function validateGeneratedRecipePayload(
         raw: raw as Value,
       });
     }
-    if (p.panelPlanned !== undefined)
-      assertStringArray(p.panelPlanned, "protocol.panelPlanned", raw);
-    if (p.whatVaries !== undefined)
-      assertStringArray(p.whatVaries, "protocol.whatVaries", raw);
-    if (p.whatStaysConstant !== undefined)
-      assertStringArray(p.whatStaysConstant, "protocol.whatStaysConstant", raw);
+
+    protocol = {
+      studyType: p.studyType ?? "litmus",
+      durationSecs: p.durationSecs || 60,
+      panelPlanned:
+        p.panelPlanned === undefined
+          ? ["self"]
+          : assertStringArray(p.panelPlanned, "protocol.panelPlanned", raw),
+      listeningContext: assertOptionalString(
+        p.listeningContext,
+        "protocol.listeningContext",
+        raw,
+      ),
+      listeningMethod: assertOptionalString(
+        p.listeningMethod,
+        "protocol.listeningMethod",
+        raw,
+      ),
+      whatVaries:
+        p.whatVaries === undefined
+          ? []
+          : assertStringArray(p.whatVaries, "protocol.whatVaries", raw),
+      whatStaysConstant:
+        p.whatStaysConstant === undefined
+          ? []
+          : assertStringArray(
+              p.whatStaysConstant,
+              "protocol.whatStaysConstant",
+              raw,
+            ),
+    };
   }
 
   return {
@@ -196,7 +241,7 @@ export function validateGeneratedRecipePayload(
     bodyMd: row.bodyMd,
     parameters,
     dawChecklist: row.dawChecklist as string[],
-    protocol: row.protocol as ParsedRecipePayload["protocol"],
+    protocol,
   };
 }
 
@@ -484,21 +529,6 @@ export const generateFromHypothesis = action({
       throw new Error(`Failed to parse AI response: ${message}`, { cause: e });
     }
 
-    // Sanitize protocol to only include schema-valid fields
-    let sanitizedProtocol: RecipeProtocol | undefined;
-    if (parsed.protocol) {
-      const p = parsed.protocol;
-      sanitizedProtocol = {
-        studyType: p.studyType || "litmus",
-        durationSecs: p.durationSecs || 60,
-        panelPlanned: p.panelPlanned || ["self"],
-        listeningContext: p.listeningContext,
-        listeningMethod: p.listeningMethod,
-        whatVaries: p.whatVaries || [],
-        whatStaysConstant: p.whatStaysConstant || [],
-      };
-    }
-
     const recipeId: Id<"recipes"> = await ctx.runMutation(api.recipes.create, {
       hypothesisId: args.hypothesisId,
       title: parsed.title,
@@ -506,7 +536,7 @@ export const generateFromHypothesis = action({
       bodyMd: parsed.bodyMd,
       parameters: parsed.parameters,
       dawChecklist: parsed.dawChecklist,
-      protocol: sanitizedProtocol,
+      protocol: parsed.protocol,
       devBypassSecret: args.devBypassSecret,
     });
 
