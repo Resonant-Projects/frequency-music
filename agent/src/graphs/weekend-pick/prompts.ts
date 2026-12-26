@@ -68,12 +68,14 @@ ${SHARED_RULES}
 
 Prefer a recipe whose claims really say something about its hypothesis, and do not use a claim that is only about a similar topic.
 
+When no claim really says something about the hypothesis of any recipe on the shortlist, there is no good pick this weekend. Then answer with an empty reasons list. The other fields are then not read, and the Weekly Turn has no pick. That is better than a pick with a weak reason.
+
 Fill in these fields:
 - recipeId: the id of the chosen recipe.
 - minutes: 10, 30 or 90. Take the shortest time in which the experiment can be heard.
 - changeMd: the one thing that differs between version A and version B, with its value. All else stays the same.
 - listenForMd: what to compare by ear, as one question that can be answered with yes, maybe or no.
-- reasons: one to ${WEEKEND_PICK_MAX_REASONS}. Each names one claimId from the claims of the chosen recipe and says in one sentence what that claim means for this experiment. Its stance says if the claim "supports" or "contradicts" the hypothesis. Include a contradicting claim when there is one. Name a claim only once. Never state a fact that the claim does not state.
+- reasons: one to ${WEEKEND_PICK_MAX_REASONS}, or an empty list when there is no good pick. Each names one claimId from the claims of the chosen recipe and says in one sentence what that claim means for this experiment. Its stance says if the claim "supports" or "contradicts" the hypothesis. Include a contradicting claim when there is one. Name a claim only once. Never state a fact that the claim does not state.
 - others: each other recipe of the shortlist, with one sentence on why not this weekend. Leave it empty when there is no other recipe.
 
 Style: short sentences and plain words. No praise and no filler. No text above 400 characters.

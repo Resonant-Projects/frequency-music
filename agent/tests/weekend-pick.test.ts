@@ -257,6 +257,28 @@ describe("weekend pick graph", () => {
     expect(s.calls("saveWeekendPick")).toEqual([]);
   });
 
+  const declined = { ...choice(1), reasons: [] };
+  test.each<[string, object[]]>([
+    ["first", [declined]],
+    ["second", [choice(9), declined]],
+  ])(
+    "ends without a pick when the %s answer has no reasons",
+    async (_name, answers) => {
+      const s = setup({ answers });
+      const result = await s.run();
+      expect(result.summary).toBe(
+        "weekly-brief completed: no pick, because no claim says enough about a recipe on the shortlist",
+      );
+      expect(s.pickJudge.invoke).toHaveBeenCalledTimes(answers.length);
+      expect(s.calls("saveWeekendPick")).toEqual([]);
+      expect(s.calls("appendAgentRunEvent").at(-1)).toMatchObject({
+        kind: "decision",
+        message: "Found no good Weekend Pick",
+        payload: { try: answers.length },
+      });
+    },
+  );
+
   test("tries again after a model error", async () => {
     const s = setup({ answers: [new Error("overloaded"), choice(1)] });
     await s.run();
@@ -389,4 +411,13 @@ test("the prompts give the recipe text only for the shortlist", () => {
     "Detail text 4",
   ]);
   for (const prompt of [first, second]) expect(prompt).toContain(NOTE);
+});
+
+test("the choice prompt names an empty reasons list as the way to decline", () => {
+  const context = weekendContext(1) as never;
+  const prompt = choosePickPrompt(context, [recipe(1)] as never, {});
+  expect(prompt).toContain("Then answer with an empty reasons list.");
+  expect(prompt).toContain(
+    "- reasons: one to 5, or an empty list when there is no good pick.",
+  );
 });

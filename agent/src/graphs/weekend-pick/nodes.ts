@@ -233,6 +233,21 @@ export function createChoosePickNode(
       if (tries === MAX_TRIES) throw new Error(answer.judgeError.message);
       return { tries, auditEvents: answer.auditEvents };
     }
+    if (answer.verdict.reasons.length === 0) {
+      const auditEvents = await appendRemoteAuditEvent(
+        callTool,
+        agentRunId,
+        "decision",
+        "Found no good Weekend Pick",
+        { try: tries },
+      );
+      return {
+        tries,
+        stopReason:
+          "no pick, because no claim says enough about a recipe on the shortlist",
+        auditEvents,
+      };
+    }
 
     const { pick, problems = [] } = checkPick(
       answer.verdict,
