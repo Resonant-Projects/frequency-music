@@ -20,14 +20,14 @@ Plan 055 replaced the only graph that used `deepagents`. The package still bring
 ## Current state
 
 - `agent/package.json`: `"deepagents": "1.14.2"` in `dependencies`; `patchedDependencies` holds only `braces@3.0.3`.
-- `agent/bun.lock`: `braces` is needed only by `micromatch`; `micromatch` only by `deepagents` and `fast-glob`; `fast-glob` only by `deepagents`. These 19 packages leave the lockfile: `deepagents`, `fast-glob`, `micromatch`, `braces`, `fill-range`, `to-regex-range`, `is-number`, `picomatch`, `glob-parent`, `is-glob`, `is-extglob`, `merge2`, `fastq`, `reusify`, `run-parallel`, `queue-microtask`, `@nodelib/fs.scandir`, `@nodelib/fs.stat`, `@nodelib/fs.walk`. `yaml` stays: `@langchain/langgraph-cli` needs it.
+- `agent/bun.lock`: `braces` is needed only by `micromatch`; `micromatch` only by `deepagents` and `fast-glob`; `fast-glob` only by `deepagents`. These 19 packages leave the lockfile: `deepagents`, `fast-glob`, `micromatch`, `braces`, `fill-range`, `to-regex-range`, `is-number`, `picomatch`, `glob-parent`, `is-glob`, `is-extglob`, `merge2`, `fastq`, `reusify`, `run-parallel`, `queue-microtask`, `@nodelib/fs.scandir`, `@nodelib/fs.stat`, `@nodelib/fs.walk`. `cssesc@3.0.0` leaves too: nothing has needed it since `postcss-selector-parser` 7.1.8, and any install that writes the lockfile drops it. That makes 20. `yaml` stays: `@langchain/langgraph-cli` needs it.
 - `agent/patches/braces@3.0.3.patch` is the only file in `agent/patches`. `agent/Dockerfile:36` copies the directory.
 - `agent/scripts/build-image.ts`, lines 64 to 88 and the `apt-get … patch` line of `config.dockerfile_lines`: npm does not apply Bun patches, so the script writes `patches/braces-code.patch`, adds a `postinstall` to the copied manifest and installs `patch` in the image. All of it is only for `braces`.
 - `agent/scripts/smoke-langgraph-image.mjs` runs inside the LangGraph image. It imports `createDeepAgent` and `braces` and asserts both.
 - `agent/tests/braces-security.test.ts` tests only the patch.
 - `agent/tests/langsmith-interop.test.ts`, first test: resolves `deepagents` and expects it to use the same LangSmith SDK as Core.
 - `agent/src/models/index.ts:13`: a comment says "Tool-using deepagents need a LangChain model with working bindTools."
-- `agent/README.md`, "Patched braces dependency": four paragraphs. Only the last one, about the bgutil sidecar, is not about `braces`.
+- `agent/README.md`, "Patched braces dependency": three paragraphs. The first two are about `braces`, the last one is about the bgutil sidecar.
 - `renovate.json`: five rules hold `langsmith`, `@langchain/core`, `langchain`, `@langchain/langgraph-cli` and `@langchain/langgraph-sdk` at versions that fit together. Their descriptions name DeepAgents as the reason.
 - `docs/dependency-upgrades.md` and `docs/dependency-upgrades-agent.md` are research notes of 2026-10-11 and describe DeepAgents as in use.
 
@@ -57,14 +57,14 @@ Run from the repository root on Node 26. For a new worktree, run `python3 ~/.age
 1. Run `bun remove deepagents` in `agent/`. Remove `patchedDependencies` from `agent/package.json` and delete `agent/patches/`. Run the install again, so that the lockfile has no patch entry.
 2. Remove the `COPY agent/patches ./patches` line from `agent/Dockerfile`.
 
-**Verify**: compare the package lists of the old and new lockfile with a short script. Exactly the 19 packages above are gone, none is new, and no version changed. The frozen install and both audits exit 0.
+**Verify**: compare the package lists of the old and new lockfile with a short script. Exactly the 20 packages above are gone, none is new, and no version changed. The frozen install and both audits exit 0.
 
 ### 2. Remove the image steps for the patch
 
 1. `agent/scripts/build-image.ts`: remove the patch file, the manifest rewrite with `postinstall`, and the `apt-get` line that installs `patch`. Keep the copy of `convex/shared`, the two other `dockerfile_lines` and the check of the built image. Remove imports that are not used any more.
 2. `agent/scripts/smoke-langgraph-image.mjs`: remove the `createDeepAgent` and `braces` imports and their assertions. Keep all other checks.
 
-**Verify**: `vp run typecheck` and `vp run lint:check` exit 0, and `grep -rn "braces\|deepagents" agent --include=*.ts --include=*.mjs --include=Dockerfile --exclude-dir=node_modules -i` prints only lines from the tests of step 3.
+**Verify**: `vp run typecheck` and `vp run lint:check` exit 0, and `grep -rn "braces\|deepagents" agent --include=*.ts --include=*.mjs --include=Dockerfile --exclude-dir=node_modules -i` prints only lines from the tests of step 3 and the comment in `agent/src/models/index.ts` that step 4 changes.
 
 ### 3. Tests
 
@@ -78,7 +78,7 @@ The owner approves these exact test changes before the push. Make no other chang
 ### 4. Texts
 
 1. `agent/src/models/index.ts:13`: "Tool-using graphs need a LangChain model with working bindTools."
-2. `agent/README.md`: remove the three `braces` paragraphs. Keep the paragraph about the bgutil sidecar and give the section a heading that fits it.
+2. `agent/README.md`: remove the two `braces` paragraphs, but keep the statement that image scans reject High and Critical findings without exceptions. Keep the paragraph about the bgutil sidecar and give the section a heading that fits it.
 3. `renovate.json`: change only the five descriptions. The new reason: these packages must move together, because CLI 1.5.1 needs LangSmith `^0.9`. Keep the facts about newer versions. Do not change `allowedVersions`.
 4. Both dependency notes: add one dated line below the title that says that the agent has not used Deep Agents or `braces` since 2026-12-26 and that the text records the state of October. Do not rewrite the rest.
 
@@ -94,7 +94,7 @@ The owner approves these exact test changes before the push. Make no other chang
 ## STOP conditions
 
 - A source file outside this list imports `deepagents` or `braces`.
-- The lockfile changes the version of a package that stays, or another package than the 19 leaves.
+- The lockfile changes the version of a package that stays, or another package than the 20 leaves.
 - An audit reports a new finding.
 - A test other than the two in step 3 fails.
 
