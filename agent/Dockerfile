@@ -33,7 +33,6 @@ RUN cd /tmp/bun \
     && echo "Bun $(bun --version)"
 
 COPY agent/package.json agent/bun.lock ./
-COPY agent/patches ./patches
 RUN bun install --frozen-lockfile --production --omit=peer
 
 # YouTube audio for transcript capture (src/tools/youtubeTranscript.ts): a
