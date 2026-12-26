@@ -326,6 +326,38 @@ const FROZEN_ARGS: Record<string, string> = {
     summary: field(string),
   }),
   requestTournamentRun: frozenArgs({ seedHint: field(string, true) }),
+  getWeekendPickContext: frozenArgs({ agentRunId: runId }),
+  saveWeekendPick: frozenArgs({
+    agentRunId: runId,
+    pick: field(
+      object({
+        recipeId: field(id("recipes")),
+        minutes: field(
+          union(
+            { type: "literal", value: 10 },
+            { type: "literal", value: 30 },
+            { type: "literal", value: 90 },
+          ),
+        ),
+        changeMd: field(string),
+        listenForMd: field(string),
+        reasons: field(
+          array(
+            object({
+              claimId: field(id("claims")),
+              textMd: field(string),
+              stance: field(union(literal("supports"), literal("contradicts"))),
+            }),
+          ),
+        ),
+        others: field(
+          array(
+            object({ recipeId: field(id("recipes")), whyNotMd: field(string) }),
+          ),
+        ),
+      }),
+    ),
+  }),
 };
 
 describe("agent tool registry", () => {

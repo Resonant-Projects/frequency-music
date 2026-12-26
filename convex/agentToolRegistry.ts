@@ -482,6 +482,15 @@ const runs: Record<AgentToolName, AgentToolDef["run"]> = {
         requestedBy: "freq" as const,
       }),
     ),
+  getWeekendPickContext: (ctx, args) =>
+    ctx.runQuery(internal.weekendPicks.loadForAgent, {
+      agentRunId: args.agentRunId as Id<"agentRuns">,
+    }),
+  saveWeekendPick: (ctx, args) =>
+    ctx.runMutation(
+      internal.weekendPicks.savePick,
+      agentToolArgs.saveWeekendPick.parse(args),
+    ),
 };
 
 export const AGENT_TOOL_REGISTRY: readonly AgentToolDef[] =

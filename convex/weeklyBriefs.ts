@@ -37,6 +37,7 @@ import {
   PENDING_DRAFT_CAP,
 } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
+import { WEEKEND_PICK_GRAPH } from "./shared/weekendPicks";
 import { createNotionPage } from "./notionPage";
 import { markdownToNotionBlocks } from "./weeklyNotion";
 import {
@@ -995,7 +996,16 @@ export const generateInternal = internalAction({
   },
   returns: generateReturnsValidator,
   handler: async (ctx, args) => {
-    return await generateBriefCore(ctx, args);
+    const result = await generateBriefCore(ctx, args);
+    // Not in generateBriefCore: a pick uses up its recipe, so a Turn made by
+    // hand must not start one.
+    if (process.env.WEEKEND_PICK_ENABLED === "true") {
+      await ctx.runMutation(internal.agentRuns.enqueue, {
+        graphName: WEEKEND_PICK_GRAPH,
+        input: { briefId: result.briefId },
+      });
+    }
+    return result;
   },
 });
 

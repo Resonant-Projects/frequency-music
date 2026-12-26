@@ -70,6 +70,10 @@ _Avoid_: sketch, demo
 The machine-derivable artifacts a recipe generates so composition starts at "make it sound good," not setup arithmetic: Scala tuning files from tuning parameters, a seed MIDI sketch honoring the recipe's constraints, and a parameter card.
 _Avoid_: template, scaffold
 
+**Weekend Pick**:
+The one recipe that a Friday's Weekly Brief offers to make this weekend, with reasons taken from claims. The agent chooses it and a person answers it: "I will make this" or "Not this one". A recipe is picked at most once, and a Weekly Brief can have no pick.
+_Avoid_: recommendation, recommended action
+
 **Listening Session**:
 Structured listening feedback on a composition; the embodied-evidence side of the loop.
 
