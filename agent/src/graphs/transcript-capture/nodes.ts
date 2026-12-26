@@ -76,7 +76,9 @@ export function createCaptureTranscriptsNode(
       captured: [],
       unavailable: 0,
       failed: 0,
+      notYet: 0,
       rateLimited: false,
+      serviceDown: false,
       notConfigured: !transcriber.configured,
     };
     if (!transcriber.configured) return { tally };
@@ -154,13 +156,14 @@ export function createCaptureTranscriptsNode(
         await record(row, { outcome: "unavailable", detail: outcome.detail });
         tally.unavailable++;
       } else {
-        // A rate limit is not the video's fault and does not count against it.
+        // Only a failure of this video counts against it. The tool contract has
+        // one uncounted outcome, "rate_limited"; the detail names the cause.
         await record(row, {
-          outcome:
-            outcome.kind === "rate_limited" ? "rate_limited" : "attempted",
+          outcome: outcome.kind === "failed" ? "attempted" : "rate_limited",
           detail: outcome.detail,
         });
         if (outcome.kind === "failed") tally.failed++;
+        else if (outcome.kind === "not_yet") tally.notYet++;
       }
       auditEvents.push(
         ...(await appendRemoteAuditEvent(
@@ -177,9 +180,10 @@ export function createCaptureTranscriptsNode(
           },
         )),
       );
-      if (outcome.kind === "rate_limited") {
-        // Stop at the first rate limit; the next cron run tries again.
-        tally.rateLimited = true;
+      if (outcome.kind === "rate_limited" || outcome.kind === "service_down") {
+        // Every later video would fail the same way; the next cron run retries.
+        if (outcome.kind === "rate_limited") tally.rateLimited = true;
+        else tally.serviceDown = true;
         break;
       }
     }
@@ -199,7 +203,7 @@ export function createSummarizeNode(callTool: ToolCaller = callConvex) {
       ? "transcript-capture completed: nothing attempted"
       : tally.notConfigured
         ? "transcript-capture completed: skipped, GROQ_API_KEY is not configured"
-        : `transcript-capture completed: captured ${tally.captured.length} of ${tally.attempted} YouTube sources, ${tally.unavailable} unavailable, ${tally.failed} failed${tally.rateLimited ? ", stopped at a rate limit" : ""}${tally.captured.length ? `: ${tally.captured.join(" | ")}` : ""}`;
+        : `transcript-capture completed: captured ${tally.captured.length} of ${tally.attempted} YouTube sources, ${tally.unavailable} unavailable, ${tally.failed} failed${tally.notYet ? `, ${tally.notYet} not yet available` : ""}${tally.rateLimited ? ", stopped at a rate limit" : ""}${tally.serviceDown ? ", stopped because the transcription service failed" : ""}${tally.captured.length ? `: ${tally.captured.join(" | ")}` : ""}`;
     const auditEvents = await finalizeRunCompleted(
       callTool,
       state.agentRunId,

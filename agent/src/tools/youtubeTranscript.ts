@@ -53,6 +53,10 @@ export type TranscriptOutcome =
   | { kind: "captured"; text: string; model: string; language?: string }
   | { kind: "unavailable"; detail: string }
   | { kind: "rate_limited"; detail: string }
+  /** Not downloadable yet. Says nothing about the video, so try it later. */
+  | { kind: "not_yet"; detail: string }
+  /** The transcriber itself is failing, so no video in this batch can work. */
+  | { kind: "service_down"; detail: string }
   | { kind: "failed"; detail: string };
 
 export type ProcessRunner = (
@@ -251,7 +255,7 @@ export function createYouTubeTranscriber(
       }
       if (NOT_YET.test(output)) {
         return {
-          kind: "failed",
+          kind: "not_yet",
           detail: `Not yet available: ${errorLine(output)}`,
         };
       }
@@ -331,7 +335,10 @@ export function createYouTubeTranscriber(
             signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
           });
         } catch (error) {
-          return { kind: "failed", detail: `Groq: ${redactError(error)}` };
+          return {
+            kind: "service_down",
+            detail: `Groq: ${redactError(error)}`,
+          };
         }
         if (response.status === 429) {
           await response.body?.cancel().catch(() => undefined);
@@ -339,7 +346,13 @@ export function createYouTubeTranscriber(
         }
         if (!response.ok) {
           await response.body?.cancel().catch(() => undefined);
-          return { kind: "failed", detail: `Groq: HTTP ${response.status}` };
+          // 4xx describes this audio, except for a refused key.
+          const down =
+            response.status >= 500 || [401, 403].includes(response.status);
+          return {
+            kind: down ? "service_down" : "failed",
+            detail: `Groq: HTTP ${response.status}`,
+          };
         }
         const body = (await response.json()) as {
           text?: unknown;
