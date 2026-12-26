@@ -45,7 +45,7 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 | [S06 — Theses and accumulated research](feature-map/synthesis.md#s06) | Thesis records / /theses | **partial** | Source inspected; V: related phase4/campaign cases; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S07 — Campaigns and recommended next actions](feature-map/synthesis.md#s07) | Campaign records / /weekly-turns | **partial** | V: campaigns tests; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S08 — Weekly Turns, brief editing and publication](feature-map/synthesis.md#s08) | Synthesis, publish, Notion export / /weekly-turns | **partial** | V: weeklyBriefs tests/harness; [G05; G10](feature-map/gaps.md) | [#195][i195] · [#321][p321] |
-| [S09 — Editorial drafting, approval and static export](feature-map/synthesis.md#s09) | Editorial artifacts / /editorial | **partial** | V: phase4/editorialExports + script tests; [G05](feature-map/gaps.md) | [audit][audit] |
+| [S09 — Editorial drafting, approval and static export](feature-map/synthesis.md#s09) | Editorial artifacts / /editorial | **partial** | V: phase4 + script tests; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S10 — Negative-results failure archive](feature-map/synthesis.md#s10) | Failure read model / /failures | **partial** | V: failures tests and phase4 lineage; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S11 — Hypothesis tournament](feature-map/synthesis.md#s11) | Tournament runs / results in /agent-runs, /agent-drafts | **partial** | V: tournament core/worker tests and hypothesisTournament harness; [G09](feature-map/gaps.md) | [#194][i194] |
 | [M01 — Composition lifecycle and revisions](feature-map/music.md#m01) | Composition records / /compositions | **partial — local save verified** | V26: create/rendered status persisted; revision/delete UI unproved. | [local proof][plocal] |
@@ -69,7 +69,7 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 
 ## Coverage and limits
 
-The index covers 47 feature rows, 28 web routes, 41 schema tables, 48 public Convex modules / 252 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
+The index covers 47 feature rows, 28 web routes, 41 schema tables, 48 public Convex modules / 250 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
 
 A throwaway local Docker Convex supplies real persistence for L1–L4 with independent table reads, synthetic identity and owned teardown. [G05's environment issue][i190] is closed by [the local workflow PR][plocal]. The default hosted-auth E2E suite remains unrun. Hosted Clerk/JWTs, generators, automatic capture/extraction, media, signers and unexercised controls remain unproved. Local saves do not complete those broader feature rows.
 

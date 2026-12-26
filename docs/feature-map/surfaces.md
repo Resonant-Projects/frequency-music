@@ -89,7 +89,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 
 ## Public backend APIs
 
-The [API declaration inventory](apis.md) maps all **48 public modules / 252 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
+The [API declaration inventory](apis.md) maps all **48 public modules / 250 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
 
 ## Public capabilities without a direct web call
 
@@ -112,7 +112,7 @@ Source scan of `api.<module>.<function>` across `web/src` finds no caller for th
 These non-public backend modules were included in the source inventory. Their responsibilities attach to the feature domains above; they are not independent missing screens. Tests, test helpers and generated modules are excluded; `schema` has its own section above.
 
 
-`agentDraftPromotion`, `agentToolRegistry`, `agentTools`, `agentToolsHttp`, `atlasMentionRelations`, `atlasVisibility`, `auth.config`, `auth`, `components`, `conceptClassification`, `conceptClassifierInternal`, `conceptDomainNormalization`, `conceptProjection`, `convex.config`, `correspondenceCandidates`, `crons`, `creatorIdentity`, `decisionIdentity`, `decisionIntentsMigrations`, `decisionSignerDelivery`, `decisionSignerParsing`, `decisionSignerRuntime`, `decisionSignerTransport`, `discordInteractions`, `docketBlurbs`, `domainMappings`, `draftTargetExclusions`, `editorialExports`, `embeddingsStore`, `episodes`, `externalSource`, `extractInternal`, `http`, `hypothesesInternal`, `hypothesisLinks`, `hypothesisPayload`, `hypothesisTournament`, `hypothesisTournamentNode`, `llm`, `llmNode`, `maintenance`, `mediaJobEffects`, `mediaJobs`, `mediaSweeper`, `mediaToolsInternal`, `narration`, `narrationPrompt`, `passageSearch`, `pdfCaptureNode`, `phase2`, `publicQueryAllowlist`, `recipesInternal`, `readerQuery`, `recoveryWorkflows`, `scoutCensus`, `sourceReads`, `sourceTextStore`, `sourceUtils`, `telegramWebhook`, `tracing`, `transcriptCapture`, `validators`, `weeklyBriefsInternal`.
+`agentDraftPromotion`, `agentToolRegistry`, `agentTools`, `agentToolsHttp`, `atlasMentionRelations`, `atlasVisibility`, `auth.config`, `auth`, `components`, `conceptClassification`, `conceptClassifierInternal`, `conceptDomainNormalization`, `conceptProjection`, `convex.config`, `correspondenceCandidates`, `crons`, `creatorIdentity`, `decisionIdentity`, `decisionIntentsMigrations`, `decisionSignerDelivery`, `decisionSignerParsing`, `decisionSignerRuntime`, `decisionSignerTransport`, `discordInteractions`, `docketBlurbs`, `domainMappings`, `draftTargetExclusions`, `embeddingsStore`, `episodes`, `externalSource`, `extractInternal`, `http`, `hypothesesInternal`, `hypothesisLinks`, `hypothesisPayload`, `hypothesisTournament`, `hypothesisTournamentNode`, `llm`, `llmNode`, `maintenance`, `mediaJobEffects`, `mediaJobs`, `mediaSweeper`, `mediaToolsInternal`, `narration`, `narrationPrompt`, `passageSearch`, `pdfCaptureNode`, `phase2`, `publicQueryAllowlist`, `recipesInternal`, `readerQuery`, `recoveryWorkflows`, `scoutCensus`, `sourceReads`, `sourceTextStore`, `sourceUtils`, `telegramWebhook`, `tracing`, `transcriptCapture`, `validators`, `weeklyBriefsInternal`.
 
 Added since 2026-12-08, none exporting a Convex function:
 
