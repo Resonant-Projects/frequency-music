@@ -147,16 +147,13 @@ export function Zodiac3D() {
   const [reduced, setReduced] = createSignal(prefersReducedMotion());
   const [unavailable, setUnavailable] = createSignal(false);
   const [ready, setReady] = createSignal(false);
-  const [retry, setRetry] = createSignal(0);
   const detailQ = createQueryWithStatus(api.graph.getConceptDetail, () => {
-    retry();
     const node = selected();
     return node?.kind === "concept"
       ? { conceptId: node.recordId as Id<"concepts"> }
       : "skip";
   });
   const relationsQ = createQueryWithStatus(api.dashboard.itemRelations, () => {
-    retry();
     const node = selected();
     return node && node.kind !== "concept" && node.kind !== "domain"
       ? { itemId: node.recordId, itemType: node.kind }
@@ -606,7 +603,10 @@ export function Zodiac3D() {
                             <button
                               type="button"
                               class="atlas-text-button"
-                              onClick={() => setRetry((value) => value + 1)}
+                              onClick={() => {
+                                detailQ.retry();
+                                relationsQ.retry();
+                              }}
                             >
                               Retry
                             </button>

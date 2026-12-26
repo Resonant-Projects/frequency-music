@@ -284,6 +284,44 @@ describe("status query lifecycle", () => {
   });
 });
 
+describe("retrying a failed query", () => {
+  it("drops the failed subscription and asks again with the same args", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    oneShot = () => Promise.reject(new Error("request failed"));
+    const view = mount(() => createQueryWithStatus(listQuery, { id: "a" }));
+    subscriptions[0].onError?.(new Error("request failed"));
+    await settle();
+    flush();
+    expect(view.isError()).toBe(true);
+
+    const second = Promise.withResolvers<string>();
+    oneShot = () => second.promise;
+    view.retry();
+    flush();
+    expect(subscriptions[0].unsubscribe).toHaveBeenCalledTimes(1);
+    expect(subscriptions.map((listener) => listener.args)).toEqual([
+      { id: "a" },
+      { id: "a" },
+    ]);
+    expect(client.query).toHaveBeenCalledTimes(2);
+    expect(view.isError()).toBe(false);
+    expect(view.isLoading()).toBe(true);
+
+    subscriptions[1].onResult("recovered");
+    flush();
+    expect(view.data()).toBe("recovered");
+    view.dispose();
+  });
+
+  it("does not subscribe while its args are skipped", () => {
+    const view = mount(() => createQueryWithStatus(listQuery, () => "skip"));
+    view.retry();
+    flush();
+    expect(subscriptions).toHaveLength(0);
+    view.dispose();
+  });
+});
+
 describe("query failure notices", () => {
   it("keeps request details out of notices and preserves the underlying cause", () => {
     const failure = new Error(

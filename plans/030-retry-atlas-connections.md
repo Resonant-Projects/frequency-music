@@ -1,29 +1,28 @@
-# Plan 030: Make Atlas Retry restart the active subscription
+# Plan 030: Make Atlas Retry ask again
 
-> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. Update only your row in `plans/README.md` unless the dispatcher owns the index.
+> **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. You may fix a lint, format or type error in code this plan adds without asking. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat d673fafa..HEAD -- web/src/integrations/convex/query.ts web/src/integrations/convex/query.test.ts web/src/routes/zodiac-3d.tsx web/src/lib/atlas-queries.ts plans/README.md` and `git status --short` first. Confirm 029 has landed in the checkout, not just in the ledger. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 1aeaac7a..HEAD -- web/src/integrations/convex/query.ts web/src/integrations/convex/query.test.ts web/src/routes/zodiac-3d.tsx` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow planned prerequisite moves and unrelated ledger updates, not conflicting behavior or someone else's local edits.
 
 ## Status
 
 - **Priority**: P2
 - **Effort**: S
 - **Risk**: LOW
-- **Depends on**: [029](./029-run-web-unit-tests.md)
+- **Depends on**: none. Land [029](./029-run-web-unit-tests.md) first if both are open, so the local gate runs this suite
 - **Category**: bug
-- **Planned at**: commit `0f37b7ac`, 2026-12-12
-- **Rechecked at**: commit `d673fafa`, 2026-12-13. Excerpts use this revision.
+- **Planned at**: commit `1aeaac7a`, 2026-12-25. Rewritten: the 2026-12-12 version extended an effect that the move to Solid 2 replaced
 - **Initial status**: TODO. The index tracks execution.
 
 ## Why this matters
 
-The atlas shows Retry after a connection query fails. Clicking it recomputes the same ID arguments, so the equality check suppresses the subscription effect. Users get neither another request nor a recovery path for the selected record.
+When a connection query fails, the atlas shows a Retry button. Pressing it does nothing: no request is sent and the error stays. The person must select another record or reload the page.
 
 ## Current state
 
-`web/src/routes/zodiac-3d.tsx:153-167,610-621` reads a counter inside each argument accessor. Only one of the concept and research queries is active. The button increments the counter:
+The button changes a counter that the two argument functions read:
 
-`web/src/routes/zodiac-3d.tsx:153-160`
+`web/src/routes/zodiac-3d.tsx:150-157`
 
 ```tsx
   const [retry, setRetry] = createSignal(0);
@@ -36,7 +35,7 @@ The atlas shows Retry after a connection query fails. Clicking it recomputes the
   });
 ```
 
-`web/src/routes/zodiac-3d.tsx:613-618`
+`web/src/routes/zodiac-3d.tsx:606-612`
 
 ```tsx
                             <button
@@ -45,105 +44,229 @@ The atlas shows Retry after a connection query fails. Clicking it recomputes the
                               onClick={() => setRetry((value) => value + 1)}
                             >
                               Retry
+                            </button>
 ```
 
-`web/src/integrations/convex/query.ts` intentionally suppresses equivalent arguments and guards callbacks with a version. The effect, not its argument memo, owns resubscription:
+The counter does not change the arguments. The Convex adapter (`@resonant-projects/convex-solidjs` 2.0.0) compares arguments and keeps the current subscription when they are equal, so nothing happens. The only way to make it subscribe again with equal arguments is to skip the query first.
 
-`web/src/integrations/convex/query.ts:86-97`
+The shared wrapper is the right place for this:
 
-```ts
-    undefined,
-    { equals: sameQueryArgs },
-  );
-
-  let unsubscribe: (() => void) | null = null;
-  let isMounted = true;
-  let requestVersion = 0;
-
-  createEffect(() => {
-    const nextArgs = resolvedArgs();
-    const version = ++requestVersion;
-    let hasReceivedData = false;
-```
-
-Follow the existing fake client and Solid root helper in `web/src/integrations/convex/query.test.ts`:
-
-`web/src/integrations/convex/query.test.ts:38-42`
+`web/src/integrations/convex/query.ts:23-44`
 
 ```ts
-/** Effects run when the root settles, so set up inside it and act outside. */
-function mount<T>(setup: () => T): T & { dispose: () => void } {
-  return createRoot((dispose) => ({ ...setup(), dispose }));
+export function createQueryWithStatus<Query extends AnyQueryReference>(
+  query: Query,
+  ...args: QueryArgsInput<Query>
+): QueryStatus<FunctionReturnType<Query>> {
+  // Options occupy the third slot even when the query takes no arguments.
+  const input = args.length ? args : ([{}] as QueryArgsInput<Query>);
+  const result = subscribe(query, ...input, { initialQuery: true });
+  createEffect(result.error, (error) => {
+    if (error)
+      console.error("createQueryWithStatus subscription error:", error);
+  });
+  return {
+    data: result.data,
+    error: createMemo(() => {
+      const error = result.error();
+      return error ? toError(error) : null;
+    }),
+    // A skipped prerequisite has no result yet. Never show "not found" for it.
+    isLoading: () => result.isSkipped() || result.isLoading(),
+    isError: result.isError,
+  };
 }
 ```
 
 ## Commands you will need
 
-Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first. The root install prepares the independent web, agent and media packages. Stop on install failure. Use `vite-plus/test` for tests and the existing double-quoted TypeScript style. Mock network calls. Never print credentials.
+Run from the repository root on Node 26. For a newly created worktree, run `python3 ~/.agents/skills/coordinating-parallel-lanes/scripts/setup-worktree.py --run "$PWD"` first; if that script is not on your machine, run `vp install`. The root install prepares the independent web, agent and media packages. Stop on install failure. Use `vite-plus/test` for tests and the existing double-quoted TypeScript style. Mock network calls. Never print credentials.
 
 | Purpose | Command | Expected result |
 |---|---|---|
 | Setup if needed | `vp install` | Exit 0, all four packages ready |
-| Focused tests | `(cd web && APP_ENV=test vp test --environment node src/integrations/convex/query.test.ts src/lib/query-args.test.ts)` | All named suites pass after the fix |
+| Focused tests | `(cd web && vp test src/integrations/convex/query.test.ts src/lib/query-args.test.ts)` | All named suites pass after the fix |
 | Typecheck | `vp run typecheck:web` | Exit 0 |
 | Format and lint | `vp run format:check && vp run lint:check` | Exit 0 |
-| Full local gate | `APP_ENV=test vp run verify` | Exit 0 |
+| Full local gate | `APP_ENV=test vp run verify` | Exit 0. `scripts/frequency-semantic-capture.test.ts` has a 5-second process limit and can fail on a busy machine: if only it fails, run it alone and report both results |
 | Staged size and whitespace | `node scripts/check-file-tokens.mjs && git diff --cached --check` | Exit 0 on the staged candidate |
 
 ## Scope
 
-Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. Check the current size baseline before editing. Never raise or bypass it.
+Only modify the files below and your status row in `plans/README.md`. All other files are out of scope. Keep new files under 20,000 bytes. A file listed in `scripts/file-token-baseline.json` may not grow past its recorded size. Never raise or bypass the baseline.
 
-- `web/src/integrations/convex/query.ts`: existing.
-- `web/src/integrations/convex/query.test.ts`: existing.
-- `web/src/routes/zodiac-3d.tsx`: existing, 25,027 bytes maximum at planning time.
-- `web/src/lib/atlas-queries.ts`: optional split.
+- `web/src/integrations/convex/query.ts`, `web/src/integrations/convex/query.test.ts`.
+- `web/src/routes/zodiac-3d.tsx` (baselined at 25,027 bytes; the change makes it smaller than the limit by about 130 bytes).
 
 ### Out of scope and constraints
 
-Keep `createQuery`, `sameQueryArgs`, `QueryStatus`, existing two-argument callers, the Convex endpoints and backend validators unchanged. Do not put a nonce in query arguments. Keep the button, alert, keyboard behavior, selection history and non-WebGL support. The route uses 24,870 of its 25,027 bytes. Preserve the live `hasAtlasMention` queries and identity reset added in #321 at `web/src/routes/zodiac-3d.tsx:178-232`.
+Do not put a counter into the query arguments that go to the server. Do not change the adapter, `createQuery`, other callers, the alert text or the selection history. Keep the `hasAtlasMention` queries in the same file as they are.
 
 ## Git workflow
 
-Use the assigned implementation branch or `advisor/030-retry-atlas-connections`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(web): make Atlas Retry restart the active subscription`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
+Use the assigned implementation branch or `advisor/030-retry-atlas-connections`. Keep one logical change with its tests. If asked to commit, use a subject such as `fix(web): make Atlas Retry ask again`. Keep hooks enabled. Do not push, open a PR or deploy unless explicitly asked.
 
 ## Steps
 
-### 1. Reproduce a failed same-ID retry
+### 1. Add the failing tests
 
-Extend the fake client to count unsubscribe and one-shot calls and to retain callbacks by generation. Mount a status query with a retry signal read only in its argument accessor, as in the route. Fail its listener and one-shot request, await `flush`, increment the signal and expect a second subscription with the same arguments. Restore spies and dispose the root even on assertion failure.
+`web/src/integrations/convex/query.test.ts`
 
-**Verify.** `(cd web && APP_ENV=test vp test --environment node src/integrations/convex/query.test.ts src/lib/query-args.test.ts)`. Only the new retry expectation fails: one subscription instead of two. Existing equal-argument tests pass.
+```diff
+@@ line 285 @@
+ });
 
-### 2. Track explicit refresh outside argument equality
++describe("retrying a failed query", () => {
++  it("drops the failed subscription and asks again with the same args", async () => {
++    vi.spyOn(console, "error").mockImplementation(() => {});
++    oneShot = () => Promise.reject(new Error("request failed"));
++    const view = mount(() => createQueryWithStatus(listQuery, { id: "a" }));
++    subscriptions[0].onError?.(new Error("request failed"));
++    await settle();
++    flush();
++    expect(view.isError()).toBe(true);
++
++    const second = Promise.withResolvers<string>();
++    oneShot = () => second.promise;
++    view.retry();
++    flush();
++    expect(subscriptions[0].unsubscribe).toHaveBeenCalledTimes(1);
++    expect(subscriptions.map((listener) => listener.args)).toEqual([
++      { id: "a" },
++      { id: "a" },
++    ]);
++    expect(client.query).toHaveBeenCalledTimes(2);
++    expect(view.isError()).toBe(false);
++    expect(view.isLoading()).toBe(true);
++
++    subscriptions[1].onResult("recovered");
++    flush();
++    expect(view.data()).toBe("recovered");
++    view.dispose();
++  });
++
++  it("does not subscribe while its args are skipped", () => {
++    const view = mount(() => createQueryWithStatus(listQuery, () => "skip"));
++    view.retry();
++    flush();
++    expect(subscriptions).toHaveLength(0);
++    view.dispose();
++  });
++});
++
+ describe("query failure notices", () => {
+   it("keeps request details out of notices and preserves the underlying cause", () => {
+```
 
-Add an optional third `refresh?: () => unknown` parameter to `createQueryWithStatus`. Read it synchronously inside `createEffect` alongside `resolvedArgs()`. Reuse the current version increment, clear, unsubscribe, `skip` branch, listener and one-shot read. Never depend on the error signal itself. Pass the retry accessor as the third parameter in the new test, not inside the args builder.
+**Verify.** The focused command. The two new tests fail because `retry` does not exist. All others pass.
 
-**Verify.** `(cd web && APP_ENV=test vp test --environment node src/integrations/convex/query.test.ts src/lib/query-args.test.ts)`. One retry creates one new listener and one new read. A late result or failure from the previous generation cannot change the replacement state. `vp run typecheck:web` exits 0.
+### 2. Add `retry` to the wrapper
 
-### 3. Wire the two inspector queries
+`web/src/integrations/convex/query.ts`
 
-Remove both `retry();` reads from the route argument functions. Pass `retry` only to `detailQ` and `relationsQ` as the third argument. Keep `selectedError()` and the button's increment. The skipped query must not make a request. If formatting increases the file size, move both query declarations into `web/src/lib/atlas-queries.ts` as a small typed Solid helper that receives the selected accessor and the retry accessor. Prefer that extraction over compressing markup.
+```diff
+@@ line 5 @@
+ } from "@resonant-projects/convex-solidjs";
+ import type { FunctionReturnType } from "convex/server";
+-import { type Accessor, createEffect, createMemo } from "solid-js";
++import {
++  type Accessor,
++  createEffect,
++  createMemo,
++  createSignal,
++  flush,
++} from "solid-js";
+ import { toError } from "./errors";
+ import type { QueryStatus } from "./status";
+@@ line 24 @@
+   query: Query,
+   ...args: QueryArgsInput<Query>
+-): QueryStatus<FunctionReturnType<Query>> {
++): QueryStatus<FunctionReturnType<Query>> & { retry: () => void } {
++  const [paused, setPaused] = createSignal(false);
++  const input = () => {
++    if (paused()) return "skip" as const;
++    const value: unknown = args[0];
++    return typeof value === "function" ? value() : (value ?? {});
++  };
+   // Options occupy the third slot even when the query takes no arguments.
+-  const input = args.length ? args : ([{}] as QueryArgsInput<Query>);
+-  const result = subscribe(query, ...input, { initialQuery: true });
++  const result = subscribe(
++    query,
++    ...([input] as unknown as QueryArgsInput<Query>),
++    { initialQuery: true },
++  );
+   createEffect(result.error, (error) => {
+     if (error)
+@@ line 41 @@
+     isLoading: () => result.isSkipped() || result.isLoading(),
+     isError: result.isError,
++    // Equal args never resubscribe, so drop the subscription before asking again.
++    retry: () => {
++      flush(() => setPaused(true));
++      setPaused(false);
++    },
+   };
+ }
+```
 
-**Verify.** `(cd web && APP_ENV=test vp test --environment node src/integrations/convex/query.test.ts src/lib/query-args.test.ts)`. `vp run typecheck:web` exits 0. `wc -c web/src/routes/zodiac-3d.tsx` is at most 25,027. `rg -n 'retry\(\);' web/src/routes/zodiac-3d.tsx` finds no stale reads.
+The flush matters. Without it Solid sees only the final value, and the adapter keeps the failed subscription.
+
+### 3. Use it in the atlas
+
+`web/src/routes/zodiac-3d.tsx`
+
+```diff
+@@ line 148 @@
+   const [unavailable, setUnavailable] = createSignal(false);
+   const [ready, setReady] = createSignal(false);
+-  const [retry, setRetry] = createSignal(0);
+   const detailQ = createQueryWithStatus(api.graph.getConceptDetail, () => {
+-    retry();
+     const node = selected();
+     return node?.kind === "concept"
+@@ line 157 @@
+   });
+   const relationsQ = createQueryWithStatus(api.dashboard.itemRelations, () => {
+-    retry();
+     const node = selected();
+     return node && node.kind !== "concept" && node.kind !== "domain"
+@@ line 607 @@
+                               type="button"
+                               class="atlas-text-button"
+-                              onClick={() => setRetry((value) => value + 1)}
++                              onClick={() => {
++                                detailQ.retry();
++                                relationsQ.retry();
++                              }}
+                             >
+                               Retry
+```
+
+A query that is skipped by its own arguments stays skipped, so calling both is safe.
+
+**Verify.** The focused command and `vp run typecheck:web` pass. `wc -c web/src/routes/zodiac-3d.tsx` prints at most 25,027.
 
 ## Test plan
 
-Add same-ID failure then success, equal arguments with no explicit refresh, a skipped query paired with an active query, selection change during a pending retry, late callbacks and disposal. Assert error clears on retry, loading becomes true, success replaces it, only the active listener is replaced and disposal unsubscribes once. Keep the existing missing-function and argument equality tests.
+The first test fails a subscription and its one-shot request, calls `retry`, and expects one unsubscribe, a second subscription with the same arguments, a cleared error, the loading state and then the new data. The second test checks that a skipped query does not subscribe. The whole web suite was run on the planned change and passed.
 
 ## Done criteria
 
-- [ ] An explicit refresh replaces the failed subscription once. Ordinary equivalent arguments retain their subscription, and stale callbacks cannot overwrite the new result.
+- [ ] Retry sends one new request for the failed query.
+- [ ] Equal arguments without a retry still keep their subscription. The existing tests for that pass unchanged.
+- [ ] `rg -n 'setRetry' web/src/routes/zodiac-3d.tsx` finds nothing.
 - [ ] Rerun all focused suites after the fix. They pass, and the typecheck, format, lint and `APP_ENV=test vp run verify` commands exit 0. Record actual counts and failures.
 - [ ] `git status --short` shows no unrelated edits. Check the staged candidate with `node scripts/check-file-tokens.mjs` and `git diff --cached --check` before any commit. Both exit 0.
-- [ ] Update the 030 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review for implementation unless explicitly assigned to the dispatcher. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
+- [ ] Update the 030 status row in `plans/README.md` unless the dispatcher maintains it. Mark a blocker with its reason. Complete the required frozen-candidate `codex-first` review (the maintainer's review skill, in `~/.agents/skills/codex-first`) unless it is assigned to the dispatcher. If the skill is not on your machine, report the review as pending. Do not mark work done with an unavailable, stale or incomplete review or a P0/P1 blocker.
 
 ## STOP conditions
 
 Stop for conflicting drift, an unmet dependency, an out-of-scope change or a check that fails again after one reasonable correction. Report the command and the failure. No real provider calls, secret retrieval, production writes or Convex CLI `run`, `dev`, `codegen` or `deploy` commands belong in this plan.
 
-Stop if explicit refresh alters ordinary equal-argument subscriptions, if the client reuses the failed listener despite unsubscribe, or if the implementation would require a server argument change. Do not remove memo equality to force a notification.
+Stop if a new adapter version offers its own retry. Then use that and report the change.
 
 ## Maintenance notes
 
-A user-requested refresh and an argument change are separate reasons to run the same subscription lifecycle. Keep the version checks on both the listener and the one-shot fallback.
+`retry` is now available on every status query. Other error states in the app can use it when they get a button, but do not add buttons in this plan.
