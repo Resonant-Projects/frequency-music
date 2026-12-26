@@ -34,6 +34,8 @@ export const failureStatusZ = z.enum([
   "needsReview",
 ]);
 export const failureStatusValidator = zodToConvex(failureStatusZ);
+export const openFailureStatusZ = failureStatusZ.exclude(["resolved"]);
+export const openFailureStatusValidator = zodToConvex(openFailureStatusZ);
 export const diagnosisZ = z.object({
   diagnosis: z.string().min(1).max(4000),
   recover: z.boolean(),
