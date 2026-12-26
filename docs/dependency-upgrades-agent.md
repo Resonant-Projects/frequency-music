@@ -1,5 +1,7 @@
 # Agent dependency upgrade research
 
+> 2026-12-26: The agent has not used Deep Agents or `braces` since this date. The text below records the state of October 2026.
+
 Research date: 2026-10-11. This records the `agent/package.json` baseline after PR #123 and the npm `latest` dist-tags observed during this upgrade. Release candidates, development builds, and alpha tags are excluded. Registry metadata and release notes are primary sources. Verification results belong in the implementation handoff; this document does not claim that production inference or deployment ran.
 
 ## Version inventory

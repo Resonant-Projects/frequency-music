@@ -40,7 +40,7 @@
       "pinDigests": true
     },
     {
-      "description": "Keep the single LangSmith version below 0.10 while DeepAgents 1.14 requires its real >=0.7.1 <0.10.0 peer range.",
+      "description": "Keep the single LangSmith version below 0.10. LangSmith, Core, LangChain, the CLI and the LangGraph SDK must move together, because CLI 1.5.1 needs LangSmith ^0.9.",
       "matchFileNames": ["package.json", "agent/package.json"],
       "matchPackageNames": ["langsmith"],
       "allowedVersions": ">=0.7.1 <0.10.0"
@@ -52,25 +52,25 @@
       "allowedVersions": ">=5.5.4 <6"
     },
     {
-      "description": "Keep Core compatible with the single LangSmith 0.9 SDK required by DeepAgents; Core 1.2.18+ requires LangSmith >=0.11.",
+      "description": "Keep Core compatible with the single LangSmith ^0.9 SDK that CLI 1.5.1 needs, and move them together; Core 1.2.18+ requires LangSmith >=0.11.",
       "matchFileNames": ["agent/package.json"],
       "matchPackageNames": ["@langchain/core"],
       "allowedVersions": ">=1.2.14 <1.2.18"
     },
     {
-      "description": "Keep LangChain compatible with the single LangSmith 0.9 SDK required by DeepAgents; newer releases require LangSmith >=0.11.",
+      "description": "Keep LangChain compatible with the single LangSmith ^0.9 SDK that CLI 1.5.1 needs, and move them together; newer releases require LangSmith >=0.11.",
       "matchFileNames": ["agent/package.json"],
       "matchPackageNames": ["langchain"],
       "allowedVersions": ">=1.5.10 <=1.5.12"
     },
     {
-      "description": "Keep the CLI on its real LangSmith ^0.9 range while DeepAgents requires <0.10; CLI 1.5.2+ requires ^0.10.5.",
+      "description": "Keep the CLI on its real LangSmith ^0.9 range until LangSmith, Core, LangChain and the LangGraph SDK move with it; CLI 1.5.2+ requires ^0.10.5.",
       "matchFileNames": ["agent/package.json"],
       "matchPackageNames": ["@langchain/langgraph-cli"],
       "allowedVersions": ">=1.5.0 <1.5.2"
     },
     {
-      "description": "Keep the LangGraph SDK on its real Core ^1.1.48 peer while DeepAgents holds Core below 1.2.18; SDK 1.12.9 requires Core ^1.2.18 and 1.12.10+ requires ^1.3.2.",
+      "description": "Keep the LangGraph SDK on its real Core ^1.1.48 peer while the LangSmith ^0.9 need of CLI 1.5.1 holds Core below 1.2.18; SDK 1.12.9 requires Core ^1.2.18 and 1.12.10+ requires ^1.3.2.",
       "matchFileNames": ["agent/package.json"],
       "matchPackageNames": ["@langchain/langgraph-sdk"],
       "allowedVersions": ">=1.12.7 <1.12.9"

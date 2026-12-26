@@ -1,5 +1,7 @@
 # Remaining dependency upgrades after PR #123
 
+> 2026-12-26: The agent has not used Deep Agents or `braces` since this date. The text below records the state of October 2026.
+
 Completed against the merged `main` baseline `662f45e` on 2026-10-11. The four independent packages were inventoried with `bun outdated`; root/media upgrades and web/agent lanes proceeded concurrently. Coupled providers, LangChain packages, Vite Plus aliases, and Three.js types were upgraded together. Registry `latest` tags were used, excluding prereleases. No production deployment or paid inference ran.
 
 ## Research and migrations
