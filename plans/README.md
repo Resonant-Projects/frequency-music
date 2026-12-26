@@ -109,7 +109,7 @@ Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for
 
 Keith approved the simple forms on 2026-12-26.
 
-- **031** sends a Weekly Turn in several requests. If a request fails, the unfinished page goes to Notion's trash and the person presses Publish again. No recovery state is stored.
+- **031** sends a Weekly Turn in several requests. If a request fails, the unfinished page goes to Notion's trash and the person presses Publish again. No recovery state is stored. The plan file still describes the older design: the new text arrives with the pull request, so do not execute the old one.
 - **032** adds one index and merges the rows as it reads them. It stores no rank and needs no data migration.
 
 ### Scope decisions
