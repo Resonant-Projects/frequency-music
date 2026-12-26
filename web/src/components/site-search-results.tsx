@@ -1,11 +1,20 @@
-import { Link } from "@tanstack/solid-router";
+import { Link, useNavigate } from "@tanstack/solid-router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
-import { createQueryWithStatus } from "../integrations/convex";
-import { buildAtlas } from "../lib/knowledge-atlas";
+import { createQueryWithStatus, useConvexClient } from "../integrations/convex";
 import { essayLibrary } from "../lib/essays";
+import type { AtlasNode } from "../lib/knowledge-atlas";
+import {
+  activateSource,
+  createSearchLists,
+  matchCompositions,
+  matchNodes,
+  type ResearchTitles,
+} from "../lib/search-titles";
 import { useSpaceNavigation } from "../lib/space-navigation";
 import type { SearchPage } from "./site-search";
+
+const authBypass = import.meta.env.VITE_AUTH_BYPASS === "1";
 
 export default function SiteSearchResults(props: {
   query: string;
@@ -15,6 +24,8 @@ export default function SiteSearchResults(props: {
   onHighlight: (id: string | undefined) => void;
 }) {
   const navigation = useSpaceNavigation();
+  const navigate = useNavigate();
+  const convex = useConvexClient();
   const [term, setTerm] = createSignal("");
   const query = () => props.query.trim().toLowerCase();
   createEffect(query, (next) => {
@@ -28,12 +39,7 @@ export default function SiteSearchResults(props: {
       ? { query: debounced, limit: 20 }
       : "skip";
   });
-  const pipeline = createQueryWithStatus(api.dashboard.pipelineItems, () =>
-    active() ? {} : "skip",
-  );
-  const compositions = createQueryWithStatus(api.compositions.list, () =>
-    active() ? { limit: 100 } : "skip",
-  );
+  const lists = createSearchLists(authBypass, active);
   const matches = (title: string) => title.toLowerCase().includes(query());
   const pages = createMemo(() =>
     props.pages.filter((page) => matches(page.label)),
@@ -45,34 +51,66 @@ export default function SiteSearchResults(props: {
   );
   const research = createMemo(() =>
     active()
-      ? buildAtlas(
-          term() === query() ? (concepts.data() ?? []) : [],
-          [],
-          pipeline.data(),
+      ? matchNodes(
+          lists.nodes(term() === query() ? (concepts.data() ?? []) : []),
+          query(),
         )
-          .nodes.filter(
-            (node) => node.kind === "concept" || matches(node.title),
-          )
-          .sort((a, b) => Number(matches(b.title)) - Number(matches(a.title)))
-          .slice(0, 40)
       : [],
   );
   const works = createMemo(() =>
-    active()
-      ? (compositions.data() ?? [])
-          .filter((item) => matches(item.title))
-          .slice(0, 12)
-      : [],
+    active() ? matchCompositions(lists.compositions.data() ?? [], query()) : [],
   );
   const loading = () =>
     active() &&
     (term() !== query() ||
       concepts.isLoading() ||
-      pipeline.isLoading() ||
-      compositions.isLoading());
+      lists.research.isLoading() ||
+      lists.compositions.isLoading());
   const failed = () =>
     active() &&
-    (concepts.isError() || pipeline.isError() || compositions.isError());
+    (concepts.isError() ||
+      lists.research.isError() ||
+      lists.compositions.isError());
+  const [sourceLookup, setSourceLookup] = createSignal<
+    "opening" | "unavailable" | "failed"
+  >();
+  let pendingSource: { id: string } | undefined;
+  // Editing the query or closing the palette abandons a pending lookup.
+  createEffect(query, () => () => {
+    pendingSource = undefined;
+    setSourceLookup(undefined);
+  });
+  async function openSource(node: AtlasNode, titles: ResearchTitles) {
+    // A held Enter key repeats the click.
+    if (pendingSource?.id === node.id) return;
+    const current = { id: node.id };
+    pendingSource = current;
+    setSourceLookup("opening");
+    const outcome = await activateSource(node, titles, {
+      readPlacement: (id) =>
+        convex.query(api.searchTitles.sourcePlacement, { id }),
+      isCurrent: () => pendingSource === current,
+      select: navigation.select,
+      close: props.onSelect,
+      navigate: () => void navigate({ to: "/" }),
+    });
+    if (outcome === "stale" || outcome === "opened") return;
+    pendingSource = undefined;
+    setSourceLookup(outcome);
+  }
+  function openNode(event: MouseEvent, node: AtlasNode) {
+    const titles = lists.titles();
+    const opensHere =
+      event.button === 0 &&
+      !(event.metaKey || event.altKey || event.ctrlKey || event.shiftKey);
+    if (node.kind === "source" && titles && opensHere) {
+      event.preventDefault();
+      void openSource(node, titles);
+      return;
+    }
+    navigation.select(node);
+    props.onSelect();
+  }
   const optionId = (key: string) => `search-result-${encodeURIComponent(key)}`;
   const optionProps = (key: string) => {
     const id = optionId(key);
@@ -135,10 +173,7 @@ export default function SiteSearchResults(props: {
                 <Link
                   {...optionProps(`node:${node.id}`)}
                   to="/"
-                  onClick={() => {
-                    navigation.select(node);
-                    props.onSelect();
-                  }}
+                  onClick={(event) => openNode(event, node)}
                 >
                   <span>{node.title}</span>
                   <small>{node.kind}</small>
@@ -195,12 +230,21 @@ export default function SiteSearchResults(props: {
             ? "No matches. Try a different name or title."
             : !active()
               ? "Type at least two characters to search research and essays."
-              : ""}
+              : sourceLookup() === "opening"
+                ? "Opening source…"
+                : ""}
       </p>
       <p class="site-search-message" role="alert">
         {failed()
           ? "Some research could not load. Pages and essays are still available."
           : ""}
+      </p>
+      <p class="site-search-message" role="alert">
+        {sourceLookup() === "failed"
+          ? "That source could not open. Select it again to retry."
+          : sourceLookup() === "unavailable"
+            ? "That source is no longer available."
+            : ""}
       </p>
       <Show when={active()}>
         <p class="site-search-scope">

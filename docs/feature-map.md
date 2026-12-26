@@ -69,7 +69,7 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 
 ## Coverage and limits
 
-The index covers 47 feature rows, 28 web routes, 41 schema tables, 47 public Convex modules / 249 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
+The index covers 47 feature rows, 28 web routes, 41 schema tables, 48 public Convex modules / 252 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
 
 A throwaway local Docker Convex supplies real persistence for L1–L4 with independent table reads, synthetic identity and owned teardown. [G05's environment issue][i190] is closed by [the local workflow PR][plocal]. The default hosted-auth E2E suite remains unrun. Hosted Clerk/JWTs, generators, automatic capture/extraction, media, signers and unexercised controls remain unproved. Local saves do not complete those broader feature rows.
 
