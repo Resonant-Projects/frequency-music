@@ -104,23 +104,21 @@ export async function planSourceText(
 /**
  * Patch a Source's text and the caller's other fields in one write, advance
  * its version monotonically and schedule passage indexing when the body
- * changed or was cleared.
+ * changed or was cleared. Only sourceDisposition.ts calls it, so new text and
+ * the status it leads to always land together.
  */
 export async function patchSourceText(
   ctx: MutationCtx,
   source: Doc<"sources">,
   write: SourceTextWrite,
-  other:
-    | Partial<Doc<"sources">>
-    | ((plan: SourceTextPlan) => Partial<Doc<"sources">>) = {},
-  now = Date.now(),
+  other: (plan: SourceTextPlan, version: number) => Partial<Doc<"sources">>,
 ): Promise<SourceTextPlan> {
   const plan = await planSourceText(source, write);
-  const extra = typeof other === "function" ? other(plan) : other;
+  const version = advanceSourceVersion(source.updatedAt);
   await ctx.db.patch("sources", source._id, {
-    ...extra,
+    ...other(plan, version),
     ...plan.fields,
-    updatedAt: advanceSourceVersion(source.updatedAt, now),
+    updatedAt: version,
   });
   if (plan.changed) await schedulePassageIndex(ctx, source._id);
   return plan;

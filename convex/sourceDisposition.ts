@@ -1,5 +1,6 @@
 // The one place that changes a Source Disposition: the status, the block that
-// explains it and the Extraction hold that a decision ends. Callers keep their
+// explains it and the Extraction hold that a decision ends. setDisposition
+// records a decision, advanceDisposition a pipeline step. Callers keep their
 // own auth and freshness checks. sourceTextStore owns the text and never
 // imports this module.
 import { literals } from "convex-helpers/validators";
@@ -14,6 +15,11 @@ import {
 } from "./operationFailures";
 import { advanceSourceVersion } from "./shared/sourceRecovery";
 import { SETTABLE_SOURCE_STATUSES } from "./shared/statuses";
+import {
+  patchSourceText,
+  type SourceTextPlan,
+  type SourceTextWrite,
+} from "./sourceTextStore";
 import { computeCanonicalDedupeKey } from "./sourceUtils";
 
 type Source = Doc<"sources">;
@@ -40,17 +46,24 @@ type OwnedField =
   | "_id"
   | "_creationTime";
 
+/** Other fields to write in the same version, which it receives. */
+type Alongside = (version: number) => Partial<Omit<Source, OwnedField>>;
+
 type Decision = {
   to: Exclude<Source["status"], "extracting">;
   /** The reason and details change together. Without one, the old block goes. */
   block?: SourceBlock | "keep";
-  /** Other fields to write in the same version, which it receives. */
-  alongside?: (version: number) => Partial<Omit<Source, OwnedField>>;
+  alongside?: Alongside;
   /** Only the Admin status form may take a Source out of the archive. */
   asAdmin?: true;
   /** The live Source that keeps the Dedupe Key when a migration archives this one. */
   survivor?: { winnerId: Id<"sources">; winnerUpdatedAt: number };
 };
+
+const blockFields = (block?: SourceBlock) => ({
+  blockedReason: block?.reason,
+  blockedDetails: block?.details,
+});
 
 /**
  * Records where a person or a rule decided a Source stands, and ends its
@@ -72,12 +85,7 @@ export async function setDisposition(
     await ctx.db.patch("sources", one._id, {
       ...decision.alongside?.(version),
       status: decision.to,
-      ...(decision.block === "keep"
-        ? {}
-        : {
-            blockedReason: decision.block?.reason,
-            blockedDetails: decision.block?.details,
-          }),
+      ...(decision.block === "keep" ? {} : blockFields(decision.block)),
       activeExtractionAttemptId: undefined,
       lastExtractionAttemptId: attemptId,
       updatedAt: version,
@@ -148,4 +156,44 @@ async function settleEndedWork(
     if (to === "archived")
       await settleCaptureFailures(ctx, { dedupeKey, capturedAt });
   }
+}
+
+type Step = { alongside?: Alongside } & (
+  | { to: "text_ready"; text: SourceTextWrite; block?: never }
+  | { to: "ingested"; block?: SourceBlock; clearText?: true }
+  | { to: "review_needed"; block: SourceBlock }
+);
+
+/**
+ * Moves a Source along the pipeline when text or a capture result lands. Text,
+ * disposition and the other fields land as one version, and new text clears
+ * every block. The Extraction hold and open failures stay as they are.
+ *
+ * Returns whether the disposition moved. An archived Source is left untouched.
+ * Text that repeats the stored body, or that a stored article shadows, is
+ * saved with its other fields but moves nothing.
+ */
+export async function advanceDisposition(
+  ctx: MutationCtx,
+  source: Source,
+  step: Step,
+): Promise<boolean> {
+  if (source.status === "archived") return false;
+  const write: SourceTextWrite =
+    step.to === "text_ready"
+      ? step.text
+      : step.to === "ingested" && step.clearText
+        ? { clearText: true }
+        : {};
+  const moves = (plan: SourceTextPlan) =>
+    step.to !== "text_ready" ||
+    (plan.suppliesBody &&
+      (plan.changed ||
+        write.exclusive === true ||
+        source.status === "ingested"));
+  const plan = await patchSourceText(ctx, source, write, (landed, version) => ({
+    ...step.alongside?.(version),
+    ...(moves(landed) ? { status: step.to, ...blockFields(step.block) } : {}),
+  }));
+  return moves(plan);
 }
