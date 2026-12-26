@@ -2,7 +2,7 @@
 
 ## What's wired
 
-- **Agent runtime** (`agent/`): LangGraph dev server boots from `agent/src/agents/weekly-brief/index.ts` and traces automatically when `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` are set in `agent/.env`. Default project: `resonant-projects-agent-dev`.
+- **Agent runtime** (`agent/`): LangGraph dev server boots from `agent/langgraph.json` and traces automatically when `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` are set in `agent/.env`. Default project: `resonant-projects-agent-dev`.
 - **Convex extraction**: `convex/extract.ts` wraps `generateText` in `tracedGenerate("extract_v2", ...)` from `convex/tracing.ts`. Traces emit when `LANGSMITH_TRACING=true` on the Convex deployment. Default project: `resonant-projects-prod`.
 - **Convex hypothesis generation**: `convex/hypotheses.ts` `generateFromExtraction` delegates its AI call to `internal.hypothesesInternal.generateHypothesisText` (a `"use node"` internal action) wrapping `tracedGenerate("hypothesis_v1", ...)`.
 - **Convex recipe generation**: `convex/recipes.ts` `generateFromHypothesis` delegates to `internal.recipesInternal.generateRecipeText` wrapping `tracedGenerate("recipe_v1", ...)`.

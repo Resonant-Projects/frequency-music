@@ -12,8 +12,8 @@ vi.mock("../src/graphs/source-scout/index.js", () => ({ graph: {} }));
 vi.mock("../src/graphs/failure-investigation/index.js", () => ({
   graph: { stream: mocks.stream },
 }));
-vi.mock("../src/agents/weekly-brief/index.js", () => ({
-  agent: { stream: mocks.stream },
+vi.mock("../src/graphs/weekend-pick/index.js", () => ({
+  graph: { stream: mocks.stream },
 }));
 vi.mock("../scripts/smoke-research-pipeline.js", () => ({
   loadRootEnvLocalForResearchSmoke: vi.fn(),
