@@ -44,7 +44,10 @@ import {
   extractionContent,
   extractionInputHash,
 } from "./shared/extractionPrompt";
-import { unextractableTextReason } from "./shared/sourceText";
+import {
+  unextractableSourceReason,
+  unextractableTextReason,
+} from "./shared/sourceText";
 import { isMissingTextBlock } from "./shared/statuses";
 import { awaitsPdfText, queuePdfCapture } from "./pdfCapture";
 import {
@@ -144,6 +147,9 @@ export const operatorExtractionPage = query({
     const page = await Promise.all(
       result.page.map(async (source) => {
         const text = source.rawText || source.transcript || "";
+        const unextractable = text
+          ? unextractableSourceReason(source)
+          : "no text";
         return {
           sourceId: source._id,
           title: source.title,
@@ -151,12 +157,7 @@ export const operatorExtractionPage = query({
           type: source.type,
           ...(text ? { inputHash: await extractionInputHash(text) } : {}),
           content: extractionContent(text),
-          ...(text
-            ? (() => {
-                const reason = unextractableTextReason(text);
-                return reason ? { unextractable: reason } : {};
-              })()
-            : { unextractable: "no text" }),
+          ...(unextractable ? { unextractable } : {}),
         };
       }),
     );
