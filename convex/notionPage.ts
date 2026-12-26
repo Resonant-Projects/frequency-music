@@ -103,7 +103,7 @@ export async function createNotionPage(
   } catch (error) {
     console.error("Notion did not confirm a new page", error);
     throw publishError(
-      `Notion did not confirm the new page. If "${title}" is in the Notion database, delete it before you publish again.`,
+      `Notion did not confirm the new page. If the Notion database has a page "${title}" that was created just now, delete it before you publish again. Keep older pages with the same title.`,
     );
   }
   try {

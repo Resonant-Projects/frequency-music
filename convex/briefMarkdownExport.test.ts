@@ -355,6 +355,7 @@ describe("a Turn that does not arrive completely", () => {
     const failed = await failedPublish({ pages: answer });
     expect(failed.requests).toEqual(["POST pages"]);
     expect(failed.message).toContain("Weekly Brief — 2026-12-21");
+    expect(failed.message).toContain("Keep older pages");
   });
 
   test("can publish again after a failure", async () => {

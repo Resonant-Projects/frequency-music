@@ -2,7 +2,7 @@
 
 > **Executor instructions.** Read this plan before editing. Run each check in order. An expected regression failure is a checkpoint, not a passing final gate. Stop on unexpected results as specified below. You may fix a lint, format or type error in code this plan adds without asking. Update only your row in `plans/README.md` unless the dispatcher owns the index.
 >
-> **Drift check.** Run `git diff --stat 145e46e4..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/ingest.ts convex/briefMarkdownExport.test.ts web/src/routes/weekly-brief-detail.tsx docs/notion-setup.md docs/feature-map/synthesis.md` and `git status --short` first. Compare changed files with the excerpts by symbol. Allow unrelated ledger updates, not conflicting behavior or someone else's local edits.
+> **Drift check.** Run `git diff --stat 145e46e4..HEAD -- convex/weeklyBriefs.ts convex/weeklyNotion.ts convex/ingest.ts convex/briefMarkdownExport.test.ts web/src/routes/weekly-brief-detail.tsx docs/notion-setup.md docs/feature-map/synthesis.md` and `git status --short` first. Compare changed files with the excerpts by symbol.
 
 ## Status
 
@@ -56,7 +56,7 @@ Only modify the files below and your status row in `plans/README.md`. Keep new f
 - `web/src/routes/weekly-brief-detail.tsx` (baselined): one line.
 - `docs/notion-setup.md` and `docs/feature-map/synthesis.md`: the text in step 3.
 
-**Replaced assertions.** Three existing tests assert the refusal that this plan removes: "sends 100 blocks and refuses 101", "counts UTF-8 bytes, not characters" and "sends exactly 500,000 bytes and counts the page properties". Step 1 replaces only their `expectRefusal(...)` lines, which the maintainer approves before the push. Change no other assertion.
+**Replaced assertions.** Three existing tests assert the refusal that this plan removes: "sends 100 blocks and refuses 101", "counts UTF-8 bytes, not characters" and "sends exactly 500,000 bytes and counts the page properties". Step 1 replaces only their `expectRefusal(...)` lines, which the maintainer approved on 2026-12-26. Change no other assertion.
 
 ### Out of scope
 
@@ -236,6 +236,7 @@ Use the assigned branch or `advisor/031-publish-complete-weekly-turns`. One logi
 +    const failed = await failedPublish({ pages: answer });
 +    expect(failed.requests).toEqual(["POST pages"]);
 +    expect(failed.message).toContain("Weekly Brief — 2026-12-21");
++    expect(failed.message).toContain("Keep older pages");
 +  });
 +
 +  test("can publish again after a failure", async () => {
@@ -362,7 +363,7 @@ export async function createNotionPage(
   } catch (error) {
     console.error("Notion did not confirm a new page", error);
     throw publishError(
-      `Notion did not confirm the new page. If "${title}" is in the Notion database, delete it before you publish again.`,
+      `Notion did not confirm the new page. If the Notion database has a page "${title}" that was created just now, delete it before you publish again. Keep older pages with the same title.`,
     );
   }
   try {
@@ -490,4 +491,4 @@ Stop for conflicting drift, an unmet dependency, an out-of-scope change, another
 
 ## Maintenance notes
 
-Two cases still need a person. If the server stops in the middle of a publish, the unfinished page stays in Notion. Two simultaneous presses can make two pages, as today. This makes the saved-progress ideas in issues #315 and #331 unnecessary.
+Two cases still need a person. If the server stops in the middle of a publish, the unfinished page stays in Notion. Two simultaneous presses can make two pages, as today.
