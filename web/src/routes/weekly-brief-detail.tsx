@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCellClass, linkCardClass } from "../components/entity-card";
 import { RecommendedActionCard } from "../components/recommended-action-card";
+import { WeekendPick } from "../components/weekend-pick";
 import {
   badgeRowClass,
   DateTime,
@@ -779,6 +780,8 @@ export function WeeklyBriefDetailPage() {
               status={notice()}
               error={noticeError()}
             />
+
+            <WeekendPick briefId={b()._id} />
 
             <Show when={campaign()}>
               {(row) => (

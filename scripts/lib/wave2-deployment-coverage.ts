@@ -230,6 +230,21 @@ export const COVERAGE_GROUPS: readonly CoverageGroup[] = Object.freeze([
     crons: [],
     components: [],
   },
+  {
+    id: "weekend-pick-054",
+    description:
+      "Weekend Pick storage, agent tools and its card on the Weekly Turn page (plans 054 and 056; undeployed)",
+    functions: fn(
+      "weekendPicks",
+      "loadForAgent",
+      "savePick",
+      "forBrief",
+      "answer",
+    ),
+    httpRoutes: agentToolRoutes("getWeekendPickContext", "saveWeekendPick"),
+    crons: [],
+    components: [],
+  },
 ]);
 
 const API_REFERENCE = /\bapi\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\b/g;
