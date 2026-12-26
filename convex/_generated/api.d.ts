@@ -80,6 +80,7 @@ import type * as recipes from "../recipes.js";
 import type * as recipesInternal from "../recipesInternal.js";
 import type * as renders from "../renders.js";
 import type * as scoutRecapture from "../scoutRecapture.js";
+import type * as searchTitles from "../searchTitles.js";
 import type * as settings from "../settings.js";
 import type * as strandedFailures from "../strandedFailures.js";
 import type * as studioComparisons from "../studioComparisons.js";
@@ -199,6 +200,7 @@ declare const fullApi: ApiFromModules<{
   recipesInternal: typeof recipesInternal;
   renders: typeof renders;
   scoutRecapture: typeof scoutRecapture;
+  searchTitles: typeof searchTitles;
   settings: typeof settings;
   strandedFailures: typeof strandedFailures;
   studioComparisons: typeof studioComparisons;

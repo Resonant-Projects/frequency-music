@@ -184,6 +184,20 @@ export const COVERAGE_GROUPS: readonly CoverageGroup[] = Object.freeze([
     components: [],
   },
   {
+    id: "search-titles-035",
+    description:
+      "Title lists and Source placement for site search (plan 035; undeployed)",
+    functions: fn(
+      "searchTitles",
+      "research",
+      "compositions",
+      "sourcePlacement",
+    ),
+    httpRoutes: [],
+    crons: [],
+    components: [],
+  },
+  {
     // Undeployed candidate: reported missing until its own release ships.
     // The sources.pdfStorageId field and index ship in the same schema push.
     id: "pdf-capture",

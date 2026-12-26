@@ -254,6 +254,7 @@ describe("wave 2 deployment coverage", () => {
       "studio-comparison",
       "zodiac-domain-sectors",
       "atlas-mentions",
+      "search-titles-035",
       "pdf-capture",
       "role-gated-writes-018",
     ]);
@@ -314,6 +315,14 @@ describe("wave 2 deployment coverage", () => {
     expect(
       report.groups.find((group) => group.id === "atlas-mentions")?.missing,
     ).toEqual(atlasMentions);
+    const searchTitleCalls = [
+      "searchTitles:compositions",
+      "searchTitles:research",
+      "searchTitles:sourcePlacement",
+    ];
+    expect(report.webCalls.missing).toEqual(
+      expect.arrayContaining(searchTitleCalls),
+    );
     const viewerCalls = ["users:viewer"];
     expect(report.webCalls.missing).toEqual(
       expect.arrayContaining(viewerCalls),
@@ -323,6 +332,7 @@ describe("wave 2 deployment coverage", () => {
       ...pdfCalls,
       ...domainSectorCalls,
       ...atlasMentions,
+      ...searchTitleCalls,
       ...viewerCalls,
     ]);
     expect(
