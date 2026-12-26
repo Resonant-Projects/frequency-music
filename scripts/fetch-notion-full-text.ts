@@ -26,4 +26,5 @@ if (args.includes("--dry-run")) {
   console.log(
     `\n✅ Updated: ${summary.updated}  ⏭ Skipped: ${summary.skipped}  ❌ Errors: ${summary.failed}`,
   );
+  if (summary.failed > 0) process.exitCode = 1;
 }

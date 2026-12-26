@@ -5,6 +5,7 @@
 import type { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { unextractableTextReason } from "../../convex/shared/sourceText";
 import type { SourceStatus } from "../../convex/shared/statuses";
 import {
   computeCanonicalDedupeKey,
@@ -69,6 +70,15 @@ interface SourceRow {
   canonicalUrl?: string;
   rawText?: string;
   title?: string;
+  updatedAt: number;
+  metadata?: {
+    sourceRecovery?: { providedAt?: number };
+  };
+}
+
+/** A person supplied this text; never replace it with a download. */
+function hasSuppliedText({ metadata }: Pick<SourceRow, "metadata">): boolean {
+  return metadata?.sourceRecovery?.providedAt !== undefined;
 }
 
 const sleep = (milliseconds: number) =>
@@ -207,7 +217,12 @@ export function createSourceIngestor(
         const textLength = (source.rawText ?? "").length;
         const hasUrl = source.canonicalUrl?.startsWith("http") ?? false;
         const typeMatches = types === undefined || types.includes(source.type);
-        return typeMatches && hasUrl && textLength < minLength;
+        return (
+          typeMatches &&
+          hasUrl &&
+          textLength < minLength &&
+          !hasSuppliedText(source)
+        );
       })
       .slice(0, limit);
 
@@ -217,13 +232,17 @@ export function createSourceIngestor(
       log(`📄 ${source.title?.slice(0, 60)} (${currentLength} chars)`);
       try {
         const result = await fetchText(source.canonicalUrl);
-        if (!result.ok || result.text.length <= currentLength) {
-          log(`  ⏭ no better text${result.ok ? "" : ` (${result.error})`}`);
+        const refused = result.ok
+          ? unextractableTextReason(result.text)
+          : result.error;
+        if (!result.ok || refused || result.text.length <= currentLength) {
+          log(`  ⏭ no better text${refused ? ` (${refused})` : ""}`);
           summary.skipped++;
         } else {
           await client.mutation(api.sources.updateText, {
             id: source._id,
             rawText: result.text.slice(0, TEXT_CAP),
+            expectedUpdatedAt: source.updatedAt,
             devBypassSecret,
           });
           log(`  ✓ updated: ${result.text.length} chars`);
@@ -254,4 +273,26 @@ export function createSourceIngestor(
   }
 
   return { alreadyIngested, ingest, refetchByStatus };
+}
+
+/**
+ * Reads the Source before the slow fetch, so a change made meanwhile is a
+ * conflict and not an overwrite. The returned save throws on unusable text.
+ */
+export async function textUpdater(client: MinimalClient, id: Id<"sources">) {
+  const devBypassSecret = getDevBypassSecret();
+  const source = await client.query(api.sources.get, { id, devBypassSecret });
+  if (!source) throw new Error(`Source ${id} not found`);
+  if (hasSuppliedText(source))
+    throw new Error(`Source ${id} holds text a person supplied`);
+  return async (text: string) => {
+    const refused = unextractableTextReason(text);
+    if (refused) throw new Error(refused);
+    await client.mutation(api.sources.updateText, {
+      id,
+      rawText: text,
+      expectedUpdatedAt: source.updatedAt,
+      devBypassSecret,
+    });
+  };
 }

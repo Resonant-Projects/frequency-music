@@ -34,4 +34,5 @@ if (args.includes("--dry-run")) {
   console.log(
     `Done: ${summary.updated} updated, ${summary.skipped} skipped, ${summary.failed} failed`,
   );
+  if (summary.failed > 0) process.exitCode = 1;
 }

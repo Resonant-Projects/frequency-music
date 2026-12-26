@@ -228,6 +228,7 @@ async function main() {
   console.log(`✅ Created: ${created}`);
   console.log(`⏭️ Skipped: ${skipped}`);
   console.log(`❌ Errors: ${errors}`);
+  if (errors > 0) process.exitCode = 1;
 }
 
 main().catch((error: unknown) => {

@@ -8,11 +8,10 @@
  *   Add --dry-run to print the selected operation without network/backend access.
  */
 import "varlock/auto-load";
-import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
+import { getConvexClient } from "./lib/convexClient";
 import { type FetchResult, fetchViaJina } from "./lib/fetchText";
-import { createSourceIngestor } from "./lib/ingest";
+import { createSourceIngestor, textUpdater } from "./lib/ingest";
 
 interface SmartResult {
   text: string;
@@ -153,6 +152,7 @@ async function main() {
     console.log(
       `\nDone: ${summary.updated} updated, ${summary.skipped} skipped, ${summary.failed} failed`,
     );
+    if (summary.failed > 0) process.exitCode = 1;
     return;
   }
 
@@ -163,19 +163,18 @@ async function main() {
     process.exit(1);
   }
 
+  const update = sourceId
+    ? await textUpdater(
+        getConvexClient({ useCurrentDeploymentDefault: true }),
+        sourceId as Id<"sources">,
+      )
+    : undefined;
   console.error(`Fetching: ${url}`);
   const result = await smartFetch(url);
   console.error(`Method: ${result.method}, Chars: ${result.chars}`);
 
-  if (sourceId && result.chars > 200) {
-    await getConvexClient({ useCurrentDeploymentDefault: true }).mutation(
-      api.sources.updateText,
-      {
-        id: sourceId as Id<"sources">,
-        rawText: result.text,
-        devBypassSecret: getDevBypassSecret(),
-      },
-    );
+  if (update) {
+    await update(result.text);
     console.error("✓ Updated in Convex");
   }
 
@@ -185,4 +184,7 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
