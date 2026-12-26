@@ -79,6 +79,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 | `voiceRatings` | M09 |
 | `audioRatings` | M07 |
 | `weeklyBriefs` | S08 |
+| `weekendPicks` | S08 |
 | `stats` | R09/R11 |
 | `editorialArtifacts` | S09 |
 | `parameterKinds` | R12 |
@@ -89,7 +90,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 
 ## Public backend APIs
 
-The [API declaration inventory](apis.md) maps all **49 public modules / 253 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
+The [API declaration inventory](apis.md) maps all **50 public modules / 255 query, mutation and action exports** to feature IDs. It is split out to respect the repository file-size limit. Internal support and external routes remain below.
 
 ## Public capabilities without a direct web call
 
