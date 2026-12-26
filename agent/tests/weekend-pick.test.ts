@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { buildWeekendPickGraph } from "../src/graphs/weekend-pick";
-import { checkPick } from "../src/graphs/weekend-pick/nodes";
+import { checkPick, pickOutputSchema } from "../src/graphs/weekend-pick/nodes";
 import {
   choosePickPrompt,
   shortlistPrompt,
@@ -95,7 +95,11 @@ function setup({
   const pickJudge = { invoke: vi.fn() };
   for (const answer of answers) {
     if (answer instanceof Error) pickJudge.invoke.mockRejectedValueOnce(answer);
-    else pickJudge.invoke.mockResolvedValueOnce(answer);
+    // The real judge parses each answer with this schema.
+    else
+      pickJudge.invoke.mockImplementationOnce(async () =>
+        pickOutputSchema.parse(answer),
+      );
   }
   const graph = buildWeekendPickGraph({ callTool, shortlistJudge, pickJudge });
   return {
@@ -231,6 +235,18 @@ describe("weekend pick graph", () => {
     ]);
   });
 
+  test("names wrong minutes in the second prompt and saves the corrected answer", async () => {
+    const corrected = choice(1, [2, 3]);
+    const s = setup({ answers: [{ ...corrected, minutes: 20 }, corrected] });
+    await s.run();
+    expect(s.prompt(1)).toContain(
+      "- minutes: the allowed values are 10, 30 and 90",
+    );
+    expect(s.calls("saveWeekendPick")).toEqual([
+      { agentRunId: "run-1", pick: corrected },
+    ]);
+  });
+
   test("ends normally after two refused choices", async () => {
     const s = setup({ answers: [choice(9), choice(9)] });
     const result = await s.run();
@@ -306,6 +322,16 @@ describe("checkPick", () => {
     ["a long text", { changeMd: "x".repeat(601) }, "changeMd: "],
     ["an empty text", { listenForMd: " " }, "listenForMd: "],
     ["no reason", { reasons: [] }, "reasons: "],
+    [
+      "other minutes",
+      { minutes: 20 },
+      "minutes: the allowed values are 10, 30 and 90",
+    ],
+    [
+      "another stance",
+      { reasons: [{ ...reason!, stance: "neutral" }] },
+      'reasons.0.stance: Invalid option: expected one of "supports"|"contradicts"',
+    ],
     [
       "a claim of another recipe",
       { reasons: [{ ...reason!, claimId: "claim-2-a" }] },

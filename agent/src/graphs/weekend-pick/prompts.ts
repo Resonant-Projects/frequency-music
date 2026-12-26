@@ -66,6 +66,8 @@ Give a complete, corrected answer.
 
 ${SHARED_RULES}
 
+Prefer a recipe whose claims really say something about its hypothesis, and do not use a claim that is only about a similar topic.
+
 Fill in these fields:
 - recipeId: the id of the chosen recipe.
 - minutes: 10, 30 or 90. Take the shortest time in which the experiment can be heard.

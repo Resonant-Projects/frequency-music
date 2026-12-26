@@ -1,9 +1,7 @@
 import { z } from "zod";
-import { evidenceStanceZ } from "../../../../convex/shared/correspondences.js";
 import { ANTHROPIC_MODELS } from "../../../../convex/shared/llmPolicy.js";
 import {
   type WeekendPickContext,
-  weekendPickMinutesZ,
   type WeekendPickPayload,
   weekendPickPayloadZ,
 } from "../../../../convex/shared/weekendPicks.js";
@@ -34,18 +32,19 @@ export const shortlistOutputSchema = z.object({
   recipeIds: z.array(z.string()),
 });
 
-// Plain ids and no length limits: checkPick turns a wrong answer into feedback
-// for the second try, where a stricter schema would only give a parse error.
+// Plain types without the allowed values and lengths: checkPick turns a wrong
+// answer into feedback for the second try, where a stricter schema would only
+// give a parse error.
 export const pickOutputSchema = z.object({
   recipeId: z.string(),
-  minutes: weekendPickMinutesZ,
+  minutes: z.number(),
   changeMd: z.string(),
   listenForMd: z.string(),
   reasons: z.array(
     z.object({
       claimId: z.string(),
       textMd: z.string(),
-      stance: evidenceStanceZ,
+      stance: z.string(),
     }),
   ),
   others: z.array(z.object({ recipeId: z.string(), whyNotMd: z.string() })),
@@ -179,8 +178,10 @@ export function checkPick(
   const otherIds = output.others.map((other) => other.recipeId);
   const parsed = weekendPickPayloadZ.safeParse(output);
 
-  const problems = (parsed.error?.issues ?? []).map(
-    ({ path, message }) => `${path.join(".")}: ${message}`,
+  const problems = (parsed.error?.issues ?? []).map(({ path, message }) =>
+    path[0] === "minutes"
+      ? "minutes: the allowed values are 10, 30 and 90"
+      : `${path.join(".")}: ${message}`,
   );
   if (!shortlistIds.has(recipeId))
     problems.push(`recipeId: recipe ${recipeId} is not on the shortlist`);
