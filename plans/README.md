@@ -10,7 +10,7 @@ and 5, a DONE row with a commit passed all gates and the independent review.
   used informally for a lint cleanup; the number is skipped.)
 - **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. 031 and 032 were rewritten on 2026-12-26 in a simpler form. All DONE.
 - **Wave 5 (2026-12-25)**, plans 037 through 052, audited at `94b30731`. It also rewrote 028, 029 and 030 and refreshed 035. All DONE. 053 covers what the pull request reviews found afterwards.
-- **Wave 6 (2026-12-26)** at `eea1feb7`, plans 054 through 056: the Weekend Pick.
+- **Wave 6 (2026-12-26)** at `eea1feb7`, plans 054 through 057: the Weekend Pick and its cleanup.
 
 Waves 1 to 3 are archived:
 [status ledger for 1 and 2](./archive/ledger-waves-1-2.md),
@@ -38,8 +38,9 @@ The `weekly-brief` agent wrote a second Weekly Turn that nothing stored. Keith c
 | [054](./054-store-weekend-picks.md) | Store one Weekend Pick for each Friday's Weekly Turn | P1 | M | LOW | none | DONE 2026-12-26 in `8601622d`, [#414](https://github.com/Resonant-Projects/frequency-music/pull/414), merged and deployed. Review also made a pick count as heard only after a person's session |
 | [055](./055-choose-weekend-pick.md) | Let the `weekly-brief` agent choose the Weekend Pick | P1 | M | MED | 054 | DONE 2026-12-26 in `84bb9403`, [#415](https://github.com/Resonant-Projects/frequency-music/pull/415), merged; the worker runs its image. Review added that the agent may decline when no claim says enough. The first production run saved a pick in 19 seconds |
 | [056](./056-show-weekend-pick.md) | Show the Weekend Pick on the Weekly Turn page | P1 | S | LOW | 054 | DONE 2026-12-26 in `8c26cffd`, [#416](https://github.com/Resonant-Projects/frequency-music/pull/416), merged and live. Review made a blank source title keep its link. `WEEKEND_PICK_ENABLED` is `true` since 2026-12-26 |
+| [057](./057-remove-deepagents.md) | Remove the unused `deepagents` package and the `braces` patch | P2 | S | LOW | 055 | TODO |
 
-Release order: 054 and a backend deploy, 055 and its worker image, 056, then `WEEKEND_PICK_ENABLED=true`. Each deploy, image and setting needs its own approval.
+Release order: 054 and a backend deploy, 055 and its worker image, 056, then the setting. 057 needs one more worker image.
 
 ## Wave 5 (2026-12-25): execution order and status
 
