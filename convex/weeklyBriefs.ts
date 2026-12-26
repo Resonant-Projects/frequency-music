@@ -1,7 +1,7 @@
 import { weeklyMetadataFooter } from "./shared/weeklyMetadataFooter";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import {
   computeRecommendedActionContext,
   type RecommendationContext,
@@ -18,7 +18,6 @@ import {
   internalMutation,
   internalQuery,
   mutation,
-  query,
   type ActionCtx,
   type QueryCtx,
 } from "./_generated/server";
@@ -26,6 +25,7 @@ import { requireAuth } from "./auth";
 import { recordEditCapture } from "./editCaptures";
 import { modelForTask } from "./llm";
 import { yieldBandValidator } from "./phase2";
+import { readerQuery } from "./readerQuery";
 import {
   loopReportValidator,
   recommendedActionValidator,
@@ -141,7 +141,7 @@ export function computeBriefEditCapture(
 // QUERIES
 // ============================================================================
 
-export const list = query({
+export const list = readerQuery({
   args: { limit: v.optional(v.number()) },
   returns: v.array(weeklyBriefReturnValidator),
   handler: async (ctx, args) => {
@@ -153,7 +153,7 @@ export const list = query({
   },
 });
 
-export const get = query({
+export const get = readerQuery({
   args: { id: v.id("weeklyBriefs") },
   returns: v.union(weeklyBriefReturnValidator, v.null()),
   handler: async (ctx, args) => {
@@ -161,7 +161,7 @@ export const get = query({
   },
 });
 
-export const getLatest = query({
+export const getLatest = readerQuery({
   args: {},
   returns: v.union(weeklyBriefReturnValidator, v.null()),
   handler: async (ctx) => {
@@ -1146,8 +1146,8 @@ export const publishToNotion = action({
   ): Promise<{ notionPageId: string; notionUrl?: string }> => {
     await requireAuth(ctx, args);
     const brief: Doc<"weeklyBriefs"> | null = await ctx.runQuery(
-      api.weeklyBriefs.get,
-      { id: args.id },
+      internal.weeklyBriefs.getInternal,
+      { briefId: args.id },
     );
     if (!brief) throw new Error("Brief not found");
     if (brief.notionPageId) {

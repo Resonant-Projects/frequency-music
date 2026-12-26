@@ -5,7 +5,7 @@ import {
 } from "./shared/atlasMentions";
 import { resolveWorkbenchScope, canReadAtlasRecord } from "./atlasVisibility";
 import { ConvexError, v } from "convex/values";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
@@ -735,7 +735,7 @@ export const linkHypothesisConcepts = internalAction({
     args,
   ): Promise<{ linked: number; concepts: string[] }> => {
     const hypothesis: Doc<"hypotheses"> | null = await ctx.runQuery(
-      api.hypotheses.get,
+      internal.hypotheses.getInternal,
       {
         id: args.hypothesisId,
       },

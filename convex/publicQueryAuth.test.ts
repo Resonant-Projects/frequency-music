@@ -22,9 +22,9 @@ function isModuleFile(name: string) {
   );
 }
 
-/** Keys ("<module>:<name>") of public queries that run with no gate. */
-function ungatedPublicQueries(): string[] {
-  const ungated: string[] = [];
+/** Public queries that run with no gate: "<module>:<name>" to its code. */
+function ungatedPublicQueries(): Map<string, string> {
+  const ungated = new Map<string, string>();
   for (const name of readdirSync(CONVEX_DIR).filter(isModuleFile).toSorted()) {
     const source = readFileSync(new URL(name, CONVEX_DIR), "utf8");
     for (const match of source.matchAll(
@@ -38,14 +38,15 @@ function ungatedPublicQueries(): string[] {
       const end = Math.min(...ends.filter((i) => i !== -1), rest.length);
       const body = rest.slice(0, end);
       if (GATE_CALLS.some((call) => body.includes(call))) continue;
-      ungated.push(`${name.slice(0, -".ts".length)}:${match[1]}`);
+      ungated.set(`${name.slice(0, -".ts".length)}:${match[1]}`, body);
     }
   }
   return ungated;
 }
 
 describe("public query auth", () => {
-  const ungated = ungatedPublicQueries();
+  const bodies = ungatedPublicQueries();
+  const ungated = [...bodies.keys()];
 
   test("every ungated public query is on the allowlist", () => {
     const unlisted = ungated.filter((key) => !(key in UNGATED_PUBLIC_QUERIES));
@@ -60,10 +61,19 @@ describe("public query auth", () => {
     expect(stale).toEqual([]);
   });
 
-  test("Sources, inbox and listening reads are all gated", () => {
+  test("Sources, inbox, listening and Weekly Turn reads are all gated", () => {
     const tier = Object.keys(UNGATED_PUBLIC_QUERIES).filter((key) =>
-      /^(sources|inbox|listening):/.test(key),
+      /^(sources|inbox|listening|weeklyBriefs):/.test(key),
     );
     expect(tier).toEqual([]);
+  });
+
+  test("no ungated query embeds whole Sources or listening sessions", () => {
+    const wholeRecord =
+      /publicSource|(source|listeningSession)ReturnValidator|query\("listeningSessions"\)/;
+    const embedding = ungated.filter((key) =>
+      wholeRecord.test(bodies.get(key)!),
+    );
+    expect(embedding).toEqual([]);
   });
 });

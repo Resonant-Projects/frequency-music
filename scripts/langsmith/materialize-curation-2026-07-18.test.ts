@@ -226,7 +226,7 @@ describe("main", () => {
     expect(queried()).toEqual(
       new Set(["hypotheses:get", "sources:get", "extractions:get"]),
     );
-    for (const call of calls.filter((c) => c.name === "sources:get"))
+    for (const call of calls.filter((c) => c.name !== "extractions:get"))
       expect(call.args.devBypassSecret).toBe("test-bypass-secret");
     expect(written().map((file) => file.path)).toEqual([
       DATASETS.hypotheses.path,

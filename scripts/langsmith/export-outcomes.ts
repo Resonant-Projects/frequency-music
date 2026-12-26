@@ -21,7 +21,7 @@ import "varlock/auto-load";
 import { Client } from "langsmith";
 import type { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
-import { getConvexClient } from "../lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "../lib/convexClient";
 import {
   type OutcomeRow,
   formatOutcomeTable,
@@ -62,6 +62,7 @@ async function collectOutcomeRows(
   client: ConvexHttpClient,
   limit: number,
 ): Promise<OutcomeRow[]> {
+  const devBypassSecret = getDevBypassSecret();
   const compositions = await client.query(api.compositions.list, { limit });
   if (compositions.length === limit) {
     console.warn(
@@ -76,6 +77,7 @@ async function collectOutcomeRows(
       batch.map((composition) =>
         client.query(api.compositions.getLineage, {
           id: composition._id,
+          devBypassSecret,
         }),
       ),
     );
