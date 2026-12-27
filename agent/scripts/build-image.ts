@@ -61,37 +61,11 @@ async function buildImage(): Promise<void> {
     await cp(join(agent, "../convex/shared"), join(context, "convex/shared"), {
       recursive: true,
     });
-    // npm does not apply Bun's patchedDependencies. Reuse the reviewed code
-    // hunks, retaining the upstream manifest so npm's peer validation is real.
-    const bracesPatch = await readFile(
-      join(context, "patches/braces@3.0.3.patch"),
-      "utf8",
-    );
-    const manifestHunk = "diff --git a/package.json b/package.json";
-    if (!bracesPatch.includes(manifestHunk))
-      throw new Error("Braces patch is missing its expected manifest hunk");
-    await writeFile(
-      join(context, "patches/braces-code.patch"),
-      bracesPatch.split(manifestHunk)[0],
-    );
-    const manifestPath = join(context, "package.json");
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-    manifest.scripts = {
-      ...manifest.scripts,
-      postinstall: [
-        manifest.scripts?.postinstall,
-        "patch --batch --fuzz=0 -p1 -d node_modules/braces < patches/braces-code.patch",
-      ]
-        .filter(Boolean)
-        .join(" && "),
-    };
-    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     const config = JSON.parse(
       await readFile(join(context, "langgraph.json"), "utf8"),
     );
     config.dockerfile_lines = [
       ...(config.dockerfile_lines ?? []),
-      "RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*",
       "COPY convex/shared /deps/convex/shared",
       "RUN ln -s /deps/agent/node_modules /deps/node_modules",
     ];

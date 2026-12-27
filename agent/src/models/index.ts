@@ -10,7 +10,7 @@ export type ModelProvider = "anthropic" | "codex-sdk" | "openrouter-anthropic";
 
 export interface ResearchModelOptions extends ChatModelOptions {
   /**
-   * Tool-using deepagents need a LangChain model with working bindTools.
+   * Tool-using graphs need a LangChain model with working bindTools.
    * The Codex SDK provider refuses tool binding (it is invoke-only), so
    * tool-binding call paths always resolve to OpenRouter/Anthropic.
    */
