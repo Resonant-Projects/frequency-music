@@ -5,7 +5,7 @@
 # `node_modules/.bin/tsx src/worker/runner.ts` command still works. The
 # LangGraph development CLI stays in the dependency stage; the runtime receives
 # production node_modules only.
-ARG BUILD_NODE_IMAGE=node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+ARG BUILD_NODE_IMAGE=node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ARG RUNTIME_NODE_IMAGE=node:26.14.0-alpine3.23@sha256:b8c56f4bf34a261b6f580d6b0bc56cee3bd0271208a8457935d47d5778b411cc
 
 FROM ${BUILD_NODE_IMAGE} AS dependencies
