@@ -45,7 +45,7 @@
     "vite-plus": "1.10.0"
   },
   "overrides": {
-    "hono": "4.13.23",
+    "hono": "4.13.26",
     "ws": "^8.23.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "@park-ui/panda-preset": {
