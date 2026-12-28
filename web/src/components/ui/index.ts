@@ -29,7 +29,6 @@ export {
 } from "./form-styles";
 export { UIInput } from "./input";
 export { UIList } from "./list";
-export { Markdown } from "./markdown";
 export { collapsedNoticeClass, createAnnouncer, UINotice } from "./notice";
 export { UISelect } from "./select";
 export { UITextarea } from "./textarea";

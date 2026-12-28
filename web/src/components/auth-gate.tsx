@@ -1,4 +1,5 @@
-import { createEffect, type JSX, Match, Switch } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createEffect, Match, Switch } from "solid-js";
 import {
   buildHostedSignInUrl,
   useClerkAuthSnapshot,
@@ -26,14 +27,15 @@ function AuthNotice(props: { title: string; children: JSX.Element }) {
 export function AuthGate(props: { children: JSX.Element }) {
   const auth = useClerkAuthSnapshot();
 
-  createEffect(() => {
-    if (authBypass) return;
-    const state = auth();
-    if (!state.isLoaded || state.isSignedIn) return;
+  createEffect(
+    () => !authBypass && auth().isLoaded && !auth().isSignedIn,
+    (needsSignIn) => {
+      if (!needsSignIn) return;
 
-    const returnTo = window.location.href;
-    window.location.assign(buildHostedSignInUrl(returnTo));
-  });
+      const returnTo = window.location.href;
+      window.location.assign(buildHostedSignInUrl(returnTo));
+    },
+  );
 
   // Clerk loads after the first render, so the gate has to stay reactive.
   // Nothing renders while it loads, as before the SDK held the render back.

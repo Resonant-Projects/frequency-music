@@ -26,9 +26,9 @@ describe("inspectMp3", () => {
   });
 
   test("reads a file without an Info frame, and mono", () => {
-    expect(inspectMp3(mp3Fixture({ frames: 10, info: null })).infoFrame).toBe(
-      null,
-    );
+    expect(
+      inspectMp3(mp3Fixture({ frames: 10, info: null })).infoFrame,
+    ).toBeNull();
     const mono = inspectMp3(mp3Fixture({ frames: 10, mode: "mono" }));
     expect(mono.channels).toBe(1);
     expect(mono.infoFrame?.tag).toBe("Info");

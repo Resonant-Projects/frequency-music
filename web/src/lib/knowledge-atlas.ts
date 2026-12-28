@@ -1,3 +1,4 @@
+import { SOURCE_MENTION_LIMIT } from "../../../convex/shared/atlasMentions";
 import { inferDisplaySectorFromDomain } from "../../../convex/shared/domainMappings";
 import {
   type ConceptSectors,
@@ -29,6 +30,8 @@ export interface AtlasNode {
   domain?: string;
   status?: string;
   mentions?: number;
+  conceptName?: string;
+  permittedMentionNames?: string[];
 }
 export interface AtlasEdge {
   from: string;
@@ -93,6 +96,7 @@ export function buildAtlas(
       id,
       recordId: concept._id,
       title: concept.displayName,
+      conceptName: concept.name,
       kind: "concept",
       domain: concept.sector ?? inferDisplaySectorFromDomain(concept.domain),
       mentions: concept.mentionCount,
@@ -119,7 +123,11 @@ export function buildAtlas(
       kind: "source",
       domain: itemSector(sourceTopics(source), conceptSectors),
       status: source.status,
+      permittedMentionNames: source.canShowMentions
+        ? (source.conceptNames ?? [])
+        : [],
     });
+    if (source.canShowMentions) tags(id, source.conceptNames, "mentions");
     tags(id, source.topics, "tagged with");
   }
   for (const extraction of pipeline?.extractions ?? []) {
@@ -169,17 +177,45 @@ export function buildAtlas(
   return mergeAtlas({ nodes: [...nodes.values()], edges }, [], []);
 }
 
+/** Undefined means the bounded projection cannot answer for this pair. */
+export function sampledMention(
+  edge: AtlasEdge,
+  sampled: Map<string, AtlasNode>,
+  target = sampled.get(edge.to),
+): boolean | undefined {
+  if (
+    edge.label !== "mentions" ||
+    !edge.from.startsWith("source:") ||
+    !edge.to.startsWith("concept:")
+  )
+    return true;
+  const source = sampled.get(edge.from);
+  if (!source) return undefined;
+  const names = source.permittedMentionNames ?? [];
+  const targetName = normalizeConcept(target?.conceptName ?? "");
+  if (names.some((name) => normalizeConcept(name) === targetName)) return true;
+  return names.length === SOURCE_MENTION_LIMIT ? undefined : false;
+}
+
 export function mergeAtlas(
   graph: AtlasGraph,
   additions: AtlasNode[],
   links: AtlasEdge[],
+  confirmed: ReadonlySet<AtlasEdge> = new Set(),
 ): AtlasGraph {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const sampled = new Map(nodes);
   for (const node of additions)
     if (!nodes.has(node.id)) nodes.set(node.id, node);
   const edges = new Map<string, AtlasEdge>();
   for (const edge of [...graph.edges, ...links]) {
     if (edge.from === edge.to || !nodes.has(edge.from) || !nodes.has(edge.to))
+      continue;
+    if (
+      !(
+        sampledMention(edge, sampled, nodes.get(edge.to)) ?? confirmed.has(edge)
+      )
+    )
       continue;
     edges.set(JSON.stringify([edge.from, edge.to, edge.label]), edge);
   }
@@ -256,6 +292,7 @@ export function relationshipLabel(edge: AtlasEdge, selected: string): string {
     "extracted into": "extracted from",
     "tagged with": "tagged research",
     investigates: "investigated by",
+    mentions: "mentioned by",
   };
   return inverse[edge.label] ?? edge.label;
 }

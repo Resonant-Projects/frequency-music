@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { insertQueuedRun } from "./agentRuns";
-import { schedulePassageIndex } from "./passages";
+import { advanceDisposition } from "./sourceDisposition";
 import {
   TRANSCRIPT_MAX_CHARS,
   TRANSCRIPT_MIN_CHARS,
@@ -85,8 +85,9 @@ export const listTranscriptBacklog = internalQuery({
  * - unavailable: the video has no usable audio or speech (review_needed);
  * - attempted: a failure; the Source moves behind untried ones, and after
  *   MAX_TRANSCRIPT_ATTEMPTS of them it is parked for review;
- * - rate_limited: YouTube or Groq refused the request; the Source moves
- *   behind untried ones without counting against it.
+ * - rate_limited: not the video's fault, so it does not count: a rate limit, a
+ *   Groq outage or a stream that has not started. The Source moves behind
+ *   untried ones.
  */
 export const recordTranscriptCapture = internalMutation({
   args: {
@@ -134,26 +135,23 @@ export const recordTranscriptCapture = internalMutation({
         );
       }
       if (!args.model) throw new Error("A captured transcript names its model");
-      await ctx.db.patch("sources", source._id, {
-        transcript,
-        rawTextSha256: await sha256Hex(transcript),
-        status: "text_ready",
-        blockedReason: undefined,
-        blockedDetails: undefined,
-        metadata: {
-          ...metadata,
-          transcriptCapture: {
-            audio: "yt-dlp",
-            transcriber: "groq",
-            model: args.model,
-            ...(args.language ? { language: args.language } : {}),
-            agentRunId: args.agentRunId,
-            capturedAt: now,
+      await advanceDisposition(ctx, source, {
+        to: "text_ready",
+        text: { transcript },
+        alongside: () => ({
+          metadata: {
+            ...metadata,
+            transcriptCapture: {
+              audio: "yt-dlp",
+              transcriber: "groq",
+              model: args.model,
+              ...(args.language ? { language: args.language } : {}),
+              agentRunId: args.agentRunId,
+              capturedAt: now,
+            },
           },
-        },
-        updatedAt: advanceSourceVersion(source.updatedAt, now),
+        }),
       });
-      await schedulePassageIndex(ctx, source._id);
       return { updated: true };
     }
     const previousAttempts =
@@ -174,22 +172,26 @@ export const recordTranscriptCapture = internalMutation({
       typeof attempt.lastAttemptDetail === "string"
         ? attempt.lastAttemptDetail
         : undefined;
-    await ctx.db.patch("sources", source._id, {
-      ...(args.outcome === "unavailable" || exhausted
-        ? {
-            status: "review_needed" as const,
-            blockedReason: "no_text" as const,
-            blockedDetails: exhausted
-              ? `Transcript capture failed ${attempts} times${parkingDetail ? `: ${parkingDetail}` : ""}`.slice(
-                  0,
-                  DETAIL_MAX_CHARS,
-                )
-              : (detail ?? "No transcript could be captured"),
-          }
-        : {}),
-      metadata: { ...metadata, transcriptCapture: attempt },
-      updatedAt: advanceSourceVersion(source.updatedAt, now),
-    });
+    const saved = { ...metadata, transcriptCapture: attempt };
+    if (args.outcome === "unavailable" || exhausted)
+      await advanceDisposition(ctx, source, {
+        to: "review_needed",
+        block: {
+          reason: "no_text",
+          details: exhausted
+            ? `Transcript capture failed ${attempts} times${parkingDetail ? `: ${parkingDetail}` : ""}`.slice(
+                0,
+                DETAIL_MAX_CHARS,
+              )
+            : (detail ?? "No transcript could be captured"),
+        },
+        alongside: () => ({ metadata: saved }),
+      });
+    else
+      await ctx.db.patch("sources", source._id, {
+        metadata: saved,
+        updatedAt: advanceSourceVersion(source.updatedAt, now),
+      });
     return { updated: true };
   },
 });
@@ -242,13 +244,3 @@ export const enqueueIfNeeded = internalMutation({
     return null;
   },
 });
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}

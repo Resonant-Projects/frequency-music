@@ -1,4 +1,4 @@
-// Hand-rolled replacement for import.meta.glob("./**/*.ts") (bun has no glob).
+// Explicit replacement for import.meta.glob("./**/*.ts") for convex-test.
 // Keys are paths as if globbed from inside convex/; values are lazy thunks.
 // Excludes *.test.ts, testHelpers.ts, and harness/. The generated sentinel is
 // required so convex-test can derive the module root; it is never registered.
@@ -40,7 +40,6 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "./domainMappings.ts": () => import("../convex/domainMappings"),
   "./editCaptures.ts": () => import("../convex/editCaptures"),
   "./editorialArtifacts.ts": () => import("../convex/editorialArtifacts"),
-  "./editorialExports.ts": () => import("../convex/editorialExports"),
   "./embeddings.ts": () => import("../convex/embeddings"),
   "./embeddingsStore.ts": () => import("../convex/embeddingsStore"),
   "./episodes.ts": () => import("../convex/episodes"),
@@ -72,11 +71,14 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "./recipes.ts": () => import("../convex/recipes"),
   "./recipesInternal.ts": () => import("../convex/recipesInternal"),
   "./renders.ts": () => import("../convex/renders"),
+  "./scoutRecapture.ts": () => import("../convex/scoutRecapture"),
+  "./searchTitles.ts": () => import("../convex/searchTitles"),
   "./schema.ts": () => import("../convex/schema"),
   "./passages.ts": () => import("../convex/passages"),
   "./pdfCapture.ts": () => import("../convex/pdfCapture"),
   "./pdfCaptureNode.ts": () => import("../convex/pdfCaptureNode"),
   "./settings.ts": () => import("../convex/settings"),
+  "./strandedFailures.ts": () => import("../convex/strandedFailures"),
   "./studioComparisons.ts": () => import("../convex/studioComparisons"),
   "./sources.ts": () => import("../convex/sources"),
   "./sourceReads.ts": () => import("../convex/sourceReads"),
@@ -89,6 +91,7 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "./validators.ts": () => import("../convex/validators"),
   "./vocabulary.ts": () => import("../convex/vocabulary"),
   "./voiceRatings.ts": () => import("../convex/voiceRatings"),
+  "./weekendPicks.ts": () => import("../convex/weekendPicks"),
   "./weeklyBriefs.ts": () => import("../convex/weeklyBriefs"),
   "./weeklyBriefsInternal.ts": () => import("../convex/weeklyBriefsInternal"),
   "./workflows.ts": () => import("../convex/workflows"),

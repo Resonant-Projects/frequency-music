@@ -26,11 +26,6 @@ export type { ClaimedRun };
 export const DEFAULT_RESEARCH_LIMIT = 10;
 export const MAX_RESEARCH_LIMIT = 100;
 
-export const DEFAULT_WEEKLY_BRIEF_SEED =
-  "Generate this week's research brief from the current Convex research state. " +
-  "Follow the weekly-brief supervisor instructions and land the result as a " +
-  "human-review draft. Do not publish or mutate research data directly.";
-
 export function resolveResearchLimit(
   input: unknown,
   fallback = DEFAULT_RESEARCH_LIMIT,
@@ -44,21 +39,6 @@ export function resolveResearchLimit(
   return fallback;
 }
 
-function normalizeMessage(entry: unknown): unknown {
-  if (typeof entry === "string") return { role: "user", content: entry };
-  return entry;
-}
-
-export function buildWeeklyBriefMessages(input: unknown): unknown[] {
-  if (input && typeof input === "object") {
-    const raw = (input as { messages?: unknown }).messages;
-    if (Array.isArray(raw) && raw.length > 0) {
-      return raw.map(normalizeMessage);
-    }
-  }
-  return [{ role: "user", content: DEFAULT_WEEKLY_BRIEF_SEED }];
-}
-
 export type ResearchPipelineGraphInput = {
   runId: string;
   agentRunId: string;
@@ -67,7 +47,10 @@ export type ResearchPipelineGraphInput = {
   limit: number;
 };
 
-export type WeeklyBriefGraphInput = { messages: unknown[] };
+export type WeeklyBriefGraphInput = {
+  agentRunId: string;
+  traceUrl?: string;
+};
 
 export type CorrespondenceMinerGraphInput = {
   agentRunId: string;
@@ -86,6 +69,7 @@ export type SourceScoutGraphInput = {
   traceUrl?: string;
   // Enqueue with input { mode: "recapture" } to retry Scout URL-only Sources.
   mode?: "recapture";
+  backlogCursor?: string;
 };
 
 export type TranscriptCaptureGraphInput = {
@@ -152,9 +136,13 @@ export function buildGraphInvocation(claim: ClaimedRun): GraphInvocation {
     };
   }
   if (claim.graphName === "weekly-brief") {
+    const traceUrl = claimedTraceUrl(claim);
     return {
       graphName: "weekly-brief",
-      input: { messages: buildWeeklyBriefMessages(claim.input) },
+      input: {
+        agentRunId: claim.runId,
+        ...(traceUrl ? { traceUrl } : {}),
+      },
     };
   }
   if (claim.graphName === "correspondence-miner") {
@@ -191,17 +179,27 @@ export function buildGraphInvocation(claim: ClaimedRun): GraphInvocation {
   }
   if (claim.graphName === "source-scout") {
     const traceUrl = claimedTraceUrl(claim);
+    const raw =
+      claim.input && typeof claim.input === "object"
+        ? (claim.input as {
+            recoveryFailureId?: unknown;
+            mode?: unknown;
+            backlogCursor?: unknown;
+          })
+        : undefined;
     return {
       graphName: "source-scout",
       input: {
         agentRunId: claim.runId,
-        ...((claim.input as { recoveryFailureId?: unknown })?.recoveryFailureId
-          ? { recovery: true }
-          : {}),
+        ...(raw?.recoveryFailureId ? { recovery: true } : {}),
         ...(traceUrl ? { traceUrl } : {}),
-        ...((claim.input as { mode?: unknown } | null | undefined)?.mode ===
-        "recapture"
-          ? { mode: "recapture" as const }
+        ...(raw?.mode === "recapture"
+          ? {
+              mode: "recapture" as const,
+              ...(typeof raw.backlogCursor === "string"
+                ? { backlogCursor: raw.backlogCursor }
+                : {}),
+            }
           : {}),
       },
     };

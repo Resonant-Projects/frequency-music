@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { describe, expect, test } from "vite-plus/test";
 
 import type { ChildProcess } from "node:child_process";
@@ -34,13 +34,44 @@ function waitForMessage(child: ChildProcess, type: WorkerMessage["type"]) {
   });
 }
 
+// The image runs the worker under Bun; the Node case keeps a tsx rollback
+// honest. Bun reports its own absolute path because the child gets no PATH,
+// and --no-env-file stops it loading a local .env, as in the image.
+function bunExecPath(): string {
+  const result = spawnSync(
+    "bun",
+    ["--no-env-file", "--eval", "process.stdout.write(process.execPath)"],
+    {
+      encoding: "utf8",
+    },
+  );
+  if (result.status !== 0 || !result.stdout)
+    throw new Error(
+      `Bun is required for the worker signal test: ${result.error ?? result.stderr}`,
+    );
+  return result.stdout;
+}
+
+const RUNTIMES = [
+  {
+    name: "Node",
+    command: () => process.execPath,
+    args: ["--input-type=module", "--eval"],
+  },
+  { name: "Bun", command: bunExecPath, args: ["--no-env-file", "--eval"] },
+];
+
 describe("worker operating-system signal drain", () => {
-  test("SIGTERM keeps active work alive until release, then exits after one effect", async () => {
-    const lifecycleUrl = new URL("../src/worker/lifecycle.ts", import.meta.url)
-      .href;
-    // Node 24 strips TypeScript natively. Import only the lifecycle: no runtime
-    // environment loader, graph provider, queue client, or inherited credentials.
-    const source = `
+  test.each(RUNTIMES)(
+    "$name: SIGTERM keeps active work alive until release, then exits after one effect",
+    async (runtime) => {
+      const lifecycleUrl = new URL(
+        "../src/worker/lifecycle.ts",
+        import.meta.url,
+      ).href;
+      // Node 24 strips TypeScript natively. Import only the lifecycle: no runtime
+      // environment loader, graph provider, queue client, or inherited credentials.
+      const source = `
       import { runWorkerLoop } from ${JSON.stringify(lifecycleUrl)};
       let polls = 0;
       let effects = 0;
@@ -68,47 +99,46 @@ describe("worker operating-system signal drain", () => {
       });
       process.send({ type: "done", polls, effects }, () => process.disconnect());
     `;
-    const child = spawn(
-      process.execPath,
-      ["--input-type=module", "--eval", source],
-      {
+      const child = spawn(runtime.command(), [...runtime.args, source], {
         env: { APP_ENV: "test" },
         stdio: ["ignore", "ignore", "pipe", "ipc"],
-      },
-    );
-    const messages: WorkerMessage[] = [];
-    let stderr = "";
-    child.on("message", (message: WorkerMessage) => messages.push(message));
-    child.stderr?.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString();
-    });
-    const exited = new Promise<{ code: number | null; signal: string | null }>(
-      (resolve, reject) => {
+      });
+      const messages: WorkerMessage[] = [];
+      let stderr = "";
+      child.on("message", (message: WorkerMessage) => messages.push(message));
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString();
+      });
+      const exited = new Promise<{
+        code: number | null;
+        signal: string | null;
+      }>((resolve, reject) => {
         child.once("error", reject);
         child.once("exit", (code, signal) => resolve({ code, signal }));
-      },
-    );
-    const cleanupTimer = setTimeout(() => child.kill("SIGKILL"), 10_000);
-    try {
-      await waitForMessage(child, "claimed");
-      const draining = waitForMessage(child, "drain-requested");
-      expect(child.kill("SIGTERM")).toBe(true);
-      await draining;
-      expect(child.exitCode).toBeNull();
-      expect(child.signalCode).toBeNull();
-      expect(messages.some((message) => message.type === "done")).toBe(false);
-      const done = waitForMessage(child, "done");
-      child.send("release");
-      expect(await done).toEqual({ type: "done", polls: 1, effects: 1 });
-      expect(await exited, stderr).toEqual({ code: 0, signal: null });
-      expect(
-        messages.filter((message) => message.type === "claimed"),
-      ).toHaveLength(1);
-    } finally {
-      clearTimeout(cleanupTimer);
-      if (child.exitCode === null && child.signalCode === null)
-        child.kill("SIGKILL");
-      await exited;
-    }
-  }, 15_000);
+      });
+      const cleanupTimer = setTimeout(() => child.kill("SIGKILL"), 10_000);
+      try {
+        await waitForMessage(child, "claimed");
+        const draining = waitForMessage(child, "drain-requested");
+        expect(child.kill("SIGTERM")).toBe(true);
+        await draining;
+        expect(child.exitCode).toBeNull();
+        expect(child.signalCode).toBeNull();
+        expect(messages.some((message) => message.type === "done")).toBe(false);
+        const done = waitForMessage(child, "done");
+        child.send("release");
+        expect(await done).toEqual({ type: "done", polls: 1, effects: 1 });
+        expect(await exited, stderr).toEqual({ code: 0, signal: null });
+        expect(
+          messages.filter((message) => message.type === "claimed"),
+        ).toHaveLength(1);
+      } finally {
+        clearTimeout(cleanupTimer);
+        if (child.exitCode === null && child.signalCode === null)
+          child.kill("SIGKILL");
+        await exited;
+      }
+    },
+    15_000,
+  );
 });

@@ -1,5 +1,5 @@
-import aggregate from "@convex-dev/aggregate/test";
-import workflow from "@convex-dev/workflow/test";
+import { register as registerAggregate } from "@convex-dev/aggregate/test";
+import { register as registerWorkflow } from "@convex-dev/workflow/test";
 import { convexTest } from "convex-test";
 import {
   anyApi,
@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 
 test("the installed aggregate preserves synchronous counts and sums", async () => {
   const t = convexTest(schema, modules);
-  aggregate.register(t);
+  registerAggregate(t);
 
   const id = await t.run(async (ctx) => {
     const id = await ctx.db.insert("concepts", {
@@ -81,7 +81,7 @@ test("the installed workflow retries an opted-in action at most three times", as
     ...modules,
     "./dependencySmoke.ts": async () => ({ fail, run }),
   });
-  workflow.register(t);
+  registerWorkflow(t);
 
   const workflowId = await t.run((ctx) =>
     workflowManager.start(ctx, testApi.dependencySmoke.run, {}),

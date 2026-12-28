@@ -1,6 +1,7 @@
+import { weeklyMetadataFooter } from "./shared/weeklyMetadataFooter";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import {
   computeRecommendedActionContext,
   type RecommendationContext,
@@ -17,13 +18,14 @@ import {
   internalMutation,
   internalQuery,
   mutation,
-  query,
   type ActionCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { requireAuth } from "./auth";
 import { recordEditCapture } from "./editCaptures";
 import { modelForTask } from "./llm";
+import { yieldBandValidator } from "./phase2";
+import { readerQuery } from "./readerQuery";
 import {
   loopReportValidator,
   recommendedActionValidator,
@@ -35,14 +37,19 @@ import {
   PENDING_DRAFT_CAP,
 } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
+import { WEEKEND_PICK_GRAPH } from "./shared/weekendPicks";
+import { createNotionPage } from "./notionPage";
+import { markdownToNotionBlocks } from "./weeklyNotion";
 import {
   campaignReturnValidator,
+  editorialSignalClusterValidator,
   failureArchiveEntryValidator,
   hypothesisReturnValidator,
   recipeReturnValidator,
   thesisReturnValidator,
   weeklyBriefReturnValidator,
 } from "./validators";
+import { withRecentRows } from "./weeklyBriefWindow";
 
 interface BriefParameter {
   kind?: string;
@@ -138,7 +145,7 @@ export function computeBriefEditCapture(
 // QUERIES
 // ============================================================================
 
-export const list = query({
+export const list = readerQuery({
   args: { limit: v.optional(v.number()) },
   returns: v.array(weeklyBriefReturnValidator),
   handler: async (ctx, args) => {
@@ -150,7 +157,7 @@ export const list = query({
   },
 });
 
-export const get = query({
+export const get = readerQuery({
   args: { id: v.id("weeklyBriefs") },
   returns: v.union(weeklyBriefReturnValidator, v.null()),
   handler: async (ctx, args) => {
@@ -158,7 +165,7 @@ export const get = query({
   },
 });
 
-export const getLatest = query({
+export const getLatest = readerQuery({
   args: {},
   returns: v.union(weeklyBriefReturnValidator, v.null()),
   handler: async (ctx) => {
@@ -396,12 +403,13 @@ export function selectRecentBriefInputs(args: {
 
 export function parseBriefResponse(text: string): ParsedBriefMetadata {
   let todo: string[] = [];
-  let studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
+  const studioPrompts: StudioPromptVariants = { ...DEFAULT_STUDIO_PROMPTS };
 
-  const jsonMatch = text.match(/```json\s*(\{[\s\S]*?\})\s*```/);
-  if (jsonMatch) {
+  let cleanBodyMd = text.trimEnd();
+  const footer = weeklyMetadataFooter(text);
+  if (footer) {
     try {
-      const parsed = JSON.parse(jsonMatch[1] ?? "{}") as {
+      const parsed = JSON.parse(footer.json) as {
         todo?: unknown;
         studioPrompts?: Partial<StudioPromptVariants>;
       };
@@ -410,28 +418,20 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
         parsed.todo.every((item) => typeof item === "string")
       ) {
         todo = parsed.todo;
+        cleanBodyMd = footer.body;
       } else if (typeof parsed.todo === "string") {
         todo = [parsed.todo];
+        cleanBodyMd = footer.body;
       }
 
-      if (parsed.studioPrompts && typeof parsed.studioPrompts === "object") {
-        studioPrompts = {
-          tenMinuteMd:
-            typeof parsed.studioPrompts.tenMinuteMd === "string" &&
-            parsed.studioPrompts.tenMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.tenMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.tenMinuteMd,
-          thirtyMinuteMd:
-            typeof parsed.studioPrompts.thirtyMinuteMd === "string" &&
-            parsed.studioPrompts.thirtyMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.thirtyMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.thirtyMinuteMd,
-          ninetyMinuteMd:
-            typeof parsed.studioPrompts.ninetyMinuteMd === "string" &&
-            parsed.studioPrompts.ninetyMinuteMd.trim().length > 0
-              ? parsed.studioPrompts.ninetyMinuteMd
-              : DEFAULT_STUDIO_PROMPTS.ninetyMinuteMd,
-        };
+      for (const key of Object.keys(DEFAULT_STUDIO_PROMPTS) as Array<
+        keyof StudioPromptVariants
+      >) {
+        const prompt = parsed.studioPrompts?.[key];
+        if (typeof prompt === "string" && prompt.trim()) {
+          cleanBodyMd = footer.body;
+          studioPrompts[key] = prompt;
+        }
       }
     } catch {
       // Ignore parse errors and fall back to defaults.
@@ -441,7 +441,7 @@ export function parseBriefResponse(text: string): ParsedBriefMetadata {
   return {
     todo,
     studioPrompts,
-    cleanBodyMd: stripTrailingFencedBlock(text),
+    cleanBodyMd,
   };
 }
 
@@ -696,12 +696,6 @@ export async function computeLoopReport(
   };
 }
 
-const yieldBandValidator = v.union(
-  v.literal("high"),
-  v.literal("mixed"),
-  v.literal("low"),
-);
-
 const editorialSignalConceptValidator = v.object({
   conceptName: v.string(),
   displayName: v.string(),
@@ -713,13 +707,6 @@ const editorialSignalConceptValidator = v.object({
   positiveSignals: v.number(),
   negativeSignals: v.number(),
   netYieldScore: v.number(),
-  yieldBand: yieldBandValidator,
-});
-
-const editorialSignalClusterValidator = v.object({
-  domain: v.string(),
-  conceptNames: v.array(v.string()),
-  score: v.number(),
   yieldBand: yieldBandValidator,
 });
 
@@ -742,12 +729,11 @@ const loadBriefContextReturnsValidator = v.object({
 });
 
 // Actions have no ctx.db, so brief generation reads all its DB-derived context
-// here (V8 runtime) and receives it over ctx.runQuery. This is the fix for the
-// latent bug where generateBriefCore touched ctx.db from an action context.
+// here (V8 runtime) and receives it over ctx.runQuery.
 export const loadBriefContext = internalQuery({
-  args: {},
+  args: { createdAfter: v.optional(v.number()) },
   returns: loadBriefContextReturnsValidator,
-  handler: async (ctx) => {
+  handler: async (ctx, { createdAfter }) => {
     const [recommendationContext, editorialSignals, loopReport] =
       await Promise.all([
         computeRecommendedActionContext(ctx.db, { limit: 5 }),
@@ -763,7 +749,11 @@ export const loadBriefContext = internalQuery({
             .order("desc")
             .take(10);
     return {
-      recommendationContext,
+      recommendationContext: await withRecentRows(
+        ctx.db,
+        recommendationContext,
+        createdAfter,
+      ),
       extraActiveTheses,
       editorialSignals,
       loopReport,
@@ -786,7 +776,7 @@ export async function generateBriefCore(
 
   const briefContext: LoadBriefContext = await ctx.runQuery(
     internal.weeklyBriefs.loadBriefContext,
-    {},
+    { createdAfter: cutoff },
   );
   const {
     recommendationContext,
@@ -818,7 +808,6 @@ export async function generateBriefCore(
     .filter((entry) => entry.createdAt > cutoff)
     .slice(0, 8);
 
-  // Format for prompt
   const hypothesesText = recentHypotheses
     .map(
       (h: Doc<"hypotheses">, i: number) =>
@@ -936,7 +925,6 @@ Theses: ${
 
   const persistedSourceIds = sourceIds.slice(0, 20);
 
-  // Create the brief
   const briefId = await ctx.runMutation(internal.weeklyBriefs.create, {
     weekOf,
     model: modelId,
@@ -1008,134 +996,22 @@ export const generateInternal = internalAction({
   },
   returns: generateReturnsValidator,
   handler: async (ctx, args) => {
-    return await generateBriefCore(ctx, args);
+    const result = await generateBriefCore(ctx, args);
+    // Not in generateBriefCore: a pick uses up its recipe, so a Turn made by
+    // hand must not start one.
+    if (process.env.WEEKEND_PICK_ENABLED === "true") {
+      await ctx.runMutation(internal.agentRuns.enqueue, {
+        graphName: WEEKEND_PICK_GRAPH,
+        input: { briefId: result.briefId },
+      });
+    }
+    return result;
   },
 });
 
 // ============================================================================
 // NOTION PUBLISHING
 // ============================================================================
-
-interface NotionRichText {
-  type: "text";
-  text: { content: string };
-}
-
-interface NotionBlock {
-  object: "block";
-  type: string;
-  [key: string]: unknown;
-}
-
-function chunkText(text: string, maxLen = 2000): NotionRichText[] {
-  const chunks: NotionRichText[] = [];
-  for (let i = 0; i < text.length; i += maxLen) {
-    chunks.push({ type: "text", text: { content: text.slice(i, i + maxLen) } });
-  }
-  return chunks;
-}
-
-function stripTrailingFencedBlock(md: string): string {
-  const trimmed = md.trimEnd();
-  const match = trimmed.match(
-    /^(?<body>[\s\S]*?)\n```(?:[a-zA-Z0-9_-]+)?[^\n]*\n[\s\S]*\n```$/,
-  );
-
-  return match?.groups?.body?.trimEnd() ?? trimmed;
-}
-
-function markdownToNotionBlocks(md: string): NotionBlock[] {
-  const blocks: NotionBlock[] = [];
-  const lines = stripTrailingFencedBlock(md).split("\n");
-  let buffer: string[] = [];
-
-  function flushBuffer() {
-    const text = buffer.join("\n").trim();
-    if (!text) {
-      buffer = [];
-      return;
-    }
-    // Split bullet lists
-    const bulletLines = text.split("\n");
-    let paragraphLines: string[] = [];
-
-    for (const line of bulletLines) {
-      const bulletMatch = line.match(/^[-*]\s+(.*)/);
-      if (bulletMatch) {
-        // Flush any paragraph lines first
-        if (paragraphLines.length > 0) {
-          const pText = paragraphLines.join("\n").trim();
-          if (pText) {
-            blocks.push({
-              object: "block",
-              type: "paragraph",
-              paragraph: { rich_text: chunkText(pText) },
-            });
-          }
-          paragraphLines = [];
-        }
-        blocks.push({
-          object: "block",
-          type: "bulleted_list_item",
-          bulleted_list_item: {
-            rich_text: chunkText(bulletMatch[1] ?? ""),
-          },
-        });
-      } else {
-        paragraphLines.push(line);
-      }
-    }
-
-    if (paragraphLines.length > 0) {
-      const pText = paragraphLines.join("\n").trim();
-      if (pText) {
-        blocks.push({
-          object: "block",
-          type: "paragraph",
-          paragraph: { rich_text: chunkText(pText) },
-        });
-      }
-    }
-
-    buffer = [];
-  }
-
-  for (const line of lines) {
-    const h1Match = line.match(/^#\s+(.*)/);
-    const h2Match = line.match(/^##\s+(.*)/);
-    const h3Match = line.match(/^###\s+(.*)/);
-
-    if (h3Match) {
-      flushBuffer();
-      blocks.push({
-        object: "block",
-        type: "heading_3",
-        heading_3: { rich_text: chunkText(h3Match[1] ?? "") },
-      });
-    } else if (h2Match) {
-      flushBuffer();
-      blocks.push({
-        object: "block",
-        type: "heading_2",
-        heading_2: { rich_text: chunkText(h2Match[1] ?? "") },
-      });
-    } else if (h1Match) {
-      flushBuffer();
-      blocks.push({
-        object: "block",
-        type: "heading_1",
-        heading_1: { rich_text: chunkText(h1Match[1] ?? "") },
-      });
-    } else {
-      buffer.push(line);
-    }
-  }
-
-  flushBuffer();
-
-  // Notion API limits 100 blocks per request
-  return blocks.slice(0, 100);
-}
 
 export const setPublished = internalMutation({
   args: {
@@ -1166,8 +1042,8 @@ export const publishToNotion = action({
   ): Promise<{ notionPageId: string; notionUrl?: string }> => {
     await requireAuth(ctx, args);
     const brief: Doc<"weeklyBriefs"> | null = await ctx.runQuery(
-      api.weeklyBriefs.get,
-      { id: args.id },
+      internal.weeklyBriefs.getInternal,
+      { briefId: args.id },
     );
     if (!brief) throw new Error("Brief not found");
     if (brief.notionPageId) {
@@ -1182,34 +1058,20 @@ export const publishToNotion = action({
       );
     }
 
-    const response = await fetch("https://api.notion.com/v1/pages", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${notionToken}`,
-        "Notion-Version": "2022-06-28",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    const title = `Weekly Brief — ${brief.weekOf}`;
+    const page = await createNotionPage(
+      notionToken,
+      title,
+      {
         parent: { database_id: notionDbId },
         properties: {
-          Name: {
-            title: [{ text: { content: `Weekly Brief — ${brief.weekOf}` } }],
-          },
+          Name: { title: [{ text: { content: title } }] },
           "Week Of": { date: { start: brief.weekOf } },
-          Model: {
-            rich_text: [{ text: { content: brief.model } }],
-          },
+          Model: { rich_text: [{ text: { content: brief.model } }] },
         },
-        children: markdownToNotionBlocks(brief.bodyMd),
-      }),
-    });
-
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`Notion API error ${response.status}: ${body}`);
-    }
-
-    const page = (await response.json()) as { id: string; url?: string };
+      },
+      markdownToNotionBlocks(brief.bodyMd),
+    );
     await ctx.runMutation(internal.weeklyBriefs.setPublished, {
       id: args.id,
       notionPageId: page.id,

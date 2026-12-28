@@ -25,7 +25,17 @@ import {
 } from "./shared/draftPayloads";
 import { EMBEDDING_DIMENSIONS } from "./shared/embeddingText";
 import { hypothesisCandidateRowValidator } from "./shared/hypothesisTournament";
+import {
+  recipeStarterKitValidator,
+  recipeVerificationValidator,
+} from "./shared/recipeFields";
 import { renderPlanSnapshotValidator } from "./shared/renderPlan";
+import {
+  loopReportValidator,
+  recommendedActionValidator,
+  studioPromptVariantsValidator,
+} from "./shared/weeklyTurnFields";
+import { weekendPickFields } from "./shared/weekendPicks";
 import {
   claimCitationValidator,
   claimValidator,
@@ -42,6 +52,15 @@ export {
   confidenceBandValidator,
   evidenceLevelValidator,
 } from "./shared/claims";
+export {
+  recipeStarterKitValidator,
+  recipeVerificationValidator,
+} from "./shared/recipeFields";
+export {
+  loopReportValidator,
+  recommendedActionValidator,
+  studioPromptVariantsValidator,
+} from "./shared/weeklyTurnFields";
 export {
   agentDraftHypothesisPayloadValidator,
   agentDraftRecipePayloadValidator,
@@ -150,107 +169,12 @@ export const extractionResultValidator = v.object({
   openQuestions: v.array(v.string()),
 });
 
-export const studioPromptVariantsValidator = v.object({
-  tenMinuteMd: v.string(),
-  thirtyMinuteMd: v.string(),
-  ninetyMinuteMd: v.string(),
-});
-
-export const recommendedActionValidator = v.object({
-  kind: v.union(
-    v.literal("advance_recipe"),
-    v.literal("revive_recipe"),
-    v.literal("expand_composition"),
-    v.literal("compare_branch"),
-    v.literal("prototype_hypothesis"),
-  ),
-  targetType: v.union(
-    v.literal("hypothesis"),
-    v.literal("recipe"),
-    v.literal("composition"),
-  ),
-  targetId: v.string(),
-  durationBucket: v.union(
-    v.literal("10-minute"),
-    v.literal("30-minute"),
-    v.literal("90-minute"),
-  ),
-  reason: v.string(),
-});
-
-export const loopReportValidator = v.object({
-  correspondences: v.object({
-    newConjectures: v.number(),
-    gainedEvidence: v.number(),
-    contradicted: v.number(),
-    autoRetired: v.number(),
-    countsCapped: v.optional(v.boolean()),
-    topMovers: v.array(
-      v.object({
-        correspondenceId: v.id("correspondences"),
-        statement: v.string(),
-        status: v.string(),
-        evidenceDelta: v.number(),
-      }),
-    ),
-  }),
-  reviewQueue: v.object({
-    pendingDrafts: v.number(),
-    cap: v.number(),
-    agentBlocked: v.boolean(),
-    oldestPendingDays: v.optional(v.number()),
-  }),
-  experimentDebt: v.array(
-    v.object({
-      recipeId: v.id("recipes"),
-      title: v.string(),
-      state: v.union(
-        v.literal("in_use_no_composition"),
-        v.literal("composed_no_listening"),
-      ),
-      ageDays: v.number(),
-    }),
-  ),
-  proposedFeeds: v.array(
-    v.object({
-      feedId: v.id("feeds"),
-      name: v.string(),
-      url: v.string(),
-      rationale: v.string(),
-    }),
-  ),
-  // True when the disabled-feed scan hit its bound — proposals beyond the
-  // window may be omitted (mirror of correspondences.countsCapped).
-  proposedFeedsCapped: v.optional(v.boolean()),
-});
-
 // ============================================================================
 // AGENT REVIEW DRAFT PAYLOADS - structured data promotion carries into real rows
 // ============================================================================
 // Discriminated structurally by shape; the draft row's `kind` field is the
 // authoritative discriminator. Zod schemas and derived Convex validators live
 // in shared/draftPayloads.ts so the agent and backend consume one contract.
-
-// Machine-verification result attached to a recipe by the plan-05 verifier.
-export const recipeVerificationValidator = v.object({
-  passed: v.boolean(),
-  checks: v.array(
-    v.object({
-      name: v.string(),
-      passed: v.boolean(),
-      detail: v.optional(v.string()),
-    }),
-  ),
-  notes: v.optional(v.string()),
-  artifacts: v.array(v.string()),
-  verifiedAt: v.number(),
-});
-
-export const recipeStarterKitValidator = v.object({
-  generatedAt: v.number(),
-  path: v.string(),
-  manifest: v.array(v.string()),
-});
 
 // Provenance stamped on hypotheses/recipes created by promoting an agent draft.
 export const agentOriginFields = {
@@ -559,6 +483,13 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_status_updatedAt", ["status", "updatedAt"])
+    // Inbox order: each tier is an equality range in updatedAt order.
+    .index("by_visibility_status_blockedReason_updatedAt", [
+      "visibility",
+      "status",
+      "blockedReason",
+      "updatedAt",
+    ])
     // Scout capture backlog: ingested URL Sources, least recently touched first.
     .index("by_status_type_updatedAt", ["status", "type", "updatedAt"])
     .index("by_visibility_updatedAt", ["visibility", "updatedAt"])
@@ -581,7 +512,7 @@ export default defineSchema({
     enabled: v.boolean(),
     lastPolledAt: v.optional(v.number()),
     lastItemAt: v.optional(v.number()),
-    pollIntervalMs: v.optional(v.number()), // Default: 6 hours
+    pollIntervalMs: v.optional(v.number()), // Stored but never read; the poll-feeds cron sets the interval
     metadata: v.optional(v.any()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1085,6 +1016,10 @@ export default defineSchema({
     .index("by_weekOf", ["weekOf"])
     .index("by_visibility_createdAt", ["visibility", "createdAt"]),
 
+  weekendPicks: defineTable(weekendPickFields)
+    .index("by_weeklyBriefId", ["weeklyBriefId"])
+    .index("by_recipeId", ["recipeId"]),
+
   stats: defineTable({
     key: v.string(),
     value: v.number(),
@@ -1250,9 +1185,8 @@ export default defineSchema({
     wikipedia: v.optional(v.string()), // Wikipedia URL
     definitionSource: v.optional(v.id("sources")), // Source that best defines this
 
-    // Stats (updated by triggers/actions)
-    mentionCount: v.number(), // How many sources mention this
-    hypothesisCount: v.number(), // How many hypotheses involve this
+    mentionCount: v.number(), // Maintained by convex/graph.ts
+    hypothesisCount: v.number(), // Inserted as 0 and never updated; count edges instead
 
     createdAt: v.number(),
     updatedAt: v.number(),

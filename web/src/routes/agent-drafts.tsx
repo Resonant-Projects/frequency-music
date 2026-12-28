@@ -5,9 +5,8 @@ import {
   createSignal,
   createUniqueId,
   For,
-  on,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
 } from "solid-js";
 import { api } from "../../../convex/_generated/api";
@@ -226,18 +225,17 @@ function DecideBar(props: {
 
   const draft = () => props.context.draft;
 
+  // A live update rebuilds the row; only a different draft clears the form.
   createEffect(
-    on(
-      () => props.context.draft._id,
-      () => {
-        setDecision(null);
-        setOverflowOpen(false);
-        setNote("");
-        setSupersedingDraftId("");
-        setBusy(false);
-        setError(null);
-      },
-    ),
+    createMemo(() => draft()._id),
+    () => {
+      setDecision(null);
+      setOverflowOpen(false);
+      setNote("");
+      setSupersedingDraftId("");
+      setBusy(false);
+      setError(null);
+    },
   );
 
   const alternatives = createMemo(() =>
@@ -246,7 +244,8 @@ function DecideBar(props: {
   const canConfirm = createMemo(() => {
     if (decision() === "approve") return Boolean(props.payload);
     if (decision() === "reject") return note().trim().length > 0;
-    if (decision() === "supersede") return supersedingDraftId().length > 0;
+    if (decision() === "supersede")
+      return alternatives().some((row) => row._id === supersedingDraftId());
     return false;
   });
 
@@ -287,8 +286,8 @@ function DecideBar(props: {
     // Capture before awaiting: the queue subscription can retire this draft
     // (and unmount this bar) before the mutation promise resolves.
     const decidedId = draft()._id;
-    const decidedTitle = draft().title;
-    const onDecided = props.onDecided;
+    const { kind, title: decidedTitle } = draft();
+    const { onApproved, onDecided } = props;
     setBusy(true);
     setError(null);
     try {
@@ -301,10 +300,7 @@ function DecideBar(props: {
             ? { amendedPayload: payload }
             : {}),
         });
-        props.onApproved({
-          kind: draft().kind,
-          promotedId: String(result.promotedId),
-        });
+        onApproved({ kind, promotedId: String(result.promotedId) });
       } else if (selected === "reject") {
         await reject({
           draftId: draft()._id,
@@ -383,11 +379,11 @@ function DecideBar(props: {
     }
   }
 
-  createEffect(() => {
+  onSettled(() => {
     const scope = props.shortcutScope();
     if (!scope) return;
     scope.addEventListener("keydown", handleShortcut);
-    onCleanup(() => scope.removeEventListener("keydown", handleShortcut));
+    return () => scope.removeEventListener("keydown", handleShortcut);
   });
 
   return (
@@ -405,7 +401,7 @@ function DecideBar(props: {
           <UIButton
             variant="outline"
             disabled={busy() || !props.payload}
-            aria-pressed={decision() === "approve"}
+            aria-pressed={`${decision() === "approve"}`}
             aria-keyshortcuts="A"
             onClick={(event) =>
               chooseDecision(
@@ -422,7 +418,7 @@ function DecideBar(props: {
             // UIButton styles for `aria-pressed`.
             variant={decision() === "reject" ? "outline" : "ghost"}
             disabled={busy()}
-            aria-pressed={decision() === "reject"}
+            aria-pressed={`${decision() === "reject"}`}
             aria-keyshortcuts="R"
             onClick={(event) =>
               chooseDecision("reject", event.currentTarget as HTMLButtonElement)
@@ -437,7 +433,7 @@ function DecideBar(props: {
               }}
               variant="outline"
               disabled={busy() || alternatives().length === 0}
-              aria-expanded={overflowOpen()}
+              aria-expanded={`${overflowOpen()}`}
               aria-controls={overflowOpen() ? overflowId : undefined}
               onClick={() => setOverflowOpen((open) => !open)}
             >
@@ -465,7 +461,7 @@ function DecideBar(props: {
               >
                 <UIButton
                   variant="outline"
-                  aria-pressed={decision() === "supersede"}
+                  aria-pressed={`${decision() === "supersede"}`}
                   onClick={() => chooseDecision("supersede", overflowTrigger)}
                 >
                   Supersede with draft…
@@ -531,8 +527,8 @@ function DecideBar(props: {
             }
           >
             <option value="">Choose a pending draft…</option>
-            <For each={alternatives()}>
-              {(row) => <option value={row._id}>{row.title}</option>}
+            <For each={alternatives()} keyed={(row) => row._id}>
+              {(row) => <option value={row()._id}>{row().title}</option>}
             </For>
           </UISelect>
         </div>
@@ -576,7 +572,7 @@ function DecideBar(props: {
               <UIButton
                 variant="solid"
                 disabled={!canConfirm()}
-                aria-busy={busy()}
+                aria-busy={`${busy()}`}
                 onClick={confirmDecision}
               >
                 {busy()
@@ -672,29 +668,25 @@ function ReviewWorkspace(props: {
   /** Focus is inside this panel as it unmounts: move it somewhere stable. */
   onFocusOrphaned: () => void;
 }) {
-  const [editMode, setEditMode] = createSignal(false);
-  const [shortcutScope, setShortcutScope] = createSignal<HTMLElement>();
+  let shortcutScope: HTMLDivElement | undefined;
 
   // Owner cleanup runs before the DOM is removed, so focus can still be read
   // here and moved before it would fall to <body>.
   onCleanup(() => {
-    if (shortcutScope()?.contains(document.activeElement)) {
+    if (shortcutScope?.contains(document.activeElement)) {
       props.onFocusOrphaned();
     }
   });
-  const [workingPayload, setWorkingPayload] = createSignal<
-    AgentDraftPayload | undefined
-  >(props.context.draft.payload);
-
-  createEffect(
-    on(
-      () => props.context.draft._id,
-      () => {
-        setEditMode(false);
-        setWorkingPayload(props.context.draft.payload);
-      },
-    ),
+  const initialDraft = createMemo(() => props.context.draft, {
+    equals: (previous, next) => previous._id === next._id,
+  });
+  const [workingPayload, setWorkingPayload] = createSignal(
+    () => initialDraft().payload,
   );
+  const [editMode, setEditMode] = createSignal(() => {
+    initialDraft();
+    return false;
+  });
 
   const editedFields = createMemo(() =>
     editableFieldDiff(
@@ -712,7 +704,7 @@ function ReviewWorkspace(props: {
   return (
     // Shortcut scope: the single-key a/r/e bindings live on this container, so
     // they only fire while focus is inside the draft under review.
-    <div ref={setShortcutScope} tabIndex={-1}>
+    <div ref={shortcutScope} tabindex={-1}>
       <DraftReviewStory
         context={props.context}
         payload={workingPayload()}
@@ -725,7 +717,7 @@ function ReviewWorkspace(props: {
             payload={workingPayload()}
             editMode={editMode()}
             editedFields={editedFields()}
-            shortcutScope={shortcutScope}
+            shortcutScope={() => shortcutScope}
             onEnterEdit={() => setEditMode(true)}
             onCancelEdit={cancelEdits}
             onApproved={props.onApproved}
@@ -738,7 +730,7 @@ function ReviewWorkspace(props: {
 }
 
 export function AgentDraftsPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Review Queue — Frequency Music";
   });
 
@@ -757,9 +749,6 @@ export function AgentDraftsPage() {
   const pendingHypothesisCount = createQueryWithStatus(
     api.agentDrafts.countPendingHypothesesPublic,
   );
-  const [queueDraftId, setQueueDraftId] = createSignal<DraftId | null>(null);
-  const activeDraftId = () =>
-    linkBlocksQueue() ? null : (linkedDraftId() ?? queueDraftId());
   const [navigationError, setNavigationError] = createSignal<string | null>(
     null,
   );
@@ -781,12 +770,32 @@ export function AgentDraftsPage() {
   // The queue renders from ids, not row objects: every subscription update
   // delivers fresh objects, and keying on them would remount every button
   // (dropping focus) whenever any draft changed.
-  const rowIds = createMemo(() => rows().map((row) => row._id), [], {
+  const rowIds = createMemo(() => rows().map((row) => row._id), {
     equals: sameIds,
   });
   const rowsById = createMemo(
     () => new Map(rows().map((row) => [row._id, row] as const)),
   );
+  const queue = createMemo<{
+    ids: DraftId[];
+    selected: DraftId | null;
+    linked: boolean;
+  }>((previous) => {
+    const ids = rowIds();
+    const selected = previous?.selected ?? null;
+    const linked = Boolean(linkedDraftId() || linkBlocksQueue());
+    if (linked || (selected && ids.includes(selected)))
+      return { ids, selected, linked };
+    return {
+      ids,
+      linked,
+      selected: selected
+        ? successorDraftId(ids, previous?.ids ?? [], selected)
+        : (ids[0] ?? null),
+    };
+  });
+  const activeDraftId = () =>
+    linkBlocksQueue() ? null : (linkedDraftId() ?? queue().selected);
   const [announcement, announce] = createAnnouncer();
   let reviewPanel: HTMLElement | undefined;
   /**
@@ -800,10 +809,9 @@ export function AgentDraftsPage() {
    * left the queue. Checks `rowIds()` rather than the DOM: owner cleanup runs
    * before a retired row's button is detached.
    */
-  function focusActiveRow() {
-    const draftId = activeDraftId();
+  function focusActiveRow(draftId = activeDraftId(), ids = rowIds()) {
     const target =
-      draftId && rowIds().includes(draftId)
+      draftId && ids.includes(draftId)
         ? queueButtonDomId(draftId)
         : PAGE_TITLE_ID;
     document.getElementById(target)?.focus();
@@ -834,25 +842,12 @@ export function AgentDraftsPage() {
     },
   );
 
-  // The one place a successor is picked: a decided or removed draft hands
-  // over to the next row in the previous order, not back to the top.
-  createEffect<readonly DraftId[]>((previousIds = []) => {
-    const ids = rowIds();
-    // Explicit links survive queue removal, terminal status, and an empty queue.
-    if (linkedDraftId() || linkBlocksQueue()) return ids;
-    const selected = queueDraftId();
-    const handOff =
-      focusAfterRemovalOf !== null && !ids.includes(focusAfterRemovalOf);
-    if (handOff) focusAfterRemovalOf = null;
-    if (!selected || !ids.includes(selected)) {
-      setQueueDraftId(
-        selected
-          ? successorDraftId(ids, previousIds, selected)
-          : (ids[0] ?? null),
-      );
-      if (handOff) focusActiveRow();
+  createEffect(queue, ({ ids, selected, linked }, previous) => {
+    if (linked) return;
+    if (focusAfterRemovalOf && !ids.includes(focusAfterRemovalOf)) {
+      focusAfterRemovalOf = null;
+      if (selected !== previous?.selected) focusActiveRow(selected, ids);
     }
-    return ids;
   });
 
   const queueError = () =>
@@ -881,7 +876,7 @@ export function AgentDraftsPage() {
     <section class={pageClass}>
       <UICard class={violetCardClass}>
         <p class={eyebrowClass}>Human review gate</p>
-        <h1 id={PAGE_TITLE_ID} tabIndex={-1} class={pageTitleClass}>
+        <h1 id={PAGE_TITLE_ID} tabindex={-1} class={pageTitleClass}>
           Draft Review Queue
         </h1>
         <p class={leadClass}>
@@ -1011,7 +1006,7 @@ export function AgentDraftsPage() {
                             activeDraftId() === draftId &&
                               activeQueueButtonClass,
                           )}
-                          aria-pressed={activeDraftId() === draftId}
+                          aria-pressed={`${activeDraftId() === draftId}`}
                           onClick={() => void selectDraft(draftId)}
                         >
                           <div class={queueRowHeaderClass}>

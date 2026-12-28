@@ -21,13 +21,19 @@ jobs:
           # into .git/config.
           persist-credentials: false
 
+      - name: Use the runner image's Bun when current
+        id: runner-bun
+        if: runner.environment == 'self-hosted'
+        run: |
+          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Setup Bun
+        if: steps.runner-bun.outputs.ready != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.4.2"
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
           node-version: "26"
           cache: true
@@ -38,7 +44,7 @@ jobs:
 
       - name: Generate public editorial snapshot
         env:
-          CONVEX_URL: ${{ vars.CONVEX_SELF_HOSTED_URL || 'https://convex.resonantprojects.art' }}
+          CONVEX_SELF_HOSTED_URL: ${{ vars.CONVEX_SELF_HOSTED_URL || 'https://convex.resonantprojects.art' }}
           DEV_BYPASS_SECRET: ${{ secrets.AUTH_BYPASS_SECRET }}
           PUBLIC_APP_BASE_URL: ${{ vars.PUBLIC_APP_BASE_URL || 'https://app.resonantprojects.art' }}
         run: |

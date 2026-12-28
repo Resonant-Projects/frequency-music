@@ -1,18 +1,16 @@
 import { ConvexError, v } from "convex/values";
 import { currentExtractions } from "./extractions";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internal } from "./_generated/api";
-import {
-  action,
-  type DatabaseReader,
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { type DatabaseReader, mutation, query } from "./_generated/server";
 import { type AppIdentity, requireAuth } from "./auth";
 import { creatorOf } from "./creatorIdentity";
 import { deriveFailureArchiveEntries } from "./failures";
+import {
+  editorialArtifactKindValidator,
+  editorialArtifactStatusValidator,
+  editorialEvidenceStatusValidator,
+  visibilityValidator,
+} from "./schema";
 import {
   editorialArtifactExportEntryValidator,
   editorialArtifactReturnValidator,
@@ -22,32 +20,6 @@ import {
 } from "./validators";
 
 export const PUBLIC_EDITORIAL_EXPORT_VERSION = "public_editorial_v1" as const;
-
-const kindValidator = v.union(
-  v.literal("experiment_recap"),
-  v.literal("what_changed_my_mind"),
-  v.literal("campaign_summary"),
-  v.literal("thesis_summary"),
-);
-
-const evidenceStatusValidator = v.union(
-  v.literal("supported"),
-  v.literal("mixed"),
-  v.literal("speculative"),
-);
-
-const statusValidator = v.union(
-  v.literal("draft"),
-  v.literal("in_review"),
-  v.literal("approved"),
-  v.literal("published"),
-);
-
-const visibilityValidator = v.union(
-  v.literal("private"),
-  v.literal("followers"),
-  v.literal("public"),
-);
 
 const publishValidationValidator = v.object({
   canSubmitForReview: v.boolean(),
@@ -817,8 +789,8 @@ export function buildExportEntry(
 
 export const list = query({
   args: {
-    kind: v.optional(kindValidator),
-    status: v.optional(statusValidator),
+    kind: v.optional(editorialArtifactKindValidator),
+    status: v.optional(editorialArtifactStatusValidator),
     limit: v.optional(v.number()),
     devBypassSecret: v.optional(v.string()),
   },
@@ -985,7 +957,7 @@ export const createDraftFromThesis = mutation({
 export const update = mutation({
   args: {
     id: v.id("editorialArtifacts"),
-    kind: v.optional(kindValidator),
+    kind: v.optional(editorialArtifactKindValidator),
     title: v.optional(v.string()),
     dek: v.optional(v.string()),
     slug: v.optional(v.string()),
@@ -993,7 +965,7 @@ export const update = mutation({
     whyItMattersMd: v.optional(v.string()),
     uncertaintyMd: v.optional(v.string()),
     whatChangedMd: v.optional(v.union(v.string(), v.null())),
-    evidenceStatus: v.optional(evidenceStatusValidator),
+    evidenceStatus: v.optional(editorialEvidenceStatusValidator),
     visibility: v.optional(visibilityValidator),
     publicEvidenceCards: v.optional(v.array(publicEvidenceCardValidator)),
     linkedIds: v.optional(editorialLinkedIdsValidator),
@@ -1087,7 +1059,7 @@ export const submitForReview = mutation({
     devBypassSecret: v.optional(v.string()),
   },
   returns: v.object({
-    status: statusValidator,
+    status: editorialArtifactStatusValidator,
     validation: publishValidationValidator,
   }),
   handler: async (ctx, args) => {
@@ -1126,7 +1098,7 @@ export const approve = mutation({
     devBypassSecret: v.optional(v.string()),
   },
   returns: v.object({
-    status: statusValidator,
+    status: editorialArtifactStatusValidator,
     validation: publishValidationValidator,
   }),
   handler: async (ctx, args) => {
@@ -1159,7 +1131,7 @@ export const publish = mutation({
     devBypassSecret: v.optional(v.string()),
   },
   returns: v.object({
-    status: statusValidator,
+    status: editorialArtifactStatusValidator,
     validation: publishValidationValidator,
   }),
   handler: async (ctx, args) => {
@@ -1320,56 +1292,5 @@ export const setAstroExportMetadata = mutation({
   handler: async (ctx, args) => {
     await requireAuth(ctx, args);
     return await patchAstroExportMetadata(ctx, args);
-  },
-});
-
-export const setAstroExportMetadataInternal = internalMutation({
-  args: {
-    id: v.id("editorialArtifacts"),
-    exportPath: v.string(),
-    exportSha: v.string(),
-    exportedAt: v.number(),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    return await patchAstroExportMetadata(ctx, args);
-  },
-});
-
-export const getExportBundleInternal = internalQuery({
-  args: {},
-  returns: exportBundleReturnValidator,
-  handler: async (ctx) => {
-    return await loadPublishedExportBundle(ctx.db);
-  },
-});
-
-export const exportForAstro = action({
-  args: {
-    outputDir: v.optional(v.string()),
-    devBypassSecret: v.optional(v.string()),
-  },
-  returns: v.object({
-    version: v.literal(PUBLIC_EDITORIAL_EXPORT_VERSION),
-    outputDir: v.string(),
-    exportedCount: v.number(),
-    manifestPath: v.string(),
-  }),
-  handler: async (
-    ctx,
-    args,
-  ): Promise<{
-    version: typeof PUBLIC_EDITORIAL_EXPORT_VERSION;
-    outputDir: string;
-    exportedCount: number;
-    manifestPath: string;
-  }> => {
-    await requireAuth(ctx, args);
-    return await ctx.runAction(
-      internal.editorialExports.exportForAstroInternal,
-      {
-        outputDir: args.outputDir,
-      },
-    );
   },
 });

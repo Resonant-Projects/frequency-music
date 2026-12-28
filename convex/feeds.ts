@@ -1,7 +1,13 @@
 import { requireDecisionUser } from "./decisionIdentity";
 import { nextRevision } from "./shared/decisionIntents";
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import {
+  internalMutation,
+  mutation,
+  type MutationCtx,
+  query,
+} from "./_generated/server";
 import { requireAuth } from "./auth";
 import { MAX_FEED_ENABLE_STATE_IDS } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
@@ -11,9 +17,6 @@ import { feedReturnValidator } from "./validators";
 // QUERIES
 // ============================================================================
 
-/**
- * List all enabled feeds
- */
 export const listEnabled = query({
   args: {},
   returns: v.array(feedReturnValidator),
@@ -25,9 +28,6 @@ export const listEnabled = query({
   },
 });
 
-/**
- * List all feeds
- */
 export const list = query({
   args: {},
   returns: v.array(feedReturnValidator),
@@ -36,9 +36,6 @@ export const list = query({
   },
 });
 
-/**
- * Get a single feed
- */
 export const get = query({
   args: { id: v.id("feeds") },
   returns: v.union(feedReturnValidator, v.null()),
@@ -75,9 +72,6 @@ export const getByIds = query({
 // MUTATIONS
 // ============================================================================
 
-/**
- * Create a new feed
- */
 export const create = mutation({
   args: {
     name: v.string(),
@@ -153,9 +147,6 @@ export const proposeFeed = internalMutation({
   },
 });
 
-/**
- * Update feed poll timestamp
- */
 export const updateLastPolled = internalMutation({
   args: {
     id: v.id("feeds"),
@@ -168,15 +159,41 @@ export const updateLastPolled = internalMutation({
     await ctx.db.patch("feeds", args.id, {
       revision: nextRevision(feed),
       lastPolledAt: args.lastPolledAt,
-      lastItemAt: args.lastItemAt,
+      // A poll that found nothing new carries no date.
+      ...(args.lastItemAt === undefined ? {} : { lastItemAt: args.lastItemAt }),
+      ...(feed.metadata?.pollFailure
+        ? { metadata: { ...feed.metadata, pollFailure: undefined } }
+        : {}),
       updatedAt: Date.now(),
     });
   },
 });
 
-/**
- * Toggle feed enabled status
- */
+/** Keep the last poll failure on the feed until a poll succeeds. */
+export const recordPollFailure = internalMutation({
+  args: { id: v.id("feeds"), error: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const feed = await ctx.db.get("feeds", args.id);
+    if (!feed) return null;
+    const now = Date.now();
+    const previous = feed.metadata?.pollFailure;
+    await ctx.db.patch("feeds", args.id, {
+      metadata: {
+        ...feed.metadata,
+        pollFailure: {
+          error: args.error.slice(0, 500),
+          since: previous?.since ?? now,
+          count: (previous?.count ?? 0) + 1,
+        },
+      },
+      revision: nextRevision(feed),
+      updatedAt: now,
+    });
+    return null;
+  },
+});
+
 export const setEnabled = mutation({
   args: {
     id: v.id("feeds"),
@@ -212,9 +229,6 @@ export const setEnabled = mutation({
   },
 });
 
-/**
- * Delete a feed
- */
 export const remove = mutation({
   args: { id: v.id("feeds"), devBypassSecret: v.optional(v.string()) },
   returns: v.null(),
@@ -229,9 +243,6 @@ export const remove = mutation({
 // SEED DATA - Initial feeds from source document
 // ============================================================================
 
-/**
- * Seed the initial feeds from the source document
- */
 export const seedInitialFeeds = internalMutation({
   args: {},
   returns: v.array(
@@ -309,7 +320,6 @@ export const seedInitialFeeds = internalMutation({
 
     const results = [];
     for (const feed of feeds) {
-      // Check if already exists
       const existing = await ctx.db
         .query("feeds")
         .withIndex("by_url", (q) => q.eq("url", feed.url))
@@ -334,10 +344,7 @@ export const seedInitialFeeds = internalMutation({
 });
 
 /** Called only after a human confirmation and its target revision check. */
-export async function applyFeedProposal(
-  ctx: import("./_generated/server").MutationCtx,
-  id: import("./_generated/dataModel").Id<"feeds">,
-) {
+export async function applyFeedProposal(ctx: MutationCtx, id: Id<"feeds">) {
   const feed = await ctx.db.get(id);
   if (
     !feed ||

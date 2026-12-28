@@ -7,10 +7,8 @@ import {
 
 import {
   buildGraphInvocation,
-  buildWeeklyBriefMessages,
   type ClaimedRun,
   DEFAULT_RESEARCH_LIMIT,
-  DEFAULT_WEEKLY_BRIEF_SEED,
   isKnownGraphName,
   redactError,
   resolveResearchLimit,
@@ -113,32 +111,21 @@ describe("worker graph-input mapping", () => {
     expect(resolveResearchLimit({ limit: 9999 })).toBe(100);
   });
 
-  test("weekly-brief passes provided messages through, normalizing strings", () => {
-    const invocation = buildGraphInvocation(
-      claimedRun({
-        runId: "run_w",
-        graphName: "weekly-brief",
-        input: { messages: ["hello brief"] },
-      }),
-    );
-    if (invocation.graphName !== "weekly-brief") throw new Error("narrowing");
-    expect(invocation.input.messages).toEqual([
-      { role: "user", content: "hello brief" },
-    ]);
-  });
-
-  test("weekly-brief seeds a default message when none provided", () => {
-    expect(buildWeeklyBriefMessages(undefined)).toEqual([
-      { role: "user", content: DEFAULT_WEEKLY_BRIEF_SEED },
-    ]);
-    expect(buildWeeklyBriefMessages({ messages: [] })).toEqual([
-      { role: "user", content: DEFAULT_WEEKLY_BRIEF_SEED },
-    ]);
-  });
-
-  test("weekly-brief keeps structured message objects intact", () => {
-    const msg = { role: "system", content: "seed" };
-    expect(buildWeeklyBriefMessages({ messages: [msg] })).toEqual([msg]);
+  test("weekly-brief receives claimed-run provenance without the Turn id", () => {
+    const claim = claimedRun({
+      runId: "run_w",
+      graphName: "weekly-brief",
+      input: { briefId: "brief_1" },
+    });
+    expect(buildGraphInvocation(claim)).toEqual({
+      graphName: "weekly-brief",
+      input: { agentRunId: "run_w" },
+    });
+    const traceUrl = "https://trace.example/weekend-pick";
+    expect(buildGraphInvocation({ ...claim, traceUrl }).input).toEqual({
+      agentRunId: "run_w",
+      traceUrl,
+    });
   });
 
   test("correspondence-miner receives claimed-run provenance and bounded input", () => {
@@ -237,24 +224,25 @@ describe("worker graph-input mapping", () => {
     });
   });
 
-  test("source-scout recapture mode comes from the run input", () => {
+  test("source-scout recapture mode comes from the run input and forwards backlogCursor", () => {
     const invocation = buildGraphInvocation(
       claimedRun({
         runId: "run_recapture",
         graphName: "source-scout",
-        input: { mode: "recapture" },
+        input: { mode: "recapture", backlogCursor: "page-26" },
       }),
     );
     if (invocation.graphName !== "source-scout") throw new Error("narrowing");
     expect(invocation.input).toEqual({
       agentRunId: "run_recapture",
       mode: "recapture",
+      backlogCursor: "page-26",
     });
     const other = buildGraphInvocation(
       claimedRun({
         runId: "run_scout",
         graphName: "source-scout",
-        input: { mode: "something-else" },
+        input: { mode: "something-else", backlogCursor: "ignored" },
       }),
     );
     expect(other.input).toEqual({ agentRunId: "run_scout" });

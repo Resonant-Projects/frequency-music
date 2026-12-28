@@ -2,7 +2,7 @@
 // No env-file loading. Only the inspected subprocess is given the inherited key.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve as resolvePath } from "node:path";
 
 const failure = (code) => ({ complete: false, code });
 
@@ -17,7 +17,7 @@ export function supervise(command, args, options = {}) {
     deadlineMs = 30_000,
     maxBytes = 16 * 1024 * 1024,
   } = options;
-  return new Promise((accept) => {
+  return new Promise((resolve) => {
     const started = performance.now();
     let settled = false;
     let bytes = 0;
@@ -44,7 +44,7 @@ export function supervise(command, args, options = {}) {
       child?.stdout?.destroy();
       child?.stderr?.destroy();
       child?.unref();
-      accept(result);
+      resolve(result);
     };
     const interrupted = () => finish({ error: failure("capture_interrupted") });
     process.on("SIGTERM", interrupted);
@@ -119,14 +119,14 @@ export function supervise(command, args, options = {}) {
 
 if (
   process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const key = process.env.CONVEX_SELF_HOSTED_ADMIN_KEY;
   if (process.argv.length !== 2 || !key || process.platform === "win32") {
     console.error(JSON.stringify(failure("capture_invalid_input")));
     process.exitCode = 1;
   } else {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+    const root = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
     const result = await supervise(
       process.execPath,
       [

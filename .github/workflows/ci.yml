@@ -8,24 +8,37 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   root:
-    runs-on: [self-hosted, linux, x64, incus, garm, ephemeral]
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
+      - name: Use the runner image's Bun when current
+        id: runner-bun
+        if: runner.environment == 'self-hosted'
+        run: |
+          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.runner-bun.outputs.ready != 'true'
         with:
-          bun-version: "1.4.2"
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       - run: bun install --frozen-lockfile
       # Root suites import media runner/TTS modules, including media-owned Effect.
@@ -47,9 +60,12 @@ jobs:
       - run: python3 scripts/recovery/tests/test-native-pause-controller.py
 
   web:
+    needs: web-browser
+    if: ${{ !cancelled() }}
     # Enable web first, only after coordinator acceptance of the restricted
     # frequency-arc registration. Unset/false restores GARM; forks stay on GARM.
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_WEB_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -62,18 +78,26 @@ jobs:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
+      # Keep >= 1.4.1. Bun 1.3.13-1.4.0's streaming extractor flakily failed
+      # web's install with "Fail extracting tarball" (oven-sh/bun#34861,
+      # #40063). The probe's 1.5.0 floor and setup-bun's latest both clear it.
+      - name: Use the runner image's Bun when current
+        id: runner-bun
+        if: runner.environment == 'self-hosted'
+        run: |
+          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.runner-bun.outputs.ready != 'true'
         with:
-          # Keep >= 1.4.1. Bun 1.3.13-1.4.0's streaming extractor flakily
-          # failed web's install with "Fail extracting tarball"
-          # (oven-sh/bun#34861, #40063).
-          bun-version: "1.4.2"
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       # web tsc typechecks ../convex sources via _generated/api, which import
       # root-only packages — install root deps too or tsc fails on clean checkouts
@@ -84,6 +108,10 @@ jobs:
       - run: bun audit --prod
       - run: vpx panda codegen && vpx panda cssgen
       - run: vpx tsc --noEmit
+      - name: Run web unit tests
+        run: vp test
+        env:
+          APP_ENV: test
       # Renovate/verification branches do not create Vercel previews. Keep
       # bundling covered here without credentials or a shared backend.
       - name: Build web with inert verification settings
@@ -92,11 +120,65 @@ jobs:
           VITE_AUTH_BYPASS: "1"
           VITE_E2E_MODE: "0"
           VITE_CONVEX_URL: http://127.0.0.1:9
+      - name: Require the browser fixtures to pass
+        if: ${{ needs.web-browser.result != 'success' }}
+        run: exit 1
+
+  web-browser:
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the runner image's Bun when current
+        id: runner-bun
+        if: runner.environment == 'self-hosted'
+        run: |
+          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.runner-bun.outputs.ready != 'true'
+        with:
+          no-cache: true
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+        with:
+          node-version: "26"
+          cache: false
+          run-install: false
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: .
+      - run: bun install --frozen-lockfile
+      - run: vpx panda codegen && vpx panda cssgen
+      - name: Install Chromium
+        run: vpx playwright install --with-deps chromium
+      - name: Run local browser fixtures
+        run: |
+          vpx playwright test -c tests/auth/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/auth
+          vpx playwright test -c playwright.ui.config.ts --workers=1 --trace=retain-on-failure --output=test-results/review
+          vpx playwright test -c tests/markdown/playwright.config.ts --project chromium --workers=1 --trace=retain-on-failure --output=test-results/markdown
+          vpx playwright test -c tests/listen/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/listen
+          vpx playwright test -c tests/feedback/playwright.config.ts feedback.spec.ts --workers=1 --trace=retain-on-failure --output=test-results/feedback
+      - name: Upload failed browser traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-browser-traces
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 3
 
   agent:
     # Enable agent only after web acceptance. Roll back each job independently
     # by clearing its opt-in; never send fork PRs to the restricted ARC runner.
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_AGENT_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: agent
@@ -109,15 +191,23 @@ jobs:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
+      - name: Use the runner image's Bun when current
+        id: runner-bun
+        if: runner.environment == 'self-hosted'
+        run: |
+          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.runner-bun.outputs.ready != 'true'
         with:
-          bun-version: "1.4.2"
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       # agent tsc reaches ../convex/shared, whose imports (zod, convex-helpers)
       # resolve from root node_modules — install root deps too
@@ -130,22 +220,31 @@ jobs:
       - run: vp test
 
   media:
-    runs-on: [self-hosted, linux, x64, incus, garm, ephemeral]
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
+      - name: Use the runner image's Bun when current
+        id: runner-bun
+        if: runner.environment == 'self-hosted'
+        run: |
+          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.runner-bun.outputs.ready != 'true'
         with:
-          bun-version: "1.4.2"
           # Cached absolute paths can belong to a different runner home.
           no-cache: true
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
           node-version: "26"
-          cache: true
+          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+          cache: false
           run-install: false
       # media tsc reaches ../convex/shared, whose imports resolve from root
       # node_modules — install root deps too

@@ -10,6 +10,7 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import type { z } from "zod";
 import type { Id } from "./_generated/dataModel";
 import { requireAuth } from "./auth";
 import { readerQuery } from "./readerQuery";
@@ -161,7 +162,7 @@ export async function createSignedListeningSession(
   ctx: MutationCtx,
   args: {
     compositionId: Id<"compositions">;
-    payload: import("zod").infer<typeof listeningIntentPayloadZ>;
+    payload: z.infer<typeof listeningIntentPayloadZ>;
     transcript: string;
     userId: Id<"users">;
     intentId: Id<"decisionIntents">;

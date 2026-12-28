@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -115,7 +115,7 @@ const sessionCardClass = css({
 const preWrapHelperClass = cx(helperClass, css({ whiteSpace: "pre-wrap" }));
 
 export function FeedbackPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Feedback — Frequency Music";
   });
 
@@ -237,10 +237,8 @@ export function FeedbackPage() {
           onChange={(event) => setCompositionId(event.currentTarget.value)}
         >
           <option value="">Select composition</option>
-          <For each={compositions() ?? []}>
-            {(item: Doc<"compositions">) => (
-              <option value={String(item._id)}>{item.title}</option>
-            )}
+          <For each={compositions() ?? []} keyed={(row) => row._id}>
+            {(item) => <option value={item()._id}>{item().title}</option>}
           </For>
         </UISelect>
 
@@ -461,7 +459,7 @@ export function FeedbackPage() {
             type="submit"
             variant="solid"
             disabled={saving()}
-            aria-busy={saving()}
+            aria-busy={`${saving()}`}
           >
             Log Session
           </UIButton>

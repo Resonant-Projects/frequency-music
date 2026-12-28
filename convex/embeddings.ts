@@ -1,5 +1,4 @@
 "use node";
-/* eslint-disable no-underscore-dangle -- Convex vector results use `_id` and `_score`. */
 
 import { ConvexError, v } from "convex/values";
 import type { Infer } from "convex/values";
@@ -35,7 +34,9 @@ type FetchEmbeddingOptions = {
 };
 
 const sleep = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 
 export function parseEmbeddingResponse(value: unknown, expectedCount: number) {
   if (!value || typeof value !== "object" || !("data" in value)) return null;

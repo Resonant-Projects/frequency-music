@@ -1,5 +1,6 @@
+import { Markdown } from "../components/ui/markdown";
 import { Link, useParams } from "@tanstack/solid-router";
-import { createEffect, createSignal, For, on, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCellClass } from "../components/entity-card";
@@ -11,7 +12,6 @@ import {
   detailTitleClass,
   fieldLabelClass,
   goldDivider,
-  Markdown,
   metaLine,
   pageClass,
   proseClass,
@@ -110,14 +110,12 @@ export function HypothesisDetailPage() {
     limit: 100,
   }));
 
-  onMount(() => {
-    document.title = "Hypothesis — Frequency Music";
-  });
-
-  createEffect(() => {
-    const h = hypothesis();
-    if (h) document.title = `${h.title} — Frequency Music`;
-  });
+  createEffect(
+    () => hypothesis()?.title ?? "Hypothesis",
+    (title) => {
+      document.title = `${title} — Frequency Music`;
+    },
+  );
 
   const load = describeLoad(hypothesisQuery, "hypothesis");
 
@@ -136,23 +134,17 @@ export function HypothesisDetailPage() {
   const [dirty, setDirty] = createSignal(false);
   let seededHypothesisId: string | null = null;
 
-  createEffect(
-    on(
-      hypothesis,
-      (row) => {
-        if (!row) return;
-        const rowId = String(row._id);
-        const isNewRecord = rowId !== seededHypothesisId;
-        // Only (re)seed when the record changed or the drafts are untouched.
-        if (!isNewRecord && dirty()) return;
-        seededHypothesisId = rowId;
-        setWhyThisMattersDraft(row.whyThisMatters ?? "");
-        setThesisIdDraft(row.thesis?._id ? String(row.thesis._id) : "");
-        setDirty(false);
-      },
-      { defer: false },
-    ),
-  );
+  createEffect(hypothesis, (row) => {
+    if (!row) return;
+    const rowId = String(row._id);
+    const isNewRecord = rowId !== seededHypothesisId;
+    // Only (re)seed when the record changed or the drafts are untouched.
+    if (!isNewRecord && dirty()) return;
+    seededHypothesisId = rowId;
+    setWhyThisMattersDraft(row.whyThisMatters ?? "");
+    setThesisIdDraft(row.thesis?._id ? String(row.thesis._id) : "");
+    setDirty(false);
+  });
 
   async function setStatus(status: Status) {
     await updateHypothesis({
@@ -241,7 +233,6 @@ export function HypothesisDetailPage() {
       <Show when={hypothesis()}>
         {(h) => (
           <UICard>
-            {/* Badges */}
             <div class={headerBadgesClass}>
               <UIBadge tone="gold">{h().status}</UIBadge>
               <UIBadge tone="cream">{h().sourceIds.length} citations</UIBadge>
@@ -250,7 +241,6 @@ export function HypothesisDetailPage() {
               </Show>
             </div>
 
-            {/* Title */}
             <h1 class={detailTitleClass}>{h().title}</h1>
             <UINotice
               class={css({ mt: "2" })}
@@ -258,12 +248,10 @@ export function HypothesisDetailPage() {
               error={noticeError()}
             />
 
-            {/* Question */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Question</h2>
             <p class={questionClass}>{h().question}</p>
 
-            {/* Hypothesis */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Hypothesis</h2>
             <p class={bodyClass}>{h().hypothesis}</p>
@@ -289,12 +277,10 @@ export function HypothesisDetailPage() {
               )}
             </Show>
 
-            {/* Rationale */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Rationale</h2>
             <Markdown content={h().rationaleMd} />
 
-            {/* Concepts */}
             <Show when={(h().concepts ?? []).length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Concepts</h2>
@@ -305,7 +291,6 @@ export function HypothesisDetailPage() {
               </div>
             </Show>
 
-            {/* Open Questions */}
             <Show when={(h().openQuestions ?? []).length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Open Questions</h2>
@@ -316,7 +301,6 @@ export function HypothesisDetailPage() {
               </ul>
             </Show>
 
-            {/* Linked Sources */}
             <Show when={h().sources.length > 0}>
               <hr class={goldDivider} />
               <h2 class={sectionLabel}>Linked Sources</h2>
@@ -352,7 +336,6 @@ export function HypothesisDetailPage() {
               </div>
             </Show>
 
-            {/* Status Controls */}
             <hr class={goldDivider} />
             <h2 class={sectionLabel}>Meaning Metadata</h2>
             <div class={css({ display: "grid", gap: "3", mb: "4" })}>
@@ -369,10 +352,10 @@ export function HypothesisDetailPage() {
                   }}
                 >
                   <option value="">No thesis yet</option>
-                  <For each={thesesQuery.data() ?? []}>
-                    {(thesis: Doc<"theses">) => (
-                      <option value={String(thesis._id)}>
-                        {thesis.title} ({thesis.status})
+                  <For each={thesesQuery.data() ?? []} keyed={(row) => row._id}>
+                    {(thesis) => (
+                      <option value={thesis()._id}>
+                        {thesis().title} ({thesis().status})
                       </option>
                     )}
                   </For>
@@ -401,7 +384,7 @@ export function HypothesisDetailPage() {
               <div class={css({ display: "flex", justifyContent: "flex-end" })}>
                 <UIButton
                   variant="solid"
-                  aria-busy={pending() === "meaning"}
+                  aria-busy={pending() === "meaning" ? "true" : "false"}
                   onClick={() => void saveMeaningMetadata()}
                 >
                   Save Meaning Metadata
@@ -422,8 +405,10 @@ export function HypothesisDetailPage() {
                 {(status) => (
                   <UIButton
                     variant="outline"
-                    aria-pressed={h().status === status}
-                    aria-busy={pending() === `status:${status}`}
+                    aria-pressed={h().status === status ? "true" : "false"}
+                    aria-busy={
+                      pending() === `status:${status}` ? "true" : "false"
+                    }
                     onClick={() => void handleStatusClick(status)}
                   >
                     {status}
@@ -432,7 +417,6 @@ export function HypothesisDetailPage() {
               </For>
             </div>
 
-            {/* Resolution (only when evaluated) */}
             <Show when={h().status === "evaluated"}>
               <div class={css({ mt: "4" })}>
                 <h2 id="hyp-resolution-heading" class={sectionLabel}>
@@ -447,8 +431,10 @@ export function HypothesisDetailPage() {
                     {(res) => (
                       <UIButton
                         variant="outline"
-                        aria-pressed={h().resolution === res}
-                        aria-busy={pending() === `resolution:${res}`}
+                        aria-pressed={h().resolution === res ? "true" : "false"}
+                        aria-busy={
+                          pending() === `resolution:${res}` ? "true" : "false"
+                        }
                         onClick={() => void handleResolutionClick(res)}
                       >
                         {res}
@@ -459,7 +445,6 @@ export function HypothesisDetailPage() {
               </div>
             </Show>
 
-            {/* Meta */}
             <hr class={goldDivider} />
             <div class={metaLine}>
               Created: <DateTime value={h().createdAt} />

@@ -1,5 +1,6 @@
+import { Markdown } from "../components/ui/markdown";
 import { Link, useParams } from "@tanstack/solid-router";
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css } from "../../styled-system/css";
@@ -10,7 +11,6 @@ import {
   detailTitleClass,
   fieldLabelClass,
   goldDivider,
-  Markdown,
   metaLine,
   pageClass,
   sectionLabel,
@@ -86,17 +86,15 @@ export function CorrespondenceDetailPage() {
   }
 
   createEffect(
-    on(
-      () => params().correspondenceId,
-      () => {
-        setReviewOpen(false);
-        setNextStatus("evidenced");
-        setStatusReason("");
-        setSaving(false);
-        setNotice(null);
-        setNoticeError(null);
-      },
-    ),
+    () => params().correspondenceId,
+    () => {
+      setReviewOpen(false);
+      setNextStatus("evidenced");
+      setStatusReason("");
+      setSaving(false);
+      setNotice(null);
+      setNoticeError(null);
+    },
   );
 
   function beginReview(current: CorrespondenceStatus) {
@@ -106,8 +104,7 @@ export function CorrespondenceDetailPage() {
     setNotice(null);
     setNoticeError(null);
     setReviewOpen(true);
-    // The reason field mounts with the panel this tick; focus it once it exists.
-    queueMicrotask(() => reasonField?.focus());
+    onSettled(() => reasonField?.focus());
   }
 
   async function confirmStatus() {
@@ -172,8 +169,8 @@ export function CorrespondenceDetailPage() {
                 }}
                 variant="outline"
                 onClick={() => beginReview(row().status)}
-                aria-busy={saving()}
-                aria-expanded={reviewOpen()}
+                aria-busy={saving() ? "true" : "false"}
+                aria-expanded={reviewOpen() ? "true" : "false"}
                 aria-controls="correspondence-review-panel"
               >
                 Review lifecycle
@@ -231,11 +228,11 @@ export function CorrespondenceDetailPage() {
                 <div class={badgeRowClass}>
                   <UIButton
                     variant="solid"
-                    aria-busy={saving()}
+                    aria-busy={saving() ? "true" : "false"}
                     aria-disabled={
-                      saving() ||
-                      statusReason().trim().length === 0 ||
-                      undefined
+                      saving() || statusReason().trim().length === 0
+                        ? "true"
+                        : undefined
                     }
                     onClick={() => void confirmStatus()}
                   >

@@ -51,6 +51,9 @@ export function deriveOutcome(
   if (failureReason) {
     return { outcome: "failure_archived", failureReason };
   }
+  if (!summary.latestExpandVerdict) {
+    return null;
+  }
   switch (summary.latestExpandVerdict) {
     case "yes":
       return { outcome: "expand", failureReason: null };

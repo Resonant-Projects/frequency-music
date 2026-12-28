@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vite-plus/test";
-import { createComputed, createRoot, createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import {
   conceptSectorLookupNames,
@@ -135,19 +135,22 @@ describe("concept sector lookup", () => {
   });
 
   it("keeps its identity while a refreshed item list asks for the same names", () => {
-    createRoot((dispose) => {
+    const seen: string[][] = [];
+    const { dispose, setCurrent } = createRoot((dispose) => {
       const [current, setCurrent] = createSignal<PipelineItems | undefined>();
       const names = createConceptSectorLookupNames(current, 10);
-      const seen: string[][] = [];
-      createComputed(() => seen.push(names()));
-
-      setCurrent(items(["Tonnetz"]));
-      // A live query re-emits fresh objects with the same content.
-      setCurrent(items([" tonnetz "]));
-      setCurrent(items(["tonnetz", "timbre"]));
-
-      expect(seen).toEqual([[], ["tonnetz"], ["tonnetz", "timbre"]]);
-      dispose();
+      createEffect(names, (value) => {
+        seen.push(value);
+      });
+      return { dispose, setCurrent };
     });
+    flush();
+    flush(() => setCurrent(items(["Tonnetz"])));
+    // A live query re-emits fresh objects with the same content.
+    flush(() => setCurrent(items([" tonnetz "])));
+    flush(() => setCurrent(items(["tonnetz", "timbre"])));
+
+    expect(seen).toEqual([[], ["tonnetz"], ["tonnetz", "timbre"]]);
+    dispose();
   });
 });

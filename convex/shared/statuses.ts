@@ -16,6 +16,17 @@ export const SOURCE_STATUSES = [
 ] as const;
 export type SourceStatus = (typeof SOURCE_STATUSES)[number];
 
+/** Statuses that a person or a script can set; the others are results. */
+export const SETTABLE_SOURCE_STATUSES = [
+  "ingested",
+  "text_ready",
+  "extracted",
+  "review_needed",
+  "triaged",
+  "archived",
+] as const satisfies readonly SourceStatus[];
+export type SettableSourceStatus = (typeof SETTABLE_SOURCE_STATUSES)[number];
+
 export const SOURCE_BLOCKED_REASONS = [
   "no_text",
   "copyright",

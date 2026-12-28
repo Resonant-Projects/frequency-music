@@ -175,6 +175,29 @@ export const COVERAGE_GROUPS: readonly CoverageGroup[] = Object.freeze([
     components: [],
   },
   {
+    id: "atlas-mentions",
+    description:
+      "Verify a discovered Source-to-concept mention beyond the Atlas sample",
+    functions: fn("dashboard", "hasAtlasMention"),
+    httpRoutes: [],
+    crons: [],
+    components: [],
+  },
+  {
+    id: "search-titles-035",
+    description:
+      "Title lists and Source placement for site search (plan 035; undeployed)",
+    functions: fn(
+      "searchTitles",
+      "research",
+      "compositions",
+      "sourcePlacement",
+    ),
+    httpRoutes: [],
+    crons: [],
+    components: [],
+  },
+  {
     // Undeployed candidate: reported missing until its own release ships.
     // The sources.pdfStorageId field and index ship in the same schema push.
     id: "pdf-capture",
@@ -204,6 +227,21 @@ export const COVERAGE_GROUPS: readonly CoverageGroup[] = Object.freeze([
       "Signed-in viewer's users id and role for showing edit controls (plan 018; undeployed)",
     functions: fn("users", "viewer"),
     httpRoutes: [],
+    crons: [],
+    components: [],
+  },
+  {
+    id: "weekend-pick-054",
+    description:
+      "Weekend Pick storage, agent tools and its card on the Weekly Turn page (plans 054 and 056; undeployed)",
+    functions: fn(
+      "weekendPicks",
+      "loadForAgent",
+      "savePick",
+      "forBrief",
+      "answer",
+    ),
+    httpRoutes: agentToolRoutes("getWeekendPickContext", "saveWeekendPick"),
     crons: [],
     components: [],
   },

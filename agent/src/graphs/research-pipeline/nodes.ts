@@ -514,7 +514,7 @@ export async function createReviewDraftNode(
   const outcome = await createSpecialistOutcome(specialistInput);
   const draft = outcome.draft;
 
-  // Per-model-call quota audit trail called for in 00-master-sequence.md:
+  // Per-model-call quota audit trail:
   // provider used, model, usage, and threadId when Codex answered.
   const modelCallEvents = outcome.modelCall
     ? await appendRemoteAuditEvent(
@@ -663,8 +663,8 @@ export async function finalizeRunNode(
             }
           } catch (draftError) {
             // A needs_review run with no persisted draft can never be closed by a
-            // human. Fail the run so it leaves the review queue instead of
-            // wedging. See plan 013.
+            // human. Fail it so it leaves the review queue. See
+            // plans/archive/013-wire-reconcile-reviewed-runs.md.
             const draftFailureMessage = redactError(draftError);
             auditEvents.push(
               ...(await appendRemoteAuditEvent(

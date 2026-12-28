@@ -1,11 +1,11 @@
 import { Link, useNavigate } from "@tanstack/solid-router";
 import {
-  createEffect,
   createMemo,
   createSignal,
   For,
-  onMount,
+  onSettled,
   Show,
+  untrack,
 } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
@@ -88,7 +88,6 @@ type CampaignDraft = {
   title: string;
   question: string;
   descriptionMd: string;
-  status: CampaignStatus;
 };
 
 type CampaignSaveArgs = {
@@ -96,7 +95,7 @@ type CampaignSaveArgs = {
   title: string;
   question: string;
   descriptionMd?: string;
-  status: CampaignStatus;
+  status?: CampaignStatus;
 };
 
 const cardHeaderClass = css({
@@ -181,21 +180,26 @@ function buildDraft(campaign: Doc<"campaigns">): CampaignDraft {
     title: campaign.title,
     question: campaign.question,
     descriptionMd: campaign.descriptionMd ?? "",
-    status: campaign.status,
   };
 }
 
-function CampaignCard(props: {
+export function CampaignCard(props: {
   campaign: Doc<"campaigns">;
   thesisTitleById: Map<string, string>;
   onActivate: (id: Id<"campaigns">) => Promise<unknown>;
   onCreateRecap: (id: Id<"campaigns">) => Promise<void>;
   onSave: (args: CampaignSaveArgs) => Promise<unknown>;
 }) {
-  const [draft, setDraft] = createSignal<CampaignDraft>(
-    buildDraft(props.campaign),
-  );
   const [dirty, setDirty] = createSignal(false);
+  const savedCampaign = createMemo(() => props.campaign, {
+    equals: (previous, next) => previous.updatedAt === next.updatedAt,
+  });
+  const [draft, setDraft] = createSignal<CampaignDraft>((previous) => {
+    const campaign = savedCampaign();
+    return previous && untrack(dirty) ? previous : buildDraft(campaign);
+  });
+  // Unset means "whatever the campaign is now".
+  const [pickedStatus, setPickedStatus] = createSignal<CampaignStatus>();
   const [saving, setSaving] = createSignal(false);
   const [activating, setActivating] = createSignal(false);
   const [creatingRecap, setCreatingRecap] = createSignal(false);
@@ -207,11 +211,6 @@ function CampaignCard(props: {
   let heading: HTMLHeadingElement | undefined;
   let saveButton: HTMLButtonElement | undefined;
 
-  function resetDraftFromCampaign(campaign: Doc<"campaigns">) {
-    setDraft(buildDraft(campaign));
-    setDirty(false);
-  }
-
   function updateDraft<K extends keyof CampaignDraft>(
     key: K,
     value: CampaignDraft[K],
@@ -220,30 +219,19 @@ function CampaignCard(props: {
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
+  /** Forgets a settled pick, but not one made while the call ran. */
+  function settleStatus(settled: CampaignStatus | undefined) {
+    setPickedStatus((current) => (current === settled ? undefined : current));
+  }
+
   function clearNotice() {
     setNotice(null);
     setNoticeError(null);
   }
 
-  let lastCampaignId = String(props.campaign._id);
-  let lastUpdatedAt = props.campaign.updatedAt;
-
-  createEffect(() => {
-    const campaignId = String(props.campaign._id);
-    const updatedAt = props.campaign.updatedAt;
-    const changedCampaign = campaignId !== lastCampaignId;
-    const changedVersion = updatedAt !== lastUpdatedAt;
-
-    if (changedCampaign || (changedVersion && !dirty())) {
-      resetDraftFromCampaign(props.campaign);
-    }
-
-    lastCampaignId = campaignId;
-    lastUpdatedAt = updatedAt;
-  });
-
   async function saveCampaign() {
     const currentDraft = draft();
+    const status = pickedStatus();
     const title = currentDraft.title.trim();
     const question = currentDraft.question.trim();
     if (!title || !question) {
@@ -259,9 +247,11 @@ function CampaignCard(props: {
         title,
         question,
         descriptionMd: currentDraft.descriptionMd.trim() || undefined,
-        status: currentDraft.status,
+        status,
       });
-      setDirty(false);
+      // An edit made while the save ran is still unsaved.
+      setDirty(dirty() && draft() !== currentDraft);
+      settleStatus(status);
       setNotice("Campaign updated.");
       // A save bumps `updatedAt`, which reorders the list and can drop focus
       // from the moved card's button.
@@ -283,6 +273,7 @@ function CampaignCard(props: {
 
   async function handleActivate() {
     if (busy()) return;
+    const status = pickedStatus();
     setActivating(true);
     clearNotice();
     // Activation hides this button for the now-active card, and the Convex
@@ -295,7 +286,7 @@ function CampaignCard(props: {
     heading?.focus();
     try {
       await props.onActivate(props.campaign._id);
-      setDirty(false);
+      settleStatus(status);
       setNotice("Active campaign updated.");
       // Activation bumps `updatedAt`, which reorders the list; moving the
       // card node resets focus inside it, so put it back on the heading.
@@ -314,7 +305,8 @@ function CampaignCard(props: {
     setCreatingRecap(true);
     clearNotice();
     try {
-      if (dirty() && !(await saveCampaign())) return;
+      const unsaved = dirty() || pickedStatus() !== undefined;
+      if (unsaved && !(await saveCampaign())) return;
       await props.onCreateRecap(props.campaign._id);
     } catch (error) {
       setNoticeError(`Campaign summary draft failed: ${describeError(error)}`);
@@ -338,8 +330,8 @@ function CampaignCard(props: {
           <UIButton
             variant="outline"
             onClick={() => void handleActivate()}
-            aria-busy={activating()}
-            aria-disabled={busy() || undefined}
+            aria-busy={`${activating()}`}
+            aria-disabled={busy() ? "true" : undefined}
           >
             {activating() ? "Activating..." : "Set Active"}
           </UIButton>
@@ -347,8 +339,8 @@ function CampaignCard(props: {
         <UIButton
           variant="outline"
           onClick={() => void handleCreateRecap()}
-          aria-busy={creatingRecap()}
-          aria-disabled={busy() || undefined}
+          aria-busy={`${creatingRecap()}`}
+          aria-disabled={busy() ? "true" : undefined}
         >
           {creatingRecap() ? "Creating summary..." : "Create summary"}
         </UIButton>
@@ -410,9 +402,9 @@ function CampaignCard(props: {
       </label>
       <UISelect
         id={`campaign-${props.campaign._id}-status`}
-        value={draft().status}
+        value={pickedStatus() ?? props.campaign.status}
         onChange={(event) =>
-          updateDraft("status", event.currentTarget.value as CampaignStatus)
+          setPickedStatus(event.currentTarget.value as CampaignStatus)
         }
       >
         <option value="active">active</option>
@@ -446,8 +438,8 @@ function CampaignCard(props: {
           variant="outline"
           class={pushEndClass}
           onClick={() => void handleSave()}
-          aria-busy={saving()}
-          aria-disabled={busy() || undefined}
+          aria-busy={`${saving()}`}
+          aria-disabled={busy() ? "true" : undefined}
         >
           {saving() ? "Saving..." : "Save Campaign"}
         </UIButton>
@@ -458,7 +450,7 @@ function CampaignCard(props: {
 
 export function WeeklyTurnsPage() {
   const navigate = useNavigate();
-  onMount(() => {
+  onSettled(() => {
     document.title = "Weekly Turns — Frequency Music";
   });
 
@@ -471,7 +463,10 @@ export function WeeklyTurnsPage() {
   const theses = createQuery(api.theses.list, () => ({
     limit: 100,
   }));
-  const steering = createQueryWithStatus(api.campaigns.getRecommendedActions);
+  const steering = createQueryWithStatus(
+    api.campaigns.getRecommendedActions,
+    {},
+  );
 
   const briefRows = createMemo<Doc<"weeklyBriefs">[]>(
     () => (briefs.data() ?? []) as Doc<"weeklyBriefs">[],
@@ -479,18 +474,6 @@ export function WeeklyTurnsPage() {
   const campaignRows = createMemo<Doc<"campaigns">[]>(
     () => (campaigns.data() ?? []) as Doc<"campaigns">[],
   );
-  // Each live update delivers fresh row objects. Keying the cards by id keeps a
-  // card (its draft, notice and focused control) mounted across those updates.
-  const campaignIds = createMemo(() =>
-    campaignRows().map((campaign) => String(campaign._id)),
-  );
-  const campaignById = createMemo(() => {
-    const map = new Map<string, Doc<"campaigns">>();
-    for (const campaign of campaignRows()) {
-      map.set(String(campaign._id), campaign);
-    }
-    return map;
-  });
   const thesisTitleById = createMemo(() => {
     const map = new Map<string, string>();
     for (const thesis of (theses() ?? []) as Doc<"theses">[]) {
@@ -587,8 +570,8 @@ export function WeeklyTurnsPage() {
           <UIButton
             variant="solid"
             type="button"
-            aria-busy={generating()}
-            aria-disabled={generating() || undefined}
+            aria-busy={`${generating()}`}
+            aria-disabled={generating() ? "true" : undefined}
             onClick={() => void runGenerate()}
           >
             {generating() ? "Generating..." : "Generate Now"}
@@ -729,21 +712,17 @@ export function WeeklyTurnsPage() {
                 </p>
               </Show>
               <UIList class={stackClass}>
-                <For each={campaignIds()}>
-                  {(campaignId) => (
-                    <Show when={campaignById().get(campaignId)}>
-                      {(campaign) => (
-                        <li>
-                          <CampaignCard
-                            campaign={campaign()}
-                            thesisTitleById={thesisTitleById()}
-                            onActivate={(id) => setActiveCampaign({ id })}
-                            onCreateRecap={handleCreateCampaignRecap}
-                            onSave={updateCampaign}
-                          />
-                        </li>
-                      )}
-                    </Show>
+                <For each={campaignRows()} keyed={(campaign) => campaign._id}>
+                  {(campaign) => (
+                    <li>
+                      <CampaignCard
+                        campaign={campaign()}
+                        thesisTitleById={thesisTitleById()}
+                        onActivate={(id) => setActiveCampaign({ id })}
+                        onCreateRecap={handleCreateCampaignRecap}
+                        onSave={updateCampaign}
+                      />
+                    </li>
                   )}
                 </For>
               </UIList>

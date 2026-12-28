@@ -449,7 +449,7 @@ export function normalizeProse(input: string): string {
   // Essay numbers: "(#64)" after a title is dropped; "#82 asked" and
   // "essay #84" become "essay 82" and "essay 84".
   text = text
-    .replaceAll(/\\"/g, '"')
+    .replaceAll('\\"', '"')
     .replaceAll(/\s*\(#\d+\)/g, "")
     .replaceAll(/\b[Ee]ssays? #(\d+)/g, (match, n: string) =>
       match.startsWith("E") ? `Essay ${n}` : `essay ${n}`,

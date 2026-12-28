@@ -118,6 +118,19 @@ export const extractSource = action({
   },
 });
 
+export const extractQueuedSource = internalAction({
+  args: { sourceId: v.id("sources"), model: v.optional(v.string()) },
+  returns: extractionOutcomeValidator,
+  handler: async (ctx, args): Promise<ExtractionOutcome> => {
+    const prepared = await ctx.runMutation(
+      internal.extractInternal.beginExtraction,
+      { sourceId: args.sourceId, model: args.model || DEFAULT_MODEL },
+    );
+    if (prepared.skipped) return { skipped: true, reason: prepared.reason };
+    return executeAttempt(ctx, prepared.attemptId);
+  },
+});
+
 async function executeAttempt(
   ctx: ActionCtx,
   attemptId: Id<"extractionAttempts">,

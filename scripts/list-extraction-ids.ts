@@ -3,10 +3,10 @@
  * Outputs compact JSON to avoid truncation.
  */
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { getConvexClient } from "./lib/convexClient";
 
-const client = new ConvexHttpClient(process.env.CONVEX_URL!);
+const client = getConvexClient();
 
 interface ExtractionRow {
   _id: string;
@@ -18,7 +18,7 @@ interface ExtractionRow {
 }
 
 async function main() {
-  // Get all extractions in batches
+  // One read of the 200 most recent extractions, not the whole table.
   const all: ExtractionRow[] = [];
   const batch = (await client.query(api.extractions.listRecent, {
     limit: 200,
@@ -41,7 +41,6 @@ async function main() {
   console.error(`Zero claims: ${zeroClaims}`);
   console.error(`Zero params: ${zeroParams}`);
 
-  // Write to file
   const fs = await import("node:fs");
   fs.writeFileSync("/tmp/ext-summary.json", JSON.stringify(summary, null, 2));
   console.error("Written to /tmp/ext-summary.json");

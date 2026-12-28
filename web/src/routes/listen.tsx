@@ -1,17 +1,8 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onMount,
-  onCleanup,
-  Show,
-} from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { useSearch } from "@tanstack/solid-router";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
-import { createKeyedRows } from "../lib/keyed-rows";
 import { AudioFeedbackQueue } from "../components/audio-feedback";
 import { AudioPlayer } from "../components/audio-player";
 import { StudioComparisons } from "../components/studio-comparison";
@@ -199,30 +190,22 @@ export function ListenPage() {
     const value = search().audio;
     return typeof value === "string" && value ? value : undefined;
   };
-  onMount(() => {
+  onSettled(() => {
     document.title = "Listen — Frequency Music";
   });
   // Status-bearing queries: a failed query must read as a failure, not as
   // "no shootouts yet" or "not chosen".
   const shootouts = createQueryWithStatus(api.listen.shootouts, () => ({}));
-  // Keyed by group so a refresh (a reveal, a new shootout) keeps the pressed
-  // row button mounted.
-  const shootoutRows = createKeyedRows(
-    () => shootouts.data(),
-    (row) => String(row.groupId),
-  );
   const subscription = createQueryWithStatus(
     api.podcast.subscription,
     () => ({}),
   );
   const houseVoice = createQueryWithStatus(api.settings.houseVoice, () => ({}));
-  const [groupId, setGroupId] = createSignal<Id<"blindGroups"> | null>(null);
   // Latch the first shootout once; tracking row 0 would jump to a newer
   // shootout mid-rating and remount the group, discarding the form.
-  createEffect(() => {
-    const first = shootouts.data()?.[0]?.groupId;
-    if (groupId() === null && first) setGroupId(first);
-  });
+  const [groupId, setGroupId] = createSignal<Id<"blindGroups"> | null>(
+    (previous) => previous ?? shootouts.data()?.[0]?.groupId ?? null,
+  );
   const shootoutsStatus = () => {
     if (shootouts.isLoading()) return "Loading shootouts...";
     if (shootouts.error() || (shootouts.data() ?? []).length > 0) return null;
@@ -283,32 +266,28 @@ export function ListenPage() {
         <UINotice status={shootoutsStatus()} error={shootoutsError()} />
         <Show when={(shootouts.data()?.length ?? 0) > 0}>
           <UIList class={listClass}>
-            <For each={shootoutRows.ids()}>
-              {(id) => (
-                <Show when={shootoutRows.byId().get(id)}>
-                  {(row) => (
-                    <li>
-                      <button
-                        type="button"
-                        class={rowButtonClass}
-                        aria-pressed={groupId() === row().groupId}
-                        aria-controls={SHOOTOUT_GROUP_ID}
-                        onClick={() => setGroupId(row().groupId)}
-                      >
-                        <span>
-                          <DateTime value={row().createdAt} format="datetime" />{" "}
-                          · {row().memberCount} takes
-                        </span>
-                        <Show when={row().revealed}>
-                          <UIBadge tone="gold">revealed</UIBadge>
-                        </Show>
-                        <Show when={row().episodeArtifactId}>
-                          <UIBadge tone="cream">episode</UIBadge>
-                        </Show>
-                      </button>
-                    </li>
-                  )}
-                </Show>
+            <For each={shootouts.data()} keyed={(row) => row.groupId}>
+              {(row) => (
+                <li>
+                  <button
+                    type="button"
+                    class={rowButtonClass}
+                    aria-pressed={`${groupId() === row().groupId}`}
+                    aria-controls={SHOOTOUT_GROUP_ID}
+                    onClick={() => setGroupId(row().groupId)}
+                  >
+                    <span>
+                      <DateTime value={row().createdAt} format="datetime" /> ·{" "}
+                      {row().memberCount} takes
+                    </span>
+                    <Show when={row().revealed}>
+                      <UIBadge tone="gold">revealed</UIBadge>
+                    </Show>
+                    <Show when={row().episodeArtifactId}>
+                      <UIBadge tone="cream">episode</UIBadge>
+                    </Show>
+                  </button>
+                </li>
               )}
             </For>
           </UIList>
@@ -395,7 +374,7 @@ function PodcastEpisodes(props: { feedUrl: string }) {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     void refresh();
     // Refresh only while visible, and immediately when the listener returns.
     const refreshIfVisible = () => {
@@ -403,12 +382,12 @@ function PodcastEpisodes(props: { feedUrl: string }) {
     };
     const interval = setInterval(refreshIfVisible, 60000);
     document.addEventListener("visibilitychange", refreshIfVisible);
-    onCleanup(() => {
+    return () => {
       disposed = true;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshIfVisible);
       activeRequest?.abort();
-    });
+    };
   });
 
   return (
@@ -420,7 +399,7 @@ function PodcastEpisodes(props: { feedUrl: string }) {
         <UIButton
           type="button"
           variant="outline"
-          aria-busy={loading()}
+          aria-busy={`${loading()}`}
           onClick={() => void refresh()}
         >
           Refresh episodes
@@ -536,7 +515,7 @@ function PodcastFeedCard(props: {
                 ref={(el) => {
                   urlInput = el;
                 }}
-                readOnly
+                readonly
                 spellcheck={false}
                 autocomplete="off"
                 value={url()}
@@ -606,7 +585,7 @@ function ShootoutGroup(props: {
     `rating-${memberId}-${key}`;
   const takeHeadingId = (memberId: string) => `take-${memberId}-heading`;
   const helpId = (memberId: string) => `rating-${memberId}-help`;
-  const headingId = `shootout-${props.groupId}-heading`;
+  const headingId = () => `shootout-${props.groupId}-heading`;
 
   async function rate(memberId: string, trigger: HTMLButtonElement) {
     if (savingId() !== null) return;
@@ -674,7 +653,7 @@ function ShootoutGroup(props: {
 
   return (
     <>
-      <h3 id={headingId} class={sectionTitleClass}>
+      <h3 id={headingId()} class={sectionTitleClass}>
         <Show when={props.createdAt} fallback="Shootout">
           {(createdAt) => (
             <>
@@ -685,149 +664,129 @@ function ShootoutGroup(props: {
       </h3>
       <UINotice error={groupError()} />
       <Show when={projection()}>
-        {(group) => {
-          // Keyed by memberId: the reveal projection delivers fresh member
-          // objects, and the take heading holding focus must survive it.
-          const members = createKeyedRows(
-            () => group().members,
-            (member) => member.memberId,
-          );
-          return (
-            <For each={members.ids()}>
-              {(id) => (
-                <Show when={members.byId().get(id)}>
-                  {(member) => (
-                    <UICard>
-                      <AudioPlayer
-                        src={member().playbackUrl}
-                        label={member().label}
-                        durationSecs={member().durationSecs}
-                        headingLevel={4}
-                        headingId={takeHeadingId(member().memberId)}
-                      />
-                      <Show
-                        when={
-                          !group().revealed &&
-                          !ratedIds().has(member().memberId)
-                        }
-                      >
-                        <div class={ratingGridClass}>
-                          <For each={RATING_KEYS}>
-                            {(key) => (
-                              <div class={fieldClass}>
-                                <label
-                                  class={fieldLabelClass}
-                                  for={fieldId(member().memberId, key)}
-                                >
-                                  {RATING_LABELS[key]} (0-5)
-                                </label>
-                                <UIInput
-                                  id={fieldId(member().memberId, key)}
-                                  type="number"
-                                  min="0"
-                                  max="5"
-                                  step="1"
-                                  placeholder="0-5"
-                                  inputmode="numeric"
-                                  aria-invalid={
-                                    feedbackFor(member().memberId).field === key
-                                      ? "true"
-                                      : undefined
-                                  }
-                                  aria-describedby={
-                                    key === "clean"
-                                      ? helpId(member().memberId)
-                                      : undefined
-                                  }
-                                  value={formFor(member().memberId)[key]}
-                                  onInput={(event) =>
-                                    update(
-                                      member().memberId,
-                                      key,
-                                      event.currentTarget.value,
-                                    )
-                                  }
-                                />
-                              </div>
-                            )}
-                          </For>
-                        </div>
-                        <p
-                          id={helpId(member().memberId)}
-                          class={ratingHelpClass}
-                        >
-                          Clean: 5 means no artifacts.
-                        </p>
-                        <div class={actionsClass}>
+        {(group) => (
+          <For each={group().members} keyed={(member) => member.memberId}>
+            {(member) => (
+              <UICard>
+                <AudioPlayer
+                  src={member().playbackUrl}
+                  label={member().label}
+                  durationSecs={member().durationSecs}
+                  headingLevel={4}
+                  headingId={takeHeadingId(member().memberId)}
+                />
+                <Show
+                  when={!group().revealed && !ratedIds().has(member().memberId)}
+                >
+                  <div class={ratingGridClass}>
+                    <For each={RATING_KEYS}>
+                      {(key) => (
+                        <div class={fieldClass}>
+                          <label
+                            class={fieldLabelClass}
+                            for={fieldId(member().memberId, key)}
+                          >
+                            {RATING_LABELS[key]} (0-5)
+                          </label>
                           <UIInput
-                            placeholder="Notes"
-                            aria-label="Notes"
-                            value={formFor(member().memberId).notes}
+                            id={fieldId(member().memberId, key)}
+                            type="number"
+                            min="0"
+                            max="5"
+                            step="1"
+                            placeholder="0-5"
+                            inputmode="numeric"
+                            aria-invalid={
+                              feedbackFor(member().memberId).field === key
+                                ? "true"
+                                : undefined
+                            }
+                            aria-describedby={
+                              key === "clean"
+                                ? helpId(member().memberId)
+                                : undefined
+                            }
+                            value={formFor(member().memberId)[key]}
                             onInput={(event) =>
                               update(
                                 member().memberId,
-                                "notes",
+                                key,
                                 event.currentTarget.value,
                               )
                             }
                           />
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                  <p id={helpId(member().memberId)} class={ratingHelpClass}>
+                    Clean: 5 means no artifacts.
+                  </p>
+                  <div class={actionsClass}>
+                    <UIInput
+                      placeholder="Notes"
+                      aria-label="Notes"
+                      value={formFor(member().memberId).notes}
+                      onInput={(event) =>
+                        update(
+                          member().memberId,
+                          "notes",
+                          event.currentTarget.value,
+                        )
+                      }
+                    />
+                    <UIButton
+                      type="button"
+                      aria-busy={`${savingId() === member().memberId}`}
+                      onClick={(event) =>
+                        rate(member().memberId, event.currentTarget)
+                      }
+                    >
+                      Save rating
+                    </UIButton>
+                  </div>
+                </Show>
+                <UINotice
+                  status={feedbackFor(member().memberId).status}
+                  error={feedbackFor(member().memberId).error}
+                />
+                <Show
+                  when={ratedIds().has(member().memberId) && !group().revealed}
+                >
+                  <div class={actionsClass}>
+                    <UIBadge>rated</UIBadge>
+                  </div>
+                </Show>
+                <Show when={group().revealed}>
+                  <div class={actionsClass}>
+                    <UIBadge tone="cream">
+                      {voiceName(ratingFor(member().memberId)?.voiceId)}
+                    </UIBadge>
+                    <Show when={ratingFor(member().memberId)?.voiceId}>
+                      {(voiceId) => (
+                        <>
+                          {/* The current voice stays selectable: a voice
+                          seeded internally still needs the first human
+                          choice to start the initial narration. */}
+                          <Show when={voiceId() === props.houseVoiceId}>
+                            <UIBadge>house voice</UIBadge>
+                          </Show>
                           <UIButton
                             type="button"
-                            aria-busy={savingId() === member().memberId}
-                            onClick={(event) =>
-                              rate(member().memberId, event.currentTarget)
-                            }
+                            aria-busy={`${choosing()}`}
+                            onClick={() => chooseHouseVoice(voiceId())}
                           >
-                            Save rating
+                            Set as house voice
                           </UIButton>
-                        </div>
-                      </Show>
-                      <UINotice
-                        status={feedbackFor(member().memberId).status}
-                        error={feedbackFor(member().memberId).error}
-                      />
-                      <Show
-                        when={
-                          ratedIds().has(member().memberId) && !group().revealed
-                        }
-                      >
-                        <div class={actionsClass}>
-                          <UIBadge>rated</UIBadge>
-                        </div>
-                      </Show>
-                      <Show when={group().revealed}>
-                        <div class={actionsClass}>
-                          <UIBadge tone="cream">
-                            {voiceName(ratingFor(member().memberId)?.voiceId)}
-                          </UIBadge>
-                          <Show when={ratingFor(member().memberId)?.voiceId}>
-                            {(voiceId) => (
-                              <>
-                                {/* The current voice stays selectable: a voice
-                              seeded internally still needs the first human
-                              choice to start the initial narration. */}
-                                <Show when={voiceId() === props.houseVoiceId}>
-                                  <UIBadge>house voice</UIBadge>
-                                </Show>
-                                <UIButton
-                                  type="button"
-                                  aria-busy={choosing()}
-                                  onClick={() => chooseHouseVoice(voiceId())}
-                                >
-                                  Set as house voice
-                                </UIButton>
-                              </>
-                            )}
-                          </Show>
-                        </div>
-                      </Show>
-                    </UICard>
-                  )}
+                        </>
+                      )}
+                    </Show>
+                  </div>
                 </Show>
-              )}
-            </For>
-          );
-        }}
+              </UICard>
+            )}
+          </For>
+        )}
       </Show>
     </>
   );

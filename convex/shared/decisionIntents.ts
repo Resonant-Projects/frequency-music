@@ -218,9 +218,6 @@ export const decisionEventValidator = zodToConvex(decisionEventZ);
 export const decisionResultValidator = zodToConvex(decisionResultZ);
 export const signerCardValidator = zodToConvex(signerCardZ);
 export const listeningConditionsValidator = zodToConvex(listeningConditionsZ);
-export const listeningIntentPayloadValidator = zodToConvex(
-  listeningIntentPayloadZ,
-);
 export const webhookEventFieldsZ = z.object({
   platform: decisionSourceZ,
   eventId: z.string(),
@@ -247,12 +244,6 @@ function canonical(value: unknown): unknown {
         .map(([k, v]) => [k, canonical(v)]),
     );
   return value;
-}
-export function decisionDigestInput(
-  action: DecisionCommand["action"],
-  payload: DecisionCommand["payload"],
-): string {
-  return JSON.stringify(canonical({ action, payload }));
 }
 export async function decisionPayloadDigest(
   action: DecisionCommand["action"],

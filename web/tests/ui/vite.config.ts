@@ -1,6 +1,11 @@
 import { realpathSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
+
+const essayIndex = "\0virtual:essay-index";
+const mockConvexFor = /\/(agent-drafts|agent-runs|intent-review-binding)\.tsx$/;
+const mockFormsFor = /\/(source-recovery|weekly-turns)\.tsx$/;
+const mockWeekendPickFor = /\/weekend-pick\.tsx$/;
 
 // Standalone fixtures never import the app bootstrap, Clerk, or Convex client.
 export default defineConfig({
@@ -9,9 +14,30 @@ export default defineConfig({
     {
       name: "isolated-review-fixtures",
       enforce: "pre",
-      resolveId(source) {
-        if (source === "../integrations/convex")
+      resolveId(source, importer) {
+        if (source === "virtual:essay-index") return essayIndex;
+        if (
+          source === "../integrations/convex" &&
+          importer &&
+          mockFormsFor.test(importer)
+        )
+          return new URL("./forms-convex-fixture.ts", import.meta.url).pathname;
+        if (
+          source === "../integrations/convex" &&
+          importer &&
+          mockConvexFor.test(importer)
+        )
           return new URL("./convex-fixture.ts", import.meta.url).pathname;
+        if (
+          source === "../integrations/convex" &&
+          importer &&
+          mockWeekendPickFor.test(importer)
+        )
+          return new URL("./weekend-pick-convex-fixture.ts", import.meta.url)
+            .pathname;
+      },
+      load(id) {
+        if (id === essayIndex) return "export default []";
       },
       configureServer(server) {
         server.middlewares.use((request, _response, next) => {
@@ -29,14 +55,9 @@ export default defineConfig({
       "tests/ui/index.html",
       "tests/ui/drafts.html",
       "tests/ui/agent-runs.html",
-    ],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
+      "tests/ui/search.html",
+      "tests/ui/forms.html",
+      "tests/ui/weekend-pick.html",
     ],
   },
   server: {

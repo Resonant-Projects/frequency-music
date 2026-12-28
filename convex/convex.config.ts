@@ -1,5 +1,3 @@
-// convex/convex.config.ts
-
 import actionCache from "@convex-dev/action-cache/convex.config";
 import aggregate from "@convex-dev/aggregate/convex.config";
 import rag from "@convex-dev/rag/convex.config";

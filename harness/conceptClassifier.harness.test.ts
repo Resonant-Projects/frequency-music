@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { convexTest } from "convex-test";

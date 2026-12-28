@@ -2,7 +2,7 @@
 /**
  * Fetch articles from Readwise Reader and ingest into Convex.
  *
- * Usage: bun run scripts/fetch-readwise-articles.ts [options]
+ * Usage: vpx tsx scripts/fetch-readwise-articles.ts [options]
  *   --search <terms>    Search for specific topics (comma separated)
  *   --location <loc>    Filter by location (new, later, archive)
  *   --limit <n>         Max articles to process
@@ -206,6 +206,10 @@ async function main() {
   console.log(
     `Done: ${success} ingested, ${skipped} skipped, ${failed} failed`,
   );
+  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(console.error);
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

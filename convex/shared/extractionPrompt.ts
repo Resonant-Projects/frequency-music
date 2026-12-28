@@ -97,7 +97,7 @@ export function renderExtractionPrompt(source: {
   };
   // One pass over the template: a title or text that contains "{{content}}"
   // or "$&" is inserted literally and never rescanned.
-  return EXTRACT_USER_PROMPT.replace(
+  return EXTRACT_USER_PROMPT.replaceAll(
     /\{\{(title|url|content)\}\}/g,
     (_, key: string) => values[key] ?? "",
   );

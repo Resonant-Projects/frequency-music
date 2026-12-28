@@ -1,6 +1,6 @@
-import type { JSX } from "solid-js";
-import { splitProps } from "solid-js";
-import { css, cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { css } from "../../../styled-system/css";
 
 const base = css({
   borderRadius: "full",
@@ -37,7 +37,7 @@ type UIBadgeProps = JSX.HTMLAttributes<HTMLSpanElement> & {
 };
 
 export function UIBadge(props: UIBadgeProps) {
-  const [local, rest] = splitProps(props, ["tone", "class"]);
-  const tone = () => local.tone ?? "gold";
-  return <span {...rest} class={cx(base, toneStyles[tone()], local.class)} />;
+  const rest = omit(props, "tone", "class");
+  const tone = () => props.tone ?? "gold";
+  return <span {...rest} class={[base, toneStyles[tone()], props.class]} />;
 }

@@ -27,7 +27,7 @@ export type TournamentSeed = {
  * The core and the durable submission boundary share this one rule. */
 export function citedClaims(rationale: string): string[] | undefined {
   const ids: string[] = [];
-  const prose = rationale.replace(
+  const prose = rationale.replaceAll(
     /\[claim:([A-Za-z0-9_-]+)\]/g,
     (_, id: string) => {
       ids.push(id);
@@ -415,18 +415,19 @@ export function embeddingTokenBound(texts: readonly string[]) {
 
 // Compile-time drift checks between the hand-written core types and schemas.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const sameSeed: Same<z.infer<typeof tournamentSeedZ>, TournamentSeed> = true;
-const sameClaim: Same<z.infer<typeof evidenceClaimZ>, EvidenceClaim> = true;
-const samePair: Same<z.infer<typeof tournamentPairZ>, TournamentPair> = true;
-const sameEvent: Same<z.infer<typeof tournamentEventZ>, TournamentEvent> = true;
-void [sameSeed, sameClaim, samePair, sameEvent];
+type Assert<T extends true> = T;
+type _SeedCheck = Assert<Same<z.infer<typeof tournamentSeedZ>, TournamentSeed>>;
+type _ClaimCheck = Assert<Same<z.infer<typeof evidenceClaimZ>, EvidenceClaim>>;
+type _PairCheck = Assert<Same<z.infer<typeof tournamentPairZ>, TournamentPair>>;
+type _EventCheck = Assert<
+  Same<z.infer<typeof tournamentEventZ>, TournamentEvent>
+>;
 
 /** Archive row: the candidate plus write time. Statement vectors must have the
  * claims embedding dimensions; persistence rejects any other length. */
 export const hypothesisCandidateRowZ = tournamentCandidateZ.extend({
   updatedAt: z.number(),
 });
-export type HypothesisCandidateRow = z.infer<typeof hypothesisCandidateRowZ>;
 export const hypothesisCandidateRowValidator = zodToConvex(
   hypothesisCandidateRowZ,
 );

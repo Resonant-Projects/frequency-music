@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { redactError } from "./shared/redactError";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalAction } from "./_generated/server";
@@ -10,10 +11,8 @@ import { extractYouTubeVideoId, generateDedupeKey } from "./sourceUtils";
 // HELPERS
 // ============================================================================
 
-/**
- * Fetch with a timeout using AbortController
- */
-async function fetchWithTimeout(
+/** Aborts the request if no response arrives within `timeoutMs`. */
+export async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
   timeoutMs = 30_000,
@@ -206,7 +205,6 @@ export function parseRSSXML(xml: string): ParsedFeed {
   // Simple regex-based parser (works for most RSS/Atom feeds)
   const items: RSSItem[] = [];
 
-  // Get feed title
   const feedTitleMatch = xml.match(
     /<title[^>]*>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/i,
   );
@@ -293,7 +291,6 @@ export const pollFeed = internalAction({
     ctx,
     args,
   ): Promise<{ processed: number; errors: string[] }> => {
-    // Get feed config
     const feed = await ctx.runQuery(api.feeds.get, { id: args.feedId });
     if (!feed || !feed.enabled) {
       return { processed: 0, errors: ["Feed not found or disabled"] };
@@ -304,7 +301,6 @@ export const pollFeed = internalAction({
     let latestItemDate: number | undefined;
 
     try {
-      // Fetch the feed
       const response = await fetchWithTimeout(feed.url, {
         headers: {
           "User-Agent": "ResonantProjects/1.0 (research aggregator)",
@@ -320,7 +316,6 @@ export const pollFeed = internalAction({
       const xml = await response.text();
       const parsed = parseRSSXML(xml);
 
-      // Process each item
       for (const item of parsed.items) {
         try {
           // YouTube feed items must carry the canonical youtube identity
@@ -335,7 +330,6 @@ export const pollFeed = internalAction({
                 canonicalUrl: item.link,
               });
 
-          // Check if already exists
           const existing = await ctx.runQuery(
             internal.sourceReads.getByDedupeKey,
             {
@@ -346,7 +340,6 @@ export const pollFeed = internalAction({
             continue; // Skip duplicates
           }
 
-          // Parse publish date
           let publishedAt: number | undefined;
           if (item.pubDate) {
             const parsedDate = Date.parse(item.pubDate);
@@ -358,7 +351,6 @@ export const pollFeed = internalAction({
             }
           }
 
-          // Get text content
           const rawText = item.content
             ? stripHtml(item.content)
             : item.description
@@ -388,15 +380,21 @@ export const pollFeed = internalAction({
         }
       }
 
-      // Update feed last polled timestamp
       await ctx.runMutation(internal.feeds.updateLastPolled, {
         id: args.feedId,
         lastPolledAt: Date.now(),
         lastItemAt: latestItemDate,
       });
     } catch (fetchError) {
-      errors.push(`Fetch error: ${String(fetchError)}`);
+      const error = `Fetch error: ${redactError(fetchError)}`;
+      errors.push(error);
+      await ctx.runMutation(internal.feeds.recordPollFailure, {
+        id: args.feedId,
+        error,
+      });
     }
+    if (errors.length > 0)
+      console.error(`Feed ${feed.name} poll errors:`, errors);
 
     return { processed, errors };
   },
@@ -522,7 +520,6 @@ export const ingestUrl = action({
     // Generate dedupeKey (canonical: keeps query string, matches sources.createFromUrlInput)
     const dedupeKey = generateDedupeKey("url", { canonicalUrl: args.url });
 
-    // Check if already exists
     const existing: Doc<"sources"> | null = await ctx.runQuery(
       internal.sourceReads.getByDedupeKey,
       {
@@ -549,18 +546,14 @@ export const ingestUrl = action({
 
     const html = await response.text();
 
-    // Extract title
     const titleMatch = html.match(/<title[^>]*>(.*?)<\/title>/i);
     const title = titleMatch ? stripHtml(titleMatch[1]!) : safeUrl.hostname;
 
-    // Extract main content (simplified - could use readability library)
-    // For now, just strip HTML from body
     const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
     const rawText = bodyMatch
       ? stripHtml(bodyMatch[1]!).slice(0, 50000)
       : undefined;
 
-    // Create source
     const result: { id: Id<"sources">; created: boolean } =
       await ctx.runMutation(api.sources.create, {
         type: "url",
@@ -608,7 +601,6 @@ export const ingestYouTube = action({
       youtubeVideoId: videoId,
     });
 
-    // Check if already exists
     const existing: Doc<"sources"> | null = await ctx.runQuery(
       internal.sourceReads.getByDedupeKey,
       {
@@ -635,13 +627,11 @@ export const ingestYouTube = action({
     if (response.ok) {
       const html = await response.text();
 
-      // Extract title
       const titleMatch = html.match(/<title[^>]*>(.*?)<\/title>/i);
       if (titleMatch) {
         title = stripHtml(titleMatch[1]!).replace(" - YouTube", "").trim();
       }
 
-      // Extract channel name
       const channelMatch = html.match(/"ownerChannelName":"([^"]+)"/);
       if (channelMatch) {
         author = channelMatch[1];

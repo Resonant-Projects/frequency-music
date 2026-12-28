@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { agentToolHttpHandlers } from "./agentToolsHttp";
 import { constantTimeEqual } from "./auth";
+import { isRssTextKind, type RssTextKind } from "./externalSource";
 import {
   buildFeedXml,
   feedTokenMatches,
@@ -151,10 +152,15 @@ http.route({
       link?: string;
       publishedAt?: number;
       summaryText?: string;
+      textKind?: RssTextKind;
     };
 
     if (!payload?.feedUrl || !payload?.guid) {
       return json({ error: "feedUrl and guid are required" }, 400);
+    }
+
+    if (payload.textKind !== undefined && !isRssTextKind(payload.textKind)) {
+      return json({ error: 'textKind must be "summary" or "full"' }, 400);
     }
 
     if (!isAuthorized(request, payload.secret)) {
@@ -174,6 +180,7 @@ http.route({
       feedUrl: payload.feedUrl,
       rssGuid: payload.guid,
       rawText: payload.summaryText,
+      rssTextKind: payload.textKind,
     });
 
     return json({ ok: true, ...result });

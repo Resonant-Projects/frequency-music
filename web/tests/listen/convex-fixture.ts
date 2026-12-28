@@ -5,8 +5,8 @@ import type {
 } from "convex/server";
 import { getFunctionName } from "convex/server";
 import { createMemo, createSignal } from "solid-js";
-import type { QueryStatus } from "../../src/integrations/convex/query";
-export { describeLoad } from "../../src/integrations/convex/query";
+import type { QueryStatus } from "../../src/integrations/convex/status";
+export { describeLoad } from "../../src/integrations/convex/status";
 export const [state, setState] = createSignal("ready");
 export const requests: unknown[] = [];
 export function createQueryWithStatus<Q extends FunctionReference<"query">>(

@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- fixtures mirror Convex `_id` rows. */
 import { describe, expect, test } from "vite-plus/test";
 import {
   lastEvidenceAt,

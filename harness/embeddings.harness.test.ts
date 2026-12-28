@@ -72,7 +72,7 @@ describe("embedding failure isolation", () => {
     );
     expect(
       (await t.run((ctx) => ctx.db.get("claims", claimId)))?.embedding,
-    ).toBe(undefined);
+    ).toBeUndefined();
   });
 });
 

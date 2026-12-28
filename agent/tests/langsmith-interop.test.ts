@@ -11,13 +11,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("Core and DeepAgents use one LangSmith SDK and retain trace provenance", async () => {
+test("Core uses one LangSmith SDK and retains trace provenance", async () => {
   const require = createRequire(import.meta.url);
   const core = createRequire(require.resolve("@langchain/core/package.json"));
-  const deepagents = createRequire(require.resolve("deepagents"));
   const sdk = require.resolve("langsmith/package.json");
   expect(core.resolve("langsmith/package.json")).toBe(sdk);
-  expect(deepagents.resolve("langsmith/package.json")).toBe(sdk);
   const fetchUrl = vi.fn(
     async (_input: RequestInfo | URL, _init?: RequestInit) =>
       Response.json({ url: "https://example.test/trace" }),

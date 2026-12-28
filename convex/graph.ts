@@ -1,5 +1,11 @@
+import { leanConcept } from "./conceptProjection";
+import {
+  CONCEPT_DETAIL_LINK_LIMIT,
+  sourceRelationshipFields,
+} from "./shared/atlasMentions";
+import { resolveWorkbenchScope, canReadAtlasRecord } from "./atlasVisibility";
 import { ConvexError, v } from "convex/values";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
@@ -16,30 +22,6 @@ import {
 import { entityTypeValidator } from "./schema";
 import { currentExtractions } from "./extractions";
 import { conceptReturnValidator, edgeReturnValidator } from "./validators";
-
-const CONCEPT_DETAIL_LINK_LIMIT = 20;
-
-function leanConcept(
-  concept: Doc<"concepts">,
-): Omit<Doc<"concepts">, "embedding" | "embeddingModel" | "lastProbedAt"> {
-  const {
-    embedding: _embedding,
-    embeddingModel: _model,
-    lastProbedAt: _lastProbedAt,
-    ...lean
-  } = concept;
-  return lean;
-}
-
-// Deliberate collaborator-circle decision: authenticated means authorized for
-// the private workbench; unauthenticated callers degrade to the public scope
-// (the zodiac graph is browsable logged-out). Revisit if the circle grows.
-async function resolveWorkbenchScope(
-  ctx: Pick<QueryCtx, "auth">,
-): Promise<"workbench" | "public"> {
-  const identity = await ctx.auth.getUserIdentity();
-  return identity ? "workbench" : "public";
-}
 
 function parseNodeId(nodeId: string): { type: string; id: string } {
   const firstColon = nodeId.indexOf(":");
@@ -90,7 +72,6 @@ export const searchConcepts = query({
   handler: async (ctx, args) => {
     const limit = args.limit ?? 20;
 
-    // Use search index
     const results = await ctx.db
       .query("concepts")
       .withSearchIndex("search_concepts", (q) =>
@@ -187,7 +168,6 @@ export const upsertConcept = internalMutation({
       });
       return existing._id;
     }
-    // Create new
     const conceptId = await ctx.db.insert("concepts", {
       name: normalized,
       displayName: args.displayName ?? args.name,
@@ -291,7 +271,6 @@ export const getRelatedSources = query({
   handler: async (ctx, args) => {
     const limit = args.limit ?? 10;
 
-    // Get direct relationships
     const directEdges = await ctx.db
       .query("edges")
       .withIndex("by_from", (q) =>
@@ -329,7 +308,6 @@ export const getRelatedSources = query({
       relatedViaConceptsEdges.push(...otherSources);
     }
 
-    // Combine and dedupe
     const allEdges = [...directEdges, ...relatedViaConceptsEdges];
     const seen = new Set<string>();
     const unique = allEdges.filter((e) => {
@@ -365,7 +343,6 @@ export const getConceptsFor = query({
       .filter((q) => q.eq(q.field("toType"), "concept"))
       .collect();
 
-    // Fetch concept details
     const concepts = await Promise.all(
       edges.map(async (edge) => {
         const concept = await ctx.db
@@ -493,7 +470,6 @@ export const createEdge = internalMutation({
       .first();
 
     if (existing) {
-      // Update weight if provided
       if (args.weight !== undefined) {
         await ctx.db.patch(existing._id, { weight: args.weight });
       }
@@ -759,7 +735,7 @@ export const linkHypothesisConcepts = internalAction({
     args,
   ): Promise<{ linked: number; concepts: string[] }> => {
     const hypothesis: Doc<"hypotheses"> | null = await ctx.runQuery(
-      api.hypotheses.get,
+      internal.hypotheses.getInternal,
       {
         id: args.hypothesisId,
       },
@@ -772,7 +748,6 @@ export const linkHypothesisConcepts = internalAction({
     const conceptIds: Id<"concepts">[] = [];
 
     for (const concept of concepts) {
-      // Upsert the concept
       const conceptId: Id<"concepts"> = await ctx.runMutation(
         internal.graph.upsertConcept,
         {
@@ -780,7 +755,6 @@ export const linkHypothesisConcepts = internalAction({
         },
       );
 
-      // Create edge from hypothesis to concept
       await ctx.runMutation(internal.graph.createEdge, {
         fromType: "hypothesis",
         fromId: args.hypothesisId,
@@ -794,7 +768,6 @@ export const linkHypothesisConcepts = internalAction({
       conceptIds.push(conceptId);
     }
 
-    // Also link to source concepts
     for (const sourceId of hypothesis.sourceIds) {
       await ctx.runMutation(internal.graph.createEdge, {
         fromType: "hypothesis",
@@ -911,7 +884,6 @@ export const getConceptsForDomain = query({
       ),
     );
 
-    // Deduplicate
     const seen = new Set<string>();
     const results: (typeof conceptLists)[0] = [];
     for (const list of conceptLists) {
@@ -978,6 +950,7 @@ const conceptDetailValidator = v.union(
         _id: v.id("sources"),
         title: v.optional(v.string()),
         status: v.string(),
+        ...sourceRelationshipFields.fields,
       }),
     ),
     linkedHypotheses: v.array(
@@ -1030,14 +1003,23 @@ async function readConceptDetail(
   const allEdges = [...edgesTo, ...edgesFrom];
 
   // Collect linked entity IDs by type
-  const sourceIds = new Set<Id<"sources">>();
+  const sourceLinks = new Map<Id<"sources">, Set<string>>();
   const hypothesisIds = new Set<Id<"hypotheses">>();
   const recipeIds = new Set<Id<"recipes">>();
 
   for (const edge of allEdges) {
     const otherId = edge.fromType === "concept" ? edge.toId : edge.fromId;
     const otherType = edge.fromType === "concept" ? edge.toType : edge.fromType;
-    if (otherType === "source") sourceIds.add(otherId as Id<"sources">);
+    if (otherType === "source") {
+      const id = otherId as Id<"sources">;
+      const labels = sourceLinks.get(id) ?? new Set<string>();
+      labels.add(
+        edge.fromType === "source" && edge.relationship === "mentions"
+          ? "mentions"
+          : "linked research",
+      );
+      sourceLinks.set(id, labels);
+    }
     if (otherType === "hypothesis") {
       hypothesisIds.add(otherId as Id<"hypotheses">);
     }
@@ -1047,16 +1029,22 @@ async function readConceptDetail(
   // Fetch linked items (limit to 20 each)
   const linkedSources = (
     await Promise.all(
-      [...sourceIds].slice(0, CONCEPT_DETAIL_LINK_LIMIT).map(async (id) => {
-        try {
-          const s = await ctx.db.get("sources", id);
-          if (!s || (visibilityScope === "public" && s.visibility !== "public"))
+      [...sourceLinks]
+        .slice(0, CONCEPT_DETAIL_LINK_LIMIT)
+        .map(async ([id, labels]) => {
+          try {
+            const s = await ctx.db.get("sources", id);
+            if (!s || !canReadAtlasRecord(visibilityScope, s)) return null;
+            return {
+              _id: s._id,
+              title: s.title,
+              status: s.status,
+              relationships: [...labels],
+            };
+          } catch {
             return null;
-          return { _id: s._id, title: s.title, status: s.status };
-        } catch {
-          return null;
-        }
-      }),
+          }
+        }),
     )
   ).filter((s): s is NonNullable<typeof s> => s !== null);
 
@@ -1163,10 +1151,8 @@ export const exportForVisualization = query({
 
     const maxDepth = Math.max(0, Math.floor(args.depth ?? 2));
 
-    // Get all concepts as nodes (increased from 100 to 2000)
     const concepts = await ctx.db.query("concepts").take(2000);
 
-    // Get all edges (increased from 500 to 10000)
     const edges = await ctx.db.query("edges").take(10000);
 
     const allNodes = new Map<

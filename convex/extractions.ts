@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids are named `_id`. */
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -9,6 +8,7 @@ import {
   query,
 } from "./_generated/server";
 import { requireAuth } from "./auth";
+import { syncClaimRows } from "./claimRows";
 import { internal } from "./_generated/api";
 import { recordEditCapture } from "./editCaptures";
 import { compositionParameterValidator } from "./schema";
@@ -45,7 +45,7 @@ export function currentExtractions(
       }
     } finally {
       await Promise.all(
-        streams.map((stream) => Promise.resolve(stream.return?.())),
+        streams.flatMap((stream) => (stream.return ? [stream.return()] : [])),
       );
     }
   }
@@ -127,7 +127,7 @@ export async function listCurrentExtractions(
     }
   } finally {
     await Promise.all(
-      streams.map((stream) => Promise.resolve(stream.return?.())),
+      streams.flatMap((stream) => (stream.return ? [stream.return()] : [])),
     );
   }
   return rows;
@@ -409,6 +409,20 @@ export const editExtraction = mutation({
     }
 
     await ctx.db.patch("extractions", id, updates);
+    if (updates.claims !== undefined) {
+      const current = await currentExtractions(
+        ctx.db,
+        extraction.sourceId,
+      ).first();
+      // Rows of an older Extraction stay superseded.
+      if (current?._id === id) {
+        const claimIds = await syncClaimRows(ctx, extraction, updates.claims);
+        if (claimIds.length > 0)
+          await ctx.scheduler.runAfter(0, internal.embeddings.embedClaims, {
+            claimIds,
+          });
+      }
+    }
     if (updates.topics !== undefined) {
       await ctx.scheduler.runAfter(
         0,

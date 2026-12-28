@@ -3,7 +3,7 @@ import {
   createSignal,
   createUniqueId,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
 } from "solid-js";
 import { css } from "../../styled-system/css";
@@ -70,14 +70,15 @@ function IntentReviewCard(props: IntentReviewProps) {
   const [submitted, setSubmitted] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const headingId = createUniqueId();
+  let acceptingDecision = true;
   let disposed = false;
-  const expired = () =>
-    !Number.isFinite(props.expiresAt) || now() >= props.expiresAt;
-  const blocked = () =>
-    !props.canDecide || expired() || pending() !== null || submitted();
-  onMount(() => {
+  const expired = (time = now()) =>
+    !Number.isFinite(props.expiresAt) || time >= props.expiresAt;
+  const blocked = (time = now()) =>
+    !props.canDecide || expired(time) || pending() !== null || submitted();
+  onSettled(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    onCleanup(() => clearInterval(timer));
+    return () => clearInterval(timer);
   });
   onCleanup(() => {
     disposed = true;
@@ -85,8 +86,10 @@ function IntentReviewCard(props: IntentReviewProps) {
 
   async function decide(verb: "confirm" | "cancel") {
     // Recheck at the event boundary, including after a suspended tab.
-    setNow(Date.now());
-    if (blocked()) return;
+    const time = Date.now();
+    setNow(time);
+    if (!acceptingDecision || blocked(time)) return;
+    acceptingDecision = false;
     const action = verb === "confirm" ? props.onConfirm : props.onCancel;
     setPending(verb);
     setError(null);
@@ -94,7 +97,10 @@ function IntentReviewCard(props: IntentReviewProps) {
       await action();
       if (!disposed) setSubmitted(true);
     } catch (caught) {
-      if (!disposed) setError(describeError(caught));
+      if (!disposed) {
+        acceptingDecision = true;
+        setError(describeError(caught));
+      }
     } finally {
       if (!disposed) setPending(null);
     }
@@ -148,8 +154,8 @@ function IntentReviewCard(props: IntentReviewProps) {
         <UIButton
           type="button"
           variant="solid"
-          aria-disabled={blocked()}
-          aria-busy={pending() === "confirm"}
+          aria-disabled={`${blocked()}`}
+          aria-busy={`${pending() === "confirm"}`}
           onClick={() => void decide("confirm")}
         >
           Confirm {props.actionLabel}
@@ -157,8 +163,8 @@ function IntentReviewCard(props: IntentReviewProps) {
         <UIButton
           type="button"
           variant="outline"
-          aria-disabled={blocked()}
-          aria-busy={pending() === "cancel"}
+          aria-disabled={`${blocked()}`}
+          aria-busy={`${pending() === "cancel"}`}
           onClick={() => void decide("cancel")}
         >
           Cancel

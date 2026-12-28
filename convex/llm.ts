@@ -1,3 +1,7 @@
+// Pure LLM configuration and parsing shared by every generator.
+// No "use node" and no node-only imports — this file must stay importable
+// from V8 modules (hypotheses.ts, recipes.ts, weeklyBriefs.ts).
+// The node-side generation half lives in llmNode.ts.
 import { TRANSCRIPTION_MODEL } from "./shared/agentContract";
 import {
   ANTHROPIC_MODELS,
@@ -9,10 +13,6 @@ export const TASK_MODELS = {
   ...SHARED_TASK_MODELS,
   docket_blurb_v1: SHARED_TASK_MODELS.extract_v3,
 } as const;
-// Pure LLM configuration + parsing shared by all four generators.
-// No "use node" and no node-only imports — this file must stay importable
-// from V8 modules (hypotheses.ts, recipes.ts, weeklyBriefs.ts).
-// The node-side generation half lives in llmNode.ts.
 
 export const DEFAULT_MODEL = TASK_MODELS.extract_v3;
 
@@ -26,7 +26,7 @@ export const MODEL_REASONING_EFFORT: Record<string, "low" | "medium" | "high"> =
     "openai/gpt-6.1-sol": "medium",
   };
 
-// Available models for different use cases (moved verbatim from extract.ts).
+// Available models for different use cases.
 export const MODELS = {
   // Bounded classification and relevance checks use Haiku.
   fast: ANTHROPIC_MODELS.haiku,

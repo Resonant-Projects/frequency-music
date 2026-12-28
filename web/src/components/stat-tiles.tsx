@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
-import { Index } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { For } from "solid-js";
 import { css, cx } from "../../styled-system/css";
 import { metaLabelClass } from "./ui/detail-styles";
 
@@ -44,7 +44,7 @@ export type StatTile = {
 export function StatTiles(props: { items: StatTile[]; class?: string }) {
   return (
     <dl class={cx(gridClass, props.class)}>
-      <Index each={props.items}>
+      <For keyed={false} each={props.items}>
         {(item) => (
           <div class={tileClass}>
             <dt class={metaLabelClass}>{item().label}</dt>
@@ -53,7 +53,7 @@ export function StatTiles(props: { items: StatTile[]; class?: string }) {
             </dd>
           </div>
         )}
-      </Index>
+      </For>
     </dl>
   );
 }

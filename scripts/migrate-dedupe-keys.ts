@@ -3,17 +3,13 @@
  *
  * Dry-run by default: prints planned changes and collisions, writes nothing.
  * Usage:
- *   bun run scripts/migrate-dedupe-keys.ts           # dry run
- *   bun run scripts/migrate-dedupe-keys.ts --apply   # execute
+ *   vpx tsx scripts/migrate-dedupe-keys.ts           # dry run
+ *   vpx tsx scripts/migrate-dedupe-keys.ts --apply   # execute
  */
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { getConvexClient } from "./lib/convexClient";
 
-const CONVEX_URL = process.env.CONVEX_SELF_HOSTED_URL ?? process.env.CONVEX_URL;
-if (!CONVEX_URL) {
-  throw new Error("Set CONVEX_SELF_HOSTED_URL or CONVEX_URL in .env.local");
-}
 const BYPASS = process.env.AUTH_BYPASS_SECRET;
 if (!BYPASS) {
   throw new Error(
@@ -38,7 +34,7 @@ type MigrationBatchResult = {
 
 async function main() {
   const apply = process.argv.includes("--apply");
-  const client = new ConvexHttpClient(CONVEX_URL as string);
+  const client = getConvexClient();
 
   let cursor: string | null = null;
   let isDone = false;

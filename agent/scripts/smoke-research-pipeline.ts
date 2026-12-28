@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { graph } from "../src/graphs/research-pipeline/index.js";
+import { resolveConvexSiteUrl } from "../src/worker/config.js";
 export {
   buildNeedsReviewDraft,
   finalizeRunNode,
@@ -58,7 +59,7 @@ export function shouldRunResearchPipelineRealMode(
 export function getConvexSiteUrlFromEnv(
   env: ResearchPipelineSmokeEnv = envFromProcess(),
 ): string | undefined {
-  return env.CONVEX_SITE_URL ?? env.CONVEX_URL ?? env.CONVEX_SELF_HOSTED_URL;
+  return resolveConvexSiteUrl(env);
 }
 
 export function loadRootEnvLocalForResearchSmoke() {
@@ -81,12 +82,10 @@ function requireSmokeEnvironment() {
   const convexSiteUrl = getConvexSiteUrlFromEnv();
   if (!convexSiteUrl) {
     throw new Error(
-      "CONVEX_SITE_URL, CONVEX_URL, or CONVEX_SELF_HOSTED_URL is required",
+      "CONVEX_SITE_URL (the HTTP actions origin) is required; CONVEX_URL and CONVEX_SELF_HOSTED_URL are not used for HTTP actions",
     );
   }
-  if (!process.env.CONVEX_SITE_URL) {
-    process.env.CONVEX_SITE_URL = convexSiteUrl;
-  }
+  process.env.CONVEX_SITE_URL = convexSiteUrl;
   if (!process.env.AGENT_TOOL_SECRET) {
     throw new Error("AGENT_TOOL_SECRET is required");
   }

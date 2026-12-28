@@ -1,8 +1,8 @@
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { getConvexClient } from "./lib/convexClient";
 
-const c = new ConvexHttpClient(process.env.CONVEX_URL!);
+const c = getConvexClient();
 
 async function main() {
   // Hypotheses

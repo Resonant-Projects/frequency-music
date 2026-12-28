@@ -89,6 +89,9 @@ manual deployments. Publishing this configuration is not approval to deploy.
 - Run `vp i` at the repository root before deploying. The root install also installs the agent and media dependencies used by the pre-deployment typecheck.
 - The root typecheck discovers files in `convex/`, `harness/`, and `scripts/`, plus root-level TypeScript files. Private `scratchpad/` helpers are outside that file discovery; TypeScript still checks any file imported by maintained code.
 - The backend is self-hosted. Copy [`.env.example`](./.env.example) to `.env.local`; scripts load it via `varlock/auto-load` (imported at the top of each env-reading script); Node does not auto-load `.env` files.
+- Every run targets the one self-hosted production deployment unless you point it elsewhere. Queries, mutations and actions use `https://convex.resonantprojects.art`; HTTP actions, including `/agent-tools/*`, use `https://convex-http.resonantprojects.art` (`CONVEX_SITE_URL`).
+- Operator scripts read `CONVEX_SELF_HOSTED_URL`. `CONVEX_URL` is a compatibility alias for it: set either one, or both to the same URL. A script refuses to start when the two name different URLs. Without either, Varlock resolves the schema default, self-hosted production. For an isolated local backend, set a loopback URL such as `http://127.0.0.1:3210`.
+- At startup each operator script prints its target to stderr, for example `[convex] target: self-hosted production https://convex.resonantprojects.art` or `[convex] target: isolated local http://127.0.0.1:3210`. Other origins appear as `custom endpoint`. The line shows only the origin. Scripts and the worker reject URLs with embedded usernames or passwords before making a request.
 - Caution: `vpx convex dev`, `vpx convex codegen`, and `vpx convex deploy` talk to the live backend.
 - Deploy with `vp run convex:deploy` (or `vp run convex:deploy:dry-run`, which still uploads and prepares schema). It typechecks, refuses uncommitted changes and `.env`/`.env.local` files in the release checkout, pins the target to `https://convex.resonantprojects.art`, resolves the admin key through Varlock, and asks you to type `deploy` before it runs the audited CLI per the [CLI contract](./docs/frequency-supported-deployment-rollback.md#cli-contract-and-side-effects).
 - The [operator evidence scripts](./docs/frequency-worker-handoff.md#privileged-queue-and-deployed-artifact-evidence) use inherited administrative credentials only; their environment-loading exception is documented in [AGENTS.md](./AGENTS.md#guardrails).
@@ -129,9 +132,11 @@ and pass all six real-render tests with zero skips. See
   and two PRs per hour, and refreshes lockfiles on Monday between 3am and 6am
   America/New_York. Convex dependencies and Vite Plus packages have dedicated
   groups. Docker images retain their digest pins.
-- Bun runtime upgrades remain manual. Update the package-manager declarations
-  in all four packages, `bun-version` in GitHub workflows, and `BUN_VERSION` in
-  both Dockerfiles together. Refresh all four lockfiles and run `vp run verify`.
+- Bun is not pinned. Workflows use the runner image's Bun when it is at least
+  1.5.0 and otherwise install the latest release with `setup-bun`; `vp`
+  detects Bun from each package's `bun.lock`. The agent and media Dockerfiles
+  install the latest release at build time and print its version, so image
+  builds are not reproducible across Bun releases.
 - Dependabot continues to own GitHub Actions updates in
   [`.github/dependabot.yml`](./.github/dependabot.yml). Renovate's enabled managers
   exclude GitHub Actions to avoid duplicate PRs. `scripts/archive/` is excluded

@@ -3,10 +3,12 @@ import type { Doc } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { requireAuth } from "./auth";
+import { fetchWithTimeout } from "./ingest";
+import { effectiveText } from "./sourceTextStore";
 
 // ============================================================================
 // YOUTUBE TRANSCRIPT FETCHING
-// Direct fetch from YouTube's transcript API
+// Supadata first, then Tactiq when Supadata fails
 // ============================================================================
 
 interface TranscriptSegment {
@@ -49,30 +51,9 @@ interface SupadataResponse {
   transcript?: SupadataTranscriptSegment[];
 }
 
-/**
- * Fetch with a timeout using AbortController
- */
-async function fetchWithTimeout(
-  url: string,
-  options: RequestInit = {},
-  timeoutMs = 30_000,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-/**
- * Fetch transcript using Supadata API (reliable third-party service)
- */
 async function fetchYouTubeTranscript(
   videoId: string,
 ): Promise<TranscriptSegment[]> {
-  // Use Supadata's free YouTube transcript API
   const apiUrl = `https://api.supadata.ai/v1/youtube/transcript?video_id=${videoId}&text=true`;
 
   const response = await fetchWithTimeout(apiUrl, {
@@ -82,7 +63,6 @@ async function fetchYouTubeTranscript(
   });
 
   if (!response.ok) {
-    // Fall back to trying tactiq's free API
     const tactiqUrl = `https://tactiq-apps-prod.tactiq.io/transcript?videoId=${videoId}&langCode=en`;
     const tactiqResponse = await fetchWithTimeout(tactiqUrl);
 
@@ -104,7 +84,7 @@ async function fetchYouTubeTranscript(
   const data = (await response.json()) as SupadataResponse;
 
   if (data.content) {
-    // Supadata returns plain text, convert to segments
+    // `text=true` returns one untimed string.
     return [
       {
         text: data.content,
@@ -218,7 +198,6 @@ export const fetchTranscriptForSource = action({
   ),
   handler: async (ctx, args): Promise<TranscriptForSourceResult> => {
     await requireAuth(ctx, args);
-    // Get the source
     const source: Doc<"sources"> | null = await ctx.runQuery(
       internal.sourceReads.get,
       {
@@ -233,7 +212,6 @@ export const fetchTranscriptForSource = action({
       throw new Error("Source is not a YouTube video");
     }
 
-    // Extract video ID
     const videoId =
       source.youtubeVideoId || extractVideoId(source.canonicalUrl || "");
     if (!videoId) {
@@ -241,11 +219,15 @@ export const fetchTranscriptForSource = action({
     }
 
     try {
-      // Fetch transcript
       const segments = await fetchYouTubeTranscript(videoId);
       const transcript = segments.map((seg) => seg.text).join(" ");
 
-      // Update source with transcript
+      if (!transcript.trim() && effectiveText(source).trim())
+        return {
+          success: false,
+          error: "Transcript refresh returned no text.",
+        };
+
       await ctx.runMutation(api.sources.updateText, {
         id: args.sourceId,
         expectedUpdatedAt: source.updatedAt,
@@ -261,7 +243,6 @@ export const fetchTranscriptForSource = action({
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
-      // Update source with error
       await ctx.runMutation(api.sources.updateStatus, {
         id: args.sourceId,
         expectedUpdatedAt: source.updatedAt,
@@ -430,6 +411,8 @@ export const fetchArticleForSource = action({
       }
 
       const text = await response.text();
+      if (!text.trim() && effectiveText(source).trim())
+        return { success: false, error: "Article refresh returned no text." };
 
       await ctx.runMutation(api.sources.updateText, {
         id: args.sourceId,

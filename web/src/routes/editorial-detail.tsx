@@ -1,12 +1,5 @@
 import { Link, useParams } from "@tanstack/solid-router";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Index,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { entityCellClass } from "../components/entity-card";
@@ -129,8 +122,14 @@ export function EditorialDetailPage() {
   const approveArtifact = createMutation(api.editorialArtifacts.approve);
   const publishArtifact = createMutation(api.editorialArtifacts.publish);
 
-  const [draft, setDraft] = createSignal<ArtifactDraft | null>(null);
-  const [loadedVersion, setLoadedVersion] = createSignal("");
+  const saved = createMemo<EditorialArtifact | undefined>(
+    (previous) => detail()?.artifact ?? previous,
+    { equals: (a, b) => a?._id === b?._id && a?.updatedAt === b?.updatedAt },
+  );
+  const [draft, setDraft] = createSignal(() => {
+    const artifact = saved();
+    return artifact ? buildDraft(artifact) : null;
+  });
   const [notice, setNotice] = createSignal<string | null>(null);
   const [noticeError, setNoticeError] = createSignal<string | null>(null);
   // The action the user activated. Its button stays enabled and focused, marked
@@ -143,22 +142,19 @@ export function EditorialDetailPage() {
     Boolean(detail()),
   );
 
-  createEffect(() => {
-    if (detailQuery.isLoading() || detail()) return;
-    document.title = detailQuery.isError()
-      ? "Editorial artifact unavailable — Frequency Music"
-      : "Editorial artifact not found — Frequency Music";
-  });
-
-  createEffect(() => {
-    const row = detail();
-    if (!row) return;
-    document.title = `${row.artifact.title} — Frequency Music`;
-    const version = `${row.artifact._id}:${row.artifact.updatedAt}`;
-    if (version === loadedVersion()) return;
-    setDraft(buildDraft(row.artifact));
-    setLoadedVersion(version);
-  });
+  createEffect(
+    () => {
+      const title = detail()?.artifact.title;
+      if (title !== undefined) return title;
+      if (detailQuery.isLoading()) return;
+      return detailQuery.isError()
+        ? "Editorial artifact unavailable"
+        : "Editorial artifact not found";
+    },
+    (title) => {
+      if (title !== undefined) document.title = `${title} — Frequency Music`;
+    },
+  );
 
   const validation = createMemo(() => {
     const row = detail();
@@ -223,10 +219,8 @@ export function EditorialDetailPage() {
 
   function removeEvidenceCard(index: number) {
     const count = draft()?.publicEvidenceCards.length ?? 0;
-    // Rows are positional (<Index>), so the row at `index` survives unless it is
-    // the last one. Move focus first, onto a field that outlives the removal:
-    // this position's (now the next card's) title, the previous card's title,
-    // or the section heading once no cards remain.
+    // Move focus to the surviving row at this position, the previous row
+    // if removing the last card, or the heading if no cards remain.
     const focusTarget =
       index < count - 1
         ? `evidence-${index}-source-title`
@@ -453,18 +447,18 @@ export function EditorialDetailPage() {
                   <UIButton
                     variant="outline"
                     onClick={handleSaveClick}
-                    aria-busy={busyAction() === "save"}
-                    aria-disabled={blocked("save")}
+                    aria-busy={`${busyAction() === "save"}`}
+                    aria-disabled={`${blocked("save")}`}
                   >
                     {busyAction() === "save" ? "Saving..." : "Save draft"}
                   </UIButton>
                   <UIButton
                     variant="outline"
                     onClick={handleSubmitForReview}
-                    aria-busy={busyAction() === "submit"}
-                    aria-disabled={
+                    aria-busy={`${busyAction() === "submit"}`}
+                    aria-disabled={`${
                       blocked("submit") || !validation().canSubmitForReview
-                    }
+                    }`}
                   >
                     {busyAction() === "submit"
                       ? "Submitting..."
@@ -473,21 +467,21 @@ export function EditorialDetailPage() {
                   <UIButton
                     variant="outline"
                     onClick={handleApprove}
-                    aria-busy={busyAction() === "approve"}
-                    aria-disabled={
+                    aria-busy={`${busyAction() === "approve"}`}
+                    aria-disabled={`${
                       blocked("approve") ||
                       detailRow().artifact.status !== "in_review"
-                    }
+                    }`}
                   >
                     {busyAction() === "approve" ? "Approving..." : "Approve"}
                   </UIButton>
                   <UIButton
                     variant="solid"
                     onClick={handlePublish}
-                    aria-busy={busyAction() === "publish"}
-                    aria-disabled={
+                    aria-busy={`${busyAction() === "publish"}`}
+                    aria-disabled={`${
                       blocked("publish") || !validation().canPublish
-                    }
+                    }`}
                   >
                     {busyAction() === "publish" ? "Publishing..." : "Publish"}
                   </UIButton>
@@ -657,7 +651,7 @@ export function EditorialDetailPage() {
                 <div class={evidenceHeaderClass}>
                   <h2
                     id={EVIDENCE_HEADING_ID}
-                    tabIndex={-1}
+                    tabindex={-1}
                     class={sectionLabel}
                   >
                     Evidence Card Review
@@ -668,7 +662,7 @@ export function EditorialDetailPage() {
                 </div>
 
                 <div class={evidenceListClass}>
-                  <Index each={d().publicEvidenceCards}>
+                  <For each={d().publicEvidenceCards} keyed={false}>
                     {(card, index) => (
                       <div class={entityCellClass}>
                         <div class={evidenceCardHeaderClass}>
@@ -820,7 +814,7 @@ export function EditorialDetailPage() {
                         </div>
                       </div>
                     )}
-                  </Index>
+                  </For>
                 </div>
               </UICard>
 
@@ -845,7 +839,7 @@ export function EditorialDetailPage() {
                 <hr class={goldDivider} />
                 <pre
                   role="group"
-                  tabIndex={0}
+                  tabindex={0}
                   aria-label="Export preview JSON"
                   class={cx(jsonBlockClass, "zodiac-scroll")}
                 >

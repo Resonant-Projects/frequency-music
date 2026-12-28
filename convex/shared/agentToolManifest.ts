@@ -1,50 +1,10 @@
 // The single declarative list of agent tools. Convex actions, HTTP routes,
 // LangChain adapters, and generated documentation all derive from this list.
-import type { z } from "zod";
-import { agentToolArgs, type AgentToolName } from "./agentToolArgs";
+import type { AgentToolName } from "./agentToolArgs";
+import { type AgentToolManifestEntry, entry } from "./agentToolManifestEntry";
+import { TOURNAMENT_TOOLS } from "./tournamentTools";
 
-export type AgentToolManifestEntry = {
-  name: AgentToolName;
-  description: string;
-  context: string;
-  backing: string;
-  args: z.ZodObject;
-  langchain: boolean;
-  // Arguments only a deterministic graph node may supply. They stay out of the
-  // model-visible LangChain schema so a model cannot assert their provenance.
-  graphOnlyArgs: readonly string[];
-  kind:
-    | "read"
-    | "research_write"
-    | "audit_write"
-    | "media_write"
-    | "service_proposal";
-};
-
-function entry(
-  name: AgentToolName,
-  kind:
-    | "read"
-    | "research_write"
-    | "audit_write"
-    | "media_write"
-    | "service_proposal",
-  backing: string,
-  description: string,
-  context: string,
-  options: { langchain?: boolean; graphOnlyArgs?: readonly string[] } = {},
-): AgentToolManifestEntry {
-  return {
-    name,
-    kind,
-    backing,
-    description,
-    context,
-    args: agentToolArgs[name],
-    langchain: options.langchain ?? true,
-    graphOnlyArgs: options.graphOnlyArgs ?? [],
-  };
-}
+export type { AgentToolManifestEntry } from "./agentToolManifestEntry";
 
 export const AGENT_TOOL_MANIFEST: readonly AgentToolManifestEntry[] = [
   entry(
@@ -220,7 +180,7 @@ export const AGENT_TOOL_MANIFEST: readonly AgentToolManifestEntry[] = [
     "research_write",
     "internal.transcriptCapture:recordTranscriptCapture",
     "Record a transcript-capture outcome for a YouTube Source: a Groq Whisper transcript of its yt-dlp audio, unavailable audio, or a failed attempt.",
-    "Transcript-capture runs only; a captured transcript enters text_ready with model provenance; five failed attempts (rate limits excluded) park a video for review; only Sources still awaiting a transcript change.",
+    "Transcript-capture runs only; a captured transcript enters text_ready with model provenance; five failures of the video itself park it for review; only Sources still awaiting a transcript change.",
     { langchain: false },
   ),
   entry(
@@ -432,92 +392,21 @@ export const AGENT_TOOL_MANIFEST: readonly AgentToolManifestEntry[] = [
     "Send only when posting is admitted; complete with the actual message reference.",
     { langchain: false },
   ),
+  ...TOURNAMENT_TOOLS,
   entry(
-    "beginTournamentRun",
-    "audit_write",
-    "internal.hypothesisTournament:beginRun",
-    "Acquire the fenced lease for a hypothesis-tournament run, or replay its completed result.",
-    "Tournament graph only. Requires HYPOTHESIS_TOURNAMENT_ENABLED=true for a new lease; replay never needs it.",
-    { langchain: false },
-  ),
-  entry(
-    "completeTournamentRun",
-    "audit_write",
-    "internal.hypothesisTournament:completeRun",
-    "Persist a terminal tournament result without a draft and close its lease.",
-    "Tournament graph only. Fenced by the lease token; submitted runs complete through submitTournamentDraft.",
-    { langchain: false },
-  ),
-  entry(
-    "recordHypothesisCandidates",
-    "audit_write",
-    "internal.hypothesisTournament:recordCandidates",
-    "Upsert tournament candidates by run and batch index after verifying their claim provenance.",
-    "Tournament graph only. Audit rows are never promoted.",
-    { langchain: false },
-  ),
-  entry(
-    "submitTournamentDraft",
-    "audit_write",
-    "internal.hypothesisTournament:submitDraft",
-    "Atomically fence the lease, enforce the pending-draft cap, verify provenance, create at most one human-review hypothesis draft and save the run result.",
-    "Tournament graph only. Creates a pending draft; publication remains a human decision.",
-    { langchain: false },
-  ),
-  entry(
-    "listTournamentSeeds",
+    "getWeekendPickContext",
     "read",
-    "internal.hypothesisTournament:listUnhypothesizedClaimSeeds",
-    "List up to two tournament seeds for the correspondence, claim, or inversion family.",
-    "Tournament graph only. Correspondence seeds reuse listDraftableCorrespondences; inversion seeds come from the failure archive.",
+    "internal.weekendPicks:loadForAgent",
+    "Read this run's Weekly Turn, earlier picks and the recipes open for a pick.",
+    "Weekend Pick graph only. Never offers a picked or composed recipe.",
     { langchain: false },
   ),
   entry(
-    "hydrateClaims",
-    "read",
-    "internal.hypothesisTournament:hydrateClaims",
-    "Hydrate up to twenty active claim ids into text, source id and extraction id.",
-    "Tournament graph only. Unknown or inactive claims are omitted.",
-    { langchain: false },
-  ),
-  entry(
-    "searchTournamentEvidence",
-    "read",
-    "internal.hypothesisTournamentNode:searchEvidence",
-    "Semantically search active claims for a tournament statement and report the embedding usage.",
-    "Tournament graph only. One provider attempt, refused without a call when its input bound exceeds maxTotalTokens.",
-    { langchain: false },
-  ),
-  entry(
-    "embedTournamentStatement",
-    "read",
-    "internal.hypothesisTournamentNode:embedStatement",
-    "Embed one statement with the claims embedding model and report provider token usage.",
-    "Tournament graph only. One provider attempt, refused without a call when its input bound exceeds maxTotalTokens.",
-    { langchain: false },
-  ),
-  entry(
-    "findTournamentNeighbors",
-    "read",
-    "internal.hypothesisTournamentNode:findNeighbors",
-    "Return the nearest hypotheses, pending drafts and archived candidates of other runs for a statement, with embedding usage.",
-    "Tournament graph only. Missing or stale hypothesis vectors are re-embedded at query time; too many fail closed. Refused without a call when the re-embedding bound exceeds maxTotalTokens.",
-    { langchain: false },
-  ),
-  entry(
-    "finalizeTournamentRun",
+    "saveWeekendPick",
     "audit_write",
-    "internal.hypothesisTournament:finalizeRun",
-    "Set a tournament run's terminal status from its durable result and lease.",
-    "Tournament graph only. Never overwrites needs_review or another live attempt; a saved result completes, anything else fails.",
-    { langchain: false },
-  ),
-  entry(
-    "requestTournamentRun",
-    "audit_write",
-    "internal.hypothesisTournament:request",
-    "Queue one hypothesis-tournament run with an optional seed hint.",
-    "Disabled unless HYPOTHESIS_TOURNAMENT_ENABLED=true. Returns an existing queued or running tournament instead of a second.",
+    "internal.weekendPicks:savePick",
+    "Save the one Weekend Pick of this run's Weekly Turn.",
+    "Weekend Pick graph only. Changes no research data.",
     { langchain: false },
   ),
 ];

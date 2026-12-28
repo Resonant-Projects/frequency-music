@@ -8,7 +8,6 @@ import "varlock/auto-load";
 import { randomUUID } from "node:crypto";
 import { open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { ConvexHttpClient } from "convex/browser";
 import {
   createEvalQuery,
   enrichHypothesis,
@@ -18,7 +17,7 @@ import {
   type EvalQuery,
   type Row,
 } from "../lib/eval-dataset-helpers";
-import { getDevBypassSecret } from "../lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "../lib/convexClient";
 
 const EXTRACTION_IDS = [
   "j97f7yq3rv85mv7jkhvy1r0fbx8arevy",
@@ -183,11 +182,10 @@ export function parseDatasetArgs(argv: readonly string[]): DatasetName[] {
 }
 
 function productionQuery(): EvalQuery {
-  const convexUrl =
-    process.env.CONVEX_URL ??
-    process.env.CONVEX_SELF_HOSTED_URL ??
-    "https://convex.resonantprojects.art";
-  return createEvalQuery(new ConvexHttpClient(convexUrl), getDevBypassSecret());
+  return createEvalQuery(
+    getConvexClient({ useCurrentDeploymentDefault: true }),
+    getDevBypassSecret(),
+  );
 }
 
 /**

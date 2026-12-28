@@ -2,9 +2,9 @@
 
 [Surface crosswalk](surfaces.md) · [Feature map](../feature-map.md)
 
-Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)).
+Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)). The whole table was re-checked at `0701052d` on 2026-12-15; `dashboard.hasAtlasMention` is the one addition. Re-checked at `8b1efb76` on 2026-12-22: `scoutRecapture.rearmScoutRecapture` ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367)) is the one addition. `strandedFailures.settle` and the `weekendPicks` module were added on 2026-12-26.
 
-46 modules / 249 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
+50 modules / 255 declarations (including `readerQuery`). `q` = query, `m` = mutation, `a` = action. Module ownership points to the stage matrix containing intent and verification. “Public” is a Convex export kind, not anonymous access or a UI promise.
 
 | Module / feature | Declared public functions |
 | --- | --- |
@@ -21,11 +21,11 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)).
 | [compositions](../../convex/compositions.ts) — M01/M02 | `list` (q), `get` (q), `getLineage` (q), `create` (m), `update` (m), `deleteById` (m) |
 | [conceptClassifier](../../convex/conceptClassifier.ts) — R12 | `writeClassifications` (m), `listClassificationCandidates` (q), `classifyConcepts` (a) |
 | [correspondences](../../convex/correspondences.ts) — R13 | `scoutTargets` (q), `upsertConjecture` (m), `addEvidence` (m), `setStatus` (m), `getByPairKey` (q), `listByStatus` (q), `get` (q), `listForConcept` (q), `listRecentMovement` (q) |
-| [dashboard](../../convex/dashboard.ts) — R09/R11 | `pipeline` (q), `zodiacSectors` (q), `domainSubTopics` (q), `pipelineItems` (q), `conceptSectors` (q), `editorialSignals` (q), `itemRelations` (q), `activityFeed` (q) |
+| [dashboard](../../convex/dashboard.ts) — R09/R11 | `pipeline` (q), `zodiacSectors` (q), `domainSubTopics` (q), `pipelineItems` (q), `conceptSectors` (q), `editorialSignals` (q), `itemRelations` (q), `hasAtlasMention` (q), `activityFeed` (q) |
 | [decisionIntents](../../convex/decisionIntents.ts) — O04 | `propose` (m), `get` (q), `applyWeb` (m), `cancelWeb` (m), `deferWeb` (m) |
 | [docket](../../convex/docket.ts) — O04 | `listWeb` (q) |
 | [editCaptures](../../convex/editCaptures.ts) — O06 | `listUnexported` (q), `markExported` (m) |
-| [editorialArtifacts](../../convex/editorialArtifacts.ts) — S09 | `list` (q), `get` (q), `createDraftFromWeeklyBrief` (m), `createDraftFromCampaign` (m), `createDraftFromThesis` (m), `update` (m), `submitForReview` (m), `approve` (m), `publish` (m), `listPublicExport` (q), `getPublicExportBundle` (q), `setAstroExportMetadata` (m), `exportForAstro` (a) |
+| [editorialArtifacts](../../convex/editorialArtifacts.ts) — S09 | `list` (q), `get` (q), `createDraftFromWeeklyBrief` (m), `createDraftFromCampaign` (m), `createDraftFromThesis` (m), `update` (m), `submitForReview` (m), `approve` (m), `publish` (m), `listPublicExport` (q), `getPublicExportBundle` (q), `setAstroExportMetadata` (m) |
 | [embeddings](../../convex/embeddings.ts) — R14 | `backfillBatch` (a), `probe` (a) |
 | [extract](../../convex/extract.ts) — R08 | `extractSource` (a), `beginOperatorExtraction` (a), `storeOperatorExtraction` (a), `parkOperatorUnextractable` (a), `extractAllReady` (a), `listModels` (a) |
 | [extractions](../../convex/extractions.ts) — R08/R10 | `get` (q), `getByInputHash` (q), `getBySourceId` (q), `listRecent` (q), `editExtraction` (m), `backfillClaims` (m), `startConceptBackfill` (m) |
@@ -44,13 +44,17 @@ Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)).
 | [podcast](../../convex/podcast.ts) — M10 | `subscription` (q) |
 | [recipes](../../convex/recipes.ts) — S04/S05 | `listByStatus` (q), `get` (q), `getByHypothesisId` (q), `create` (m), `update` (m), `updateStatus` (m), `generateFromHypothesis` (a), `generateBatch` (a), `deleteById` (m) |
 | [renders](../../convex/renders.ts) — M05 | `request` (m), `setPlan` (m), `validationGate` (q) |
+| [scoutRecapture](../../convex/scoutRecapture.ts) — R06 | `rearmScoutRecapture` (m); the cron entry `enqueueIfNeeded` is internal and excluded from this count. |
+| [searchTitles](../../convex/searchTitles.ts) — A03 | `research` (q), `compositions` (q), `sourcePlacement` (q) |
 | [settings](../../convex/settings.ts) — M09 | `houseVoice` (q), `setHouseVoice` (m) |
 | [sources](../../convex/sources.ts) — R01–R10 | `listByStatus` (q), `operatorExtractionPage` (q), `operatorExtractionSnapshots` (q), `listRecent` (q), `listByType` (q), `get` (q), `getByDedupeKey` (q), `create` (m), `updateStatus` (m), `updateText` (m), `archiveRecoverySource` (m), `provideRecoveryText` (m), `requestSourceRecovery` (m), `resetScoutCapture` (m), `setVisibility` (m), `createFromUrlInput` (m), `createFromYouTubeInput` (m), `createFromUrlAndQueue` (a), `createFromYouTubeAndQueue` (a), `archive` (m), `recomputeDedupeKeys` (m), `bulkArchive` (m), `deleteById` (m) |
+| [strandedFailures](../../convex/strandedFailures.ts) — O02 | `settle` (m) |
 | [studioComparisons](../../convex/studioComparisons.ts) — M08 | `beginUpload` (m), `finishUpload` (a), `list` (q), `get` (q), `machineCandidates` (q), `submitRatings` (m) |
 | [testing](../../convex/testing.ts) — O05 (test seed, not product) | `seedCampaigns` (m) |
 | [theses](../../convex/theses.ts) — S06 | `list` (q), `get` (q), `getByIds` (q), `getDetail` (q), `create` (m), `update` (m) |
 | [users](../../convex/users.ts) — A01 | `viewer` (q); `roleBySubject`/`setRole` are internal and excluded from this count. |
 | [vocabulary](../../convex/vocabulary.ts) — R12 | `seedMissionConceptDomains` (m), `cleanupProvisionalConceptDomainDuplicates` (m), `seedKnownRelationshipKinds` (m), `seedKnownParameterKinds` (m), `rekeyLegacyParameterKinds` (m), `promoteEntry` (m), `rejectEntry` (m), `mergeEntry` (m), `mergeVocabularyReferenceBatch` (m), `triageBoard` (q), `reviewSummary` (q) |
 | [voiceRatings](../../convex/voiceRatings.ts) — M09 | `submit` (m), `forGroup` (q) |
+| [weekendPicks](../../convex/weekendPicks.ts) — S08 | `forBrief` (q), `answer` (m) |
 | [weeklyBriefs](../../convex/weeklyBriefs.ts) — S08 | `list` (q), `get` (q), `getLatest` (q), `publish` (m), `editBrief` (m), `generate` (a), `publishToNotion` (a), `deleteById` (m) |
-| [workflows](../../convex/workflows.ts) — R08/S02 | `startBatchExtraction` (m), `startSingleSourceExtraction` (m), `startBatchHypothesis` (m), `startFullPipeline` (m), `getStatus` (q) |
+| [workflows](../../convex/workflows.ts) — R08/S02 | `startBatchExtraction` (m), `startSingleSourceExtraction` (m), `startBatchHypothesis` (m), `startFullPipeline` (m) |

@@ -351,7 +351,7 @@ describe("Extraction completion", () => {
   });
 
   test("published export refuses incomplete shared privacy coverage instead of returning a partial manifest", async () => {
-    const { t, sourceId } = await setup(true);
+    const { t, operator, sourceId } = await setup(true);
     const briefId = await t.run(async (ctx) => {
       await ctx.db.patch(sourceId, { visibility: "public" });
       return ctx.db.insert("weeklyBriefs", {
@@ -396,15 +396,15 @@ describe("Extraction completion", () => {
         }),
       );
     await addArtifact(0);
-    const initial = await t.query(
-      internal.editorialArtifacts.getExportBundleInternal,
+    const initial = await operator.query(
+      api.editorialArtifacts.getPublicExportBundle,
       {},
     );
     expect(initial).toHaveLength(1);
     expect(initial[0]!.validation.canPublish).toBe(true);
     for (let i = 1; i < 70; i++) await addArtifact(i);
     await expect(
-      t.query(internal.editorialArtifacts.getExportBundleInternal, {}),
+      operator.query(api.editorialArtifacts.getPublicExportBundle, {}),
     ).rejects.toThrow("Published export privacy coverage is incomplete");
   });
   test("one reconciliation invocation drains its expired backlog through bounded scheduled transactions", async () => {

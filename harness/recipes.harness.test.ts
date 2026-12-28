@@ -4,6 +4,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { api } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
+import { MALFORMED_PROTOCOL_TITLE } from "./fixtures/recipesInternalPartial";
 import { RECIPE_WHY_THIS_MATTERS } from "./fixtures/recipesInternalWhyThisMatters";
 import { modules } from "./modules";
 
@@ -81,5 +82,96 @@ describe("recipes.generateBatch return validation", () => {
     if (result[0]?.success) {
       expect(result[0].generated.whyThisMatters).toBe(RECIPE_WHY_THIS_MATTERS);
     }
+  });
+});
+
+// Regression (plan 026): the action filled protocol defaults for the saved
+// draft but returned the model's partial protocol, so return validation failed
+// after the insert and a workflow retry paid for a second generation and draft.
+describe("a partial generated protocol", () => {
+  const partialProtocolModules = {
+    ...modules,
+    "./recipesInternal.ts": () => import("./fixtures/recipesInternalPartial"),
+  };
+  const generatedRecipe = {
+    title: "432Hz warmth comparison",
+    whyThisMatters: "It isolates tuning from every other musical choice.",
+    bodyMd: "Render the same phrase at 440Hz and 432Hz.",
+    parameters: [{ kind: "tuning", type: "tuning", value: "432Hz reference" }],
+    dawChecklist: ["Set master tuning to 432Hz"],
+    protocol: {
+      studyType: "comparison",
+      durationSecs: 60,
+      panelPlanned: ["self"],
+      whatVaries: [],
+      whatStaysConstant: [],
+    },
+  };
+
+  test("generateFromHypothesis returns the protocol it saved", async () => {
+    const t = convexTest(schema, partialProtocolModules);
+    const asSystem = t.withIdentity({ subject: "system" });
+    const hypothesisId = await seedHypothesis(t);
+
+    const result = await asSystem.action(api.recipes.generateFromHypothesis, {
+      hypothesisId,
+      model: "test-model",
+    });
+
+    const drafts = await asSystem.query(api.recipes.getByHypothesisId, {
+      hypothesisId,
+    });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ status: "draft", visibility: "private" });
+    expect(drafts[0]?.protocol).toEqual(generatedRecipe.protocol);
+    expect(result).toEqual({
+      recipeId: drafts[0]?._id,
+      model: "test-model",
+      generated: generatedRecipe,
+    });
+  });
+
+  test("generateBatch returns the protocol it saved", async () => {
+    const t = convexTest(schema, partialProtocolModules);
+    const asSystem = t.withIdentity({ subject: "system" });
+    const hypothesisId = await seedHypothesis(t, { status: "queued" });
+
+    const results = await asSystem.action(api.recipes.generateBatch, {
+      limit: 1,
+      model: "test-model",
+    });
+
+    const drafts = await asSystem.query(api.recipes.getByHypothesisId, {
+      hypothesisId,
+    });
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]?.protocol).toEqual(generatedRecipe.protocol);
+    expect(results).toEqual([
+      {
+        success: true,
+        recipeId: drafts[0]?._id,
+        model: "test-model",
+        generated: generatedRecipe,
+      },
+    ]);
+  });
+
+  test("a malformed protocol is rejected as a parse error before any write", async () => {
+    const t = convexTest(schema, partialProtocolModules);
+    const asSystem = t.withIdentity({ subject: "system" });
+    const hypothesisId = await seedHypothesis(t, {
+      title: MALFORMED_PROTOCOL_TITLE,
+    });
+
+    await expect(
+      asSystem.action(api.recipes.generateFromHypothesis, { hypothesisId }),
+    ).rejects.toThrow(
+      /Failed to parse AI response: .*protocol\.listeningContext/,
+    );
+
+    const drafts = await asSystem.query(api.recipes.getByHypothesisId, {
+      hypothesisId,
+    });
+    expect(drafts).toEqual([]);
   });
 });

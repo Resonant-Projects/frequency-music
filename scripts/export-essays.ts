@@ -6,8 +6,8 @@
  * Pure transform - no AI calls, no network.
  *
  * Usage:
- *   bun scripts/export-essays.ts
- *   bun scripts/export-essays.ts --output-dir exports/blog
+ *   vpx tsx scripts/export-essays.ts
+ *   vpx tsx scripts/export-essays.ts --output-dir exports/blog
  */
 
 import { execFileSync } from "node:child_process";

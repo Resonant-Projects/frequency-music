@@ -1,7 +1,8 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { AGENT_TOOL_MANIFEST } from "../../convex/shared/agentToolManifest";
 import { agentToolModelJsonSchema } from "../../convex/shared/agentToolModelSchema";
 import { z } from "zod";
+import { createOpenRouterAnthropicModel } from "../src/models/index.js";
 import {
   agentModelSchema,
   bindAgentRunContext,
@@ -35,6 +36,52 @@ describe("convexTools derive from the manifest", () => {
     expect(schema.properties?.id).toEqual({ type: "string" });
     expect(schema).not.toHaveProperty("~standard");
     expect(() => agentModelSchema(definition).parse({ id: 123 })).toThrow();
+  });
+
+  test("sends Convex IDs to Anthropic as strings", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+    vi.stubEnv("ANTHROPIC_API_URL", undefined);
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("WEEKLY_BRIEF_AGENT_MODEL", undefined);
+    vi.stubEnv("LANGSMITH_TRACING", "false");
+    vi.stubEnv("LANGCHAIN_TRACING_V2", "false");
+    const bodies: { tools: unknown[] }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        if (request.url !== "https://api.anthropic.com/v1/messages")
+          throw new Error(`Unexpected external request: ${request.url}`);
+        bodies.push(await request.json());
+        return Response.json({
+          id: "msg_convex_tools_test",
+          type: "message",
+          role: "assistant",
+          model: "claude-sonnet-5-5",
+          content: [{ type: "text", text: "Done." }],
+          stop_reason: "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 10, output_tokens: 5 },
+        });
+      },
+    );
+    try {
+      await createOpenRouterAnthropicModel()
+        .bindTools(convexTools)
+        .invoke("Read one extraction.");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.tools).toContainEqual(
+      expect.objectContaining({
+        name: "get_extraction",
+        input_schema: expect.objectContaining({
+          properties: { id: { type: "string" } },
+        }),
+      }),
+    );
   });
 
   test("rejects arbitrary custom validators instead of widening their model schema", () => {

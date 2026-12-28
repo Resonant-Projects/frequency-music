@@ -2,8 +2,8 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 
 // One-off janitor surface for test debris that leaked into production.
-// Structural fix tracked in the improvements ledger: the e2e cleanup tracker
-// (web/tests/e2e/cleanup.ts) omits campaigns/theses and swallows errors, and
+// Structural fix tracked in the improvements ledger: the e2e cleanup
+// (web/tests/e2e/cleanup.ts) deletes only sources and swallows errors, and
 // e2e runs point at the production deployment. Until e2e isolation lands,
 // this mutation is the audited way to purge — it matches ONLY rows whose
 // titles carry the e2e marker prefixes.

@@ -62,8 +62,6 @@ export const evidenceTargetZ = z.object({
   conceptB: candidateConceptZ,
 });
 
-export type CandidateConceptPayload = z.input<typeof candidateConceptZ>;
-export type CandidateClaimPayload = z.input<typeof candidateClaimZ>;
 export type CorrespondenceCandidatePayload = z.input<
   typeof correspondenceCandidateZ
 >;

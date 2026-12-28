@@ -1,11 +1,21 @@
-import { describe, expect, test } from "vite-plus/test";
+import { getFunctionName } from "convex/server";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vite-plus/test";
 import type { Doc } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import {
   type BriefEditableContent,
   briefContentChanged,
   computeBriefEditCapture,
+  generate,
   generateBriefCore,
+  generateInternal,
   mergeBriefContent,
   parseBriefResponse,
   renderLoopReportForPrompt,
@@ -37,6 +47,35 @@ Research summary.
     expect(parsed.studioPrompts.thirtyMinuteMd).toBe("Thirty minute prompt");
     expect(parsed.studioPrompts.ninetyMinuteMd).toBe("Ninety minute prompt");
     expect(parsed.cleanBodyMd).toBe("# Week of March 26\n\nResearch summary.");
+  });
+
+  test("keeps list examples in the Turn and reads only its top-level footer", () => {
+    const body = [
+      "- Example:",
+      "  ```json",
+      '  {"todo":["example"]}',
+      "  ```",
+    ].join("\n");
+    const defaults = parseBriefResponse("Plain Turn");
+    expect(parseBriefResponse(body)).toEqual({
+      ...defaults,
+      cleanBodyMd: body,
+    });
+    const footer = [
+      "```json",
+      '{"todo":["real"],"studioPrompts":{"tenMinuteMd":"practice"}}',
+      "```",
+    ].join("\n");
+    for (const prose of [
+      body,
+      "```example```",
+      "- ```text\r\n  example\r\n  ```",
+    ]) {
+      const parsed = parseBriefResponse(prose + "\n\n" + footer);
+      expect(parsed.cleanBodyMd).toBe(prose);
+      expect(parsed.todo).toEqual(["real"]);
+      expect(parsed.studioPrompts.tenMinuteMd).toBe("practice");
+    }
   });
 
   test("filters hypotheses, recipes, and source ids to the recency window", () => {
@@ -351,4 +390,92 @@ describe("weekly brief edit capture", () => {
   // path (`create` is an internalMutation only called from the AI generation
   // pipeline in generateBriefCore), so there is no "non-AI row" case to
   // cover for this entity -- every row qualifies.
+});
+
+/** Runs a Turn job as a signed-in writer; returns the runs it queued. */
+async function queuedBy(job: typeof generate | typeof generateInternal) {
+  const queued: unknown[] = [];
+  const ctx = {
+    auth: { getUserIdentity: async () => ({ subject: "writer" }) },
+    runQuery: async (ref: Parameters<typeof getFunctionName>[0]) =>
+      getFunctionName(ref) === "users:roleBySubject"
+        ? "collaborator"
+        : {
+            recommendationContext: {
+              campaign: null,
+              theses: [],
+              hypotheses: [
+                {
+                  _id: "h",
+                  title: "t",
+                  sourceIds: [],
+                  createdAt: Date.now(),
+                },
+              ],
+              recipes: [],
+              actions: [],
+              failureArchive: [],
+            },
+            extraActiveTheses: [],
+            editorialSignals: { highYieldClusters: [], lowYieldClusters: [] },
+            loopReport: {
+              correspondences: {
+                newConjectures: 0,
+                gainedEvidence: 0,
+                contradicted: 0,
+                autoRetired: 0,
+                topMovers: [],
+              },
+              reviewQueue: { pendingDrafts: 0, cap: 3, agentBlocked: false },
+              experimentDebt: [],
+              proposedFeeds: [],
+            },
+          },
+    runAction: async () => ({ text: "# Fixture brief" }),
+    runMutation: async (
+      ref: Parameters<typeof getFunctionName>[0],
+      args: unknown,
+    ) => {
+      if (getFunctionName(ref) === "weeklyBriefs:create") return "brief-1";
+      queued.push([getFunctionName(ref), args]);
+      return null;
+    },
+  };
+  const { _handler } = job as unknown as {
+    _handler: (ctx: unknown, args: object) => Promise<{ briefId: string }>;
+  };
+  expect((await _handler(ctx, {})).briefId).toBe("brief-1");
+  return queued;
+}
+
+describe("Weekend Pick trigger", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 25), toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  test("the Friday job queues one run for its new Turn when the setting is on", async () => {
+    vi.stubEnv("WEEKEND_PICK_ENABLED", "true");
+    expect(await queuedBy(generateInternal)).toEqual([
+      [
+        "agentRuns:enqueue",
+        { graphName: "weekly-brief", input: { briefId: "brief-1" } },
+      ],
+    ]);
+  });
+
+  test("the Friday job queues nothing when the setting is absent or false", async () => {
+    for (const value of [undefined, "false"]) {
+      vi.stubEnv("WEEKEND_PICK_ENABLED", value);
+      expect(await queuedBy(generateInternal)).toEqual([]);
+    }
+  });
+
+  test("the Generate button never queues a run", async () => {
+    vi.stubEnv("WEEKEND_PICK_ENABLED", "true");
+    expect(await queuedBy(generate)).toEqual([]);
+  });
 });

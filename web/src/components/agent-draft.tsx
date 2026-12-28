@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/solid-router";
 import type { FunctionReturnType } from "convex/server";
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { createUniqueId, type Element, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type {
@@ -94,7 +94,7 @@ const bodyValueClass = css({
   maxW: "measure",
 });
 
-function PayloadField(props: { label: string; children: JSX.Element }) {
+function PayloadField(props: { label: string; children: Element }) {
   return (
     <div>
       <div class={fieldLabelClass}>{props.label}</div>
@@ -209,7 +209,7 @@ function RecipePreview(props: { payload: RecipeDraftPayload }) {
             <pre
               role="group"
               aria-label="Recipe protocol JSON"
-              tabIndex={0}
+              tabindex={0}
               class={cx("zodiac-scroll", jsonBlockClass)}
             >
               {JSON.stringify(protocol(), null, 2)}
@@ -376,7 +376,7 @@ const disclosureBodyClass = cx(reviewBodyClass, css({ mt: "3" }));
 function ReviewSection(props: {
   index: number;
   label: string;
-  children: JSX.Element;
+  children: Element;
 }) {
   const headingId = createUniqueId();
   return (
@@ -449,7 +449,7 @@ export function DraftReviewStory(props: {
   payload?: AgentDraftPayload;
   editMode?: boolean;
   onPayloadChange?: (payload: AgentDraftPayload) => void;
-  decide: JSX.Element;
+  decide: Element;
 }) {
   const payload = () => props.payload ?? props.context.draft.payload;
   const hypothesisPayload = () =>

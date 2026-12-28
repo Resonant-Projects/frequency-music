@@ -1104,9 +1104,7 @@ describe("extraction prompt", () => {
     const text = `${"a".repeat(99_999)}😀tail`;
     expect(extractionContent(text)).toBe("a".repeat(99_999));
     expect(extractionContent("short 😀")).toBe("short 😀");
-    expect(renderExtractionPrompt({ content: text }).includes("\uD83D")).toBe(
-      false,
-    );
+    expect(renderExtractionPrompt({ content: text })).not.toContain("\uD83D");
   });
 
   test("hashes the text with the prompt version", async () => {

@@ -6,7 +6,11 @@ export type TranscriptCaptureTally = {
   captured: string[];
   unavailable: number;
   failed: number;
+  /** Upcoming streams, which a later run tries again. */
+  notYet: number;
   rateLimited: boolean;
+  /** The transcriber itself failed, so the batch stopped early. */
+  serviceDown: boolean;
   notConfigured: boolean;
 };
 

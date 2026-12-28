@@ -69,6 +69,7 @@ export const SourceScoutAnnotation = Annotation.Root({
   // "recapture" retries page capture for Scout URL-only Sources instead of
   // discovering new ones.
   mode: Annotation<"recapture" | undefined>,
+  backlogCursor: Annotation<string | null | undefined>,
   recaptureAttempted: Annotation<number>({
     value: (_left, right) => right,
     default: () => 0,

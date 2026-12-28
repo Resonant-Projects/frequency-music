@@ -310,7 +310,7 @@ describe("YouTube transcriber", () => {
         code: 1,
         output: "ERROR: [youtube] x: This live event will begin in 3 hours.",
       }))("dQw4w9WgXcQ"),
-    ).toMatchObject({ kind: "failed" });
+    ).toMatchObject({ kind: "not_yet" });
     expect(await make(downloads())("--exec=rm")).toMatchObject({
       kind: "unavailable",
     });

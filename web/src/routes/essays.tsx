@@ -1,4 +1,4 @@
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { css, cx } from "../../styled-system/css";
 import {
   EssayCard,
@@ -119,7 +119,7 @@ const showMoreRow = css({
 });
 
 export function EssaysPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Essays — Frequency Music";
   });
 
@@ -135,7 +135,7 @@ export function EssaysPage() {
     setVisibleCount(firstRevealed + ARCHIVE_PAGE_SIZE);
     // The button unmounts once the last page is revealed, so focus always
     // moves on to the first newly revealed card.
-    queueMicrotask(() => {
+    onSettled(() => {
       archiveListRef?.children[firstRevealed]?.querySelector("a")?.focus();
     });
   }

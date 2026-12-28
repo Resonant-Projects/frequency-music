@@ -1,4 +1,4 @@
-import { createMemo, For, Index, Show } from "solid-js";
+import { createMemo, For, Show, untrack } from "solid-js";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import {
@@ -6,7 +6,6 @@ import {
   eventTone,
   formatDuration,
   formatPayload,
-  sameIds,
 } from "../lib/agent-run-format";
 import {
   DateTime,
@@ -81,7 +80,7 @@ function AgentRunEventItem(props: { event: AgentRunEvent; testId?: string }) {
         {(text) => (
           <pre
             role="group"
-            tabIndex={0}
+            tabindex={0}
             aria-label={`Payload for ${props.event.kind} event`}
             class={cx(jsonBlockClass, "zodiac-scroll")}
           >
@@ -99,32 +98,17 @@ export function AgentRunEventList(props: {
   /** `data-testid` for each entry. */
   itemTestId?: string;
 }) {
-  // Events are append-only and never edited, so rows are keyed by id and each
-  // id keeps the first copy it was given: a live update mounts only the new
-  // entries and never re-formats a payload already on screen.
-  const ids = createMemo(() => props.events.map((event) => event._id), [], {
-    equals: sameIds,
-  });
-  const byId = createMemo(
-    (previous: ReadonlyMap<string, AgentRunEvent>) =>
-      new Map(
-        props.events.map((event) => [
-          event._id,
-          previous.get(event._id) ?? event,
-        ]),
-      ),
-    new Map(),
-  );
   return (
     <UIList class={eventListClass}>
-      <For each={ids()}>
-        {(id) => (
-          <Show when={byId().get(id)} keyed>
-            {(event) => (
-              <AgentRunEventItem event={event} testId={props.itemTestId} />
-            )}
-          </Show>
-        )}
+      <For each={props.events} keyed={(event) => event._id}>
+        {(event) => {
+          // Events are immutable. Retain the first payload so appending a row
+          // does not reformat every earlier event.
+          const initial = untrack(event);
+          return (
+            <AgentRunEventItem event={initial} testId={props.itemTestId} />
+          );
+        }}
       </For>
     </UIList>
   );
@@ -142,7 +126,7 @@ export function AgentRunTimesList(props: {
   ];
   return (
     <dl class={cx(timesListClass, props.class)}>
-      <Index each={times()}>
+      <For keyed={false} each={times()}>
         {(entry) => (
           <>
             <dt class={metaLabelClass}>{entry()[0]}</dt>
@@ -151,7 +135,7 @@ export function AgentRunTimesList(props: {
             </dd>
           </>
         )}
-      </Index>
+      </For>
       <dt class={metaLabelClass}>Duration</dt>
       <dd class={helperClass}>{formatDuration(props.run)}</dd>
     </dl>

@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle -- Convex document ids use underscore names. */
 // Pure ordering for the evidence hunter's Correspondence targets. Like the
 // rest of convex/shared/, it imports nothing from the Convex runtime.
 

@@ -72,3 +72,46 @@ test("returning to a populated queue restores keyboard focus to its selected row
   await expect(page).not.toHaveURL(/draft=/);
   await expect(page.getByRole("button", { name: /Summary one/ })).toBeFocused();
 });
+
+test("approving from the open queue reports the result after the live update lands", async ({
+  page,
+}) => {
+  await page.goto("/agent-drafts");
+  await page.getByRole("button", { name: "Populate queue" }).click();
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  await page.getByRole("button", { name: "Confirm approval" }).click();
+  await expect(
+    page.getByText("Decision recorded: Synthetic one", { exact: false }),
+  ).toBeVisible();
+  await expect(page.locator('a[href*="promoted-one"]')).toBeVisible();
+});
+
+test("a queue update keeps the open decision, note and replacement", async ({
+  page,
+}) => {
+  await page.goto("/agent-drafts?draft=one");
+  await page.getByRole("button", { name: "Populate queue" }).click();
+  await page.getByRole("button", { name: /^More decisions/ }).click();
+  await page.getByRole("button", { name: /^Supersede with draft/ }).click();
+  await page.getByLabel("Replacement draft").selectOption("two");
+  await page.getByLabel(/^Decision note/).fill("Too close to an earlier draft");
+  await page.getByRole("button", { name: "Push queue update" }).click();
+  await expect(page.getByLabel(/^Decision note/)).toHaveValue(
+    "Too close to an earlier draft",
+  );
+  await expect(page.getByLabel("Replacement draft")).toHaveValue("two");
+});
+
+test("a replacement that leaves the queue can no longer be confirmed", async ({
+  page,
+}) => {
+  await page.goto("/agent-drafts?draft=one");
+  await page.getByRole("button", { name: "Populate queue" }).click();
+  await page.getByRole("button", { name: /^More decisions/ }).click();
+  await page.getByRole("button", { name: /^Supersede with draft/ }).click();
+  await page.getByLabel("Replacement draft").selectOption("two");
+  const confirm = page.getByRole("button", { name: "Confirm supersede" });
+  await expect(confirm).toBeEnabled();
+  await page.getByRole("button", { name: "Decide draft two" }).click();
+  await expect(confirm).toBeDisabled();
+});

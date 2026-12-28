@@ -10,6 +10,9 @@ type FixtureLog = {
   };
   convex: { setAuthCalls: number; tokens: (string | null)[] };
 };
+type AuthFixture = FixtureLog & {
+  forceRefreshToken: () => Promise<string | null>;
+};
 
 let outboundRequests: string[];
 
@@ -28,9 +31,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 function fixtureLog(page: Page): Promise<FixtureLog> {
-  return page.evaluate(
-    () => (window as unknown as { authFixture: FixtureLog }).authFixture,
-  );
+  return page.evaluate(() => {
+    const { clerk, convex } = (
+      window as unknown as { authFixture: AuthFixture }
+    ).authFixture;
+    return { clerk, convex };
+  });
 }
 
 const fixtureUrl = (scenario: string) =>
@@ -39,9 +45,15 @@ const fixtureUrl = (scenario: string) =>
 test("signed-in user sees the app and Convex gets the convex template token", async ({
   page,
 }) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.goto(fixtureUrl("signed-in"));
   // While clerk-js loads, neither the app nor the sign-in notice shows.
+  await expect
+    .poll(async () => (await fixtureLog(page)).clerk.loadOptions.length)
+    .toBe(1);
   await expect(page.getByRole("heading")).toHaveCount(0);
+  await page.clock.resume();
   await expect(
     page.getByRole("heading", { name: "Protected content" }),
   ).toBeVisible();
@@ -75,6 +87,41 @@ test("signed-out visitor goes to hosted sign-in with a return URL", async ({
   expect(returnTo).toBe(
     `http://127.0.0.1:4188/tests/auth/index.html?scenario=signed-out`,
   );
+  expect(outboundRequests).toEqual([]);
+});
+
+test("a forced Convex refresh requests a fresh Clerk template token", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl("signed-in"));
+  await expect
+    .poll(async () => (await fixtureLog(page)).convex.tokens)
+    .toEqual(["token-for-convex"]);
+
+  const refreshed = await page.evaluate(() =>
+    (
+      window as unknown as { authFixture: AuthFixture }
+    ).authFixture.forceRefreshToken(),
+  );
+  expect(refreshed).toBe("fresh-token-for-convex");
+  expect((await fixtureLog(page)).clerk.tokenRequests).toEqual([
+    { template: "convex", skipCache: false },
+    { template: "convex", skipCache: true },
+  ]);
+  expect(outboundRequests).toEqual([]);
+});
+
+test("a session with pending Clerk tasks remains signed in", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl("pending"));
+  await expect(
+    page.getByRole("heading", { name: "Protected content" }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await fixtureLog(page)).convex.tokens)
+    .toEqual(["token-for-convex"]);
+  expect(page.url()).toContain(fixtureUrl("pending"));
   expect(outboundRequests).toEqual([]);
 });
 

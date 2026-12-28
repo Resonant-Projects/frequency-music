@@ -1,6 +1,7 @@
+import { Markdown } from "../components/ui/markdown";
 import { useNavigate } from "@tanstack/solid-router";
 import type { FunctionReturnType } from "convex/server";
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import { css, cx } from "../../styled-system/css";
 import { newRequestId } from "../components/audio-feedback";
@@ -8,7 +9,6 @@ import {
   DateTime,
   helperClass,
   inlineActionLink,
-  Markdown,
   pageClass,
   pageTitleClass,
   sectionTitleClass,
@@ -18,7 +18,6 @@ import {
   UIList,
   UINotice,
 } from "../components/ui";
-import { createKeyedRows } from "../lib/keyed-rows";
 import {
   createMutation,
   createQueryWithStatus,
@@ -63,15 +62,10 @@ const actionsClass = css({
 });
 
 export function DocketPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Docket — Frequency Music";
   });
   const cards = createQueryWithStatus(api.docket.listWeb, () => ({}));
-  const rows = createKeyedRows(
-    () => cards.data(),
-    // A content change remounts the card, so a deferral signs what was shown.
-    (row) => `${row.targetId}:${row.contentHash}`,
-  );
   const load = describeLoad(cards, "the docket", () => true);
   const [done, setDone] = createSignal<string | null>(null);
   return (
@@ -93,12 +87,12 @@ export function DocketPage() {
       </UICard>
       <Show when={!cards.isError() && (cards.data()?.length ?? 0) > 0}>
         <UIList class={listClass}>
-          <For each={rows.ids()}>
-            {(id) => (
-              <Show when={rows.byId().get(id)}>
-                {(card) => <DocketCard card={card()} onDone={setDone} />}
-              </Show>
-            )}
+          {/* A content change remounts the card, so a deferral signs what was shown. */}
+          <For
+            each={cards.data()}
+            keyed={(row) => `${row.targetId}:${row.contentHash}`}
+          >
+            {(card) => <DocketCard card={card()} onDone={setDone} />}
           </For>
         </UIList>
       </Show>
@@ -169,7 +163,7 @@ function DocketCard(props: { card: Card; onDone: (text: string) => void }) {
               <UIButton
                 type="button"
                 variant="outline"
-                aria-busy={busy()}
+                aria-busy={`${busy()}`}
                 onClick={() => void deferCard()}
               >
                 Defer two weeks

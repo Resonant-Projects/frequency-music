@@ -77,7 +77,58 @@ Optional add-on:
 
 - If you want n8n to also fetch readability text:
   - add HTTP fetch page → HTML → readability node (or custom function)
-  - pass `summaryText` to Convex
+  - pass `summaryText` to Convex with `textKind: "full"`
+
+### `textKind`: abstract or full text
+
+`summaryText` can hold a feed's abstract or a readability body. The optional
+`textKind` says which: `"summary"` or `"full"`. Omit the field when you do not
+know; any other value, including `null`, returns HTTP 400 and writes nothing.
+
+`textKind` matters only when an item names an arXiv paper that already has text.
+Every feed, cross-list and URL delivery of one paper shares a Source, so an
+abstract could otherwise replace the full paper:
+
+| `textKind` | arXiv Source with text | arXiv Source without text |
+| --- | --- | --- |
+| omitted or `"summary"` | keeps its text; title and feed fields still update | stores `summaryText` |
+| `"full"` | `summaryText` replaces it | stores `summaryText` |
+
+First deliveries and feeds that are not arXiv work as before, with or without
+the field. When the stored text is kept, the response has
+`contentChanged: false`. Send `"full"` only for the whole article, never for an
+abstract.
+
+An abstract (`secret` left out of both examples):
+
+```json
+{
+  "feedUrl": "https://arxiv.org/rss/cs.SD",
+  "guid": "oai:arXiv.org:2601.00001v1",
+  "link": "https://arxiv.org/abs/2601.00001",
+  "title": "An invented paper about interval ratios",
+  "summaryText": "We describe an invented study of interval ratios.",
+  "textKind": "summary"
+}
+```
+
+A readability body:
+
+```json
+{
+  "feedUrl": "https://arxiv.org/rss/cs.SD",
+  "guid": "oai:arXiv.org:2601.00001v1",
+  "link": "https://arxiv.org/abs/2601.00001",
+  "title": "An invented paper about interval ratios",
+  "summaryText": "1. Introduction. This invented article compares ... 5. Conclusion ...",
+  "textKind": "full"
+}
+```
+
+**Before you deploy this change:** a workflow that sends full text without
+`textKind` stops replacing the text of arXiv Sources that already have some. Add
+`"textKind": "full"` to that workflow first. The older endpoint ignores the
+field, so the workflow can change before the deployment.
 
 ---
 

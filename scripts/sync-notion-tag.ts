@@ -3,9 +3,9 @@
  * Sync notes from a Notion Tag to the Convex sources database.
  *
  * Usage:
- *   bun scripts/sync-notion-tag.ts
- *   bun scripts/sync-notion-tag.ts --tag-id <id>
- *   bun scripts/sync-notion-tag.ts --fetch-full-text
+ *   vpx tsx scripts/sync-notion-tag.ts
+ *   vpx tsx scripts/sync-notion-tag.ts --tag-id <id>
+ *   vpx tsx scripts/sync-notion-tag.ts --fetch-full-text
  *   Add --dry-run to validate options without network/backend access.
  */
 import { readFileSync } from "node:fs";
@@ -228,6 +228,7 @@ async function main() {
   console.log(`✅ Created: ${created}`);
   console.log(`⏭️ Skipped: ${skipped}`);
   console.log(`❌ Errors: ${errors}`);
+  if (errors > 0) process.exitCode = 1;
 }
 
 main().catch((error: unknown) => {

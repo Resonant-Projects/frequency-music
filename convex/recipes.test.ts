@@ -14,6 +14,11 @@ const generatedPayload = {
   dawChecklist: ["Set project tuning"],
 };
 
+function parseProtocol(protocol: unknown) {
+  return validateGeneratedRecipePayload({ ...generatedPayload, protocol })
+    .protocol;
+}
+
 describe("generated recipe payload vs create args validator", () => {
   test("validated parameters always carry kind", () => {
     const parsed = validateGeneratedRecipePayload(generatedPayload);
@@ -30,6 +35,74 @@ describe("generated recipe payload vs create args validator", () => {
         expect(allowed.has(key)).toBe(true);
       }
     }
+  });
+});
+
+describe("generated recipe protocol normalization", () => {
+  const defaults = {
+    studyType: "litmus",
+    durationSecs: 60,
+    panelPlanned: ["self"],
+    whatVaries: [],
+    whatStaysConstant: [],
+  };
+  const complete = {
+    studyType: "comparison",
+    durationSecs: 45,
+    panelPlanned: ["self", "guest"],
+    listeningContext: "headphones, quiet room",
+    listeningMethod: "blind A/B",
+    whatVaries: ["reference pitch"],
+    whatStaysConstant: ["phrase", "timbre"],
+  };
+
+  test("an absent protocol stays absent", () => {
+    expect(
+      validateGeneratedRecipePayload(generatedPayload).protocol,
+    ).toBeUndefined();
+  });
+
+  test.each([
+    { name: "an empty object", protocol: {}, expected: defaults },
+    {
+      name: "a partial comparison",
+      protocol: { studyType: "comparison" },
+      expected: { ...defaults, studyType: "comparison" },
+    },
+    {
+      name: "a zero duration",
+      protocol: { durationSecs: 0 },
+      expected: defaults,
+    },
+    {
+      name: "an explicitly empty panel",
+      protocol: { panelPlanned: [] },
+      expected: { ...defaults, panelPlanned: [] },
+    },
+    { name: "a complete protocol", protocol: complete, expected: complete },
+    {
+      name: "unknown properties",
+      protocol: {
+        ...complete,
+        blindingNotes: "Randomize the clip order.",
+        baselineArtifactId: "model-invented-id",
+      },
+      expected: complete,
+    },
+  ])("normalizes $name", ({ protocol, expected }) => {
+    expect(parseProtocol(protocol)).toEqual(expected);
+  });
+
+  test.each([
+    { field: "panelPlanned", value: "self" },
+    { field: "whatVaries", value: ["pitch", 3] },
+    { field: "whatStaysConstant", value: [" "] },
+    { field: "listeningContext", value: ["headphones"] },
+    { field: "listeningMethod", value: null },
+  ])("rejects a malformed $field", ({ field, value }) => {
+    expect(() => parseProtocol({ [field]: value })).toThrow(
+      `protocol.${field}`,
+    );
   });
 });
 

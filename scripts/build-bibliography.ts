@@ -4,17 +4,13 @@
  *   - docs/reference/bibliography.md (human-readable, organized by topic)
  *   - data/bibliography.json (machine-readable for web app)
  *
- * Usage: CONVEX_URL=... bun run scripts/build-bibliography.ts
+ * Usage: CONVEX_SELF_HOSTED_URL=... vpx tsx scripts/build-bibliography.ts
  */
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { SourceStatus } from "../convex/shared/statuses";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { getDevBypassSecret } from "./lib/convexClient";
-
-const CONVEX_URL =
-  process.env.CONVEX_URL || "https://convex.resonantprojects.art";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 
 interface BibEntry {
   id: string;
@@ -114,7 +110,7 @@ function categorize(tags: string[], url: string, title: string): string[] {
 }
 
 async function main() {
-  const client = new ConvexHttpClient(CONVEX_URL);
+  const client = getConvexClient({ useCurrentDeploymentDefault: true });
   const devBypassSecret = getDevBypassSecret();
 
   // Fetch all non-archived sources
@@ -135,7 +131,6 @@ async function main() {
 
   console.log(`Processing ${allSources.length} sources...`);
 
-  // Build bibliography entries
   const bibEntries: BibEntry[] = allSources.map((s: any) => ({
     id: s._id,
     title: s.title || "Untitled",
@@ -144,7 +139,8 @@ async function main() {
     status: s.status,
     tags: s.tags || [],
     topics: categorize(s.tags || [], s.canonicalUrl || "", s.title || ""),
-    claimCount: 0, // Will be filled from extractions
+    // Always 0: this script never reads extractions.
+    claimCount: 0,
     paramCount: 0,
     textLength: s.rawText?.length || s.transcript?.length || 0,
     createdAt: s._creationTime || Date.now(),

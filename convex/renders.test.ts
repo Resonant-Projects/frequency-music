@@ -181,9 +181,9 @@ describe("render plan admission", () => {
       recipeId,
       renderPlan: null,
     });
-    expect((await t.run((ctx) => ctx.db.get(recipeId)))?.renderPlan).toBe(
-      undefined,
-    );
+    expect(
+      (await t.run((ctx) => ctx.db.get(recipeId)))?.renderPlan,
+    ).toBeUndefined();
   });
 
   test("requests need authentication and a typed plan", async () => {

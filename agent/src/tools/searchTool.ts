@@ -4,6 +4,7 @@ import {
   appendRemoteAuditEvent,
   type ToolCaller,
 } from "../graphs/shared/audit.js";
+import { searchResultSlot } from "../shared/capturePriority.js";
 import { redactError } from "../shared/redactError.js";
 import { callConvex } from "./convexTools.js";
 import { arxivIdForUrl } from "../../../convex/shared/arxiv.js";
@@ -503,7 +504,7 @@ export function createWebSearch(
     if (alexandria) providers.alexandria = alexandria.outcome;
     const results: WebSearchResult[] = [];
     const resultProviders: Array<{ url: string; provider: string }> = [];
-    const seen = new Set<string>();
+    const slots = new Map<string, number>();
     // Interleave provider rankings so a full web result page cannot crowd out
     // paper metadata. Preserve each provider's own ordering and the global cap.
     const ranked = [
@@ -513,11 +514,7 @@ export function createWebSearch(
       alexandria?.results ?? [],
     ];
     const names = ["firecrawl", "openalex", "europePmc", "alexandria"] as const;
-    for (
-      let rank = 0;
-      rank < maxResults && results.length < maxResults;
-      rank++
-    ) {
+    for (let rank = 0; rank < maxResults; rank++) {
       for (
         let providerIndex = 0;
         providerIndex < ranked.length;
@@ -526,16 +523,16 @@ export function createWebSearch(
         const result = ranked[providerIndex]?.[rank];
         if (!result) continue;
         const key = canonicalKey(result.url);
-        if (seen.has(key)) continue;
-        seen.add(key);
         const url = canonicalUrl(result.url);
-        results.push({
+        const slot = searchResultSlot(results, maxResults, url, slots.get(key));
+        if (slot < 0) continue;
+        slots.set(key, slot);
+        results[slot] = {
           ...result,
           url,
           ...(url === result.url ? {} : { providerUrl: result.url }),
-        });
-        resultProviders.push({ url, provider: names[providerIndex]! });
-        if (results.length === maxResults) break;
+        };
+        resultProviders[slot] = { url, provider: names[providerIndex]! };
       }
     }
     const status = Object.values(providers).some(

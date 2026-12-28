@@ -1,7 +1,7 @@
 // Only the local verification Vite config resolves this private virtual module.
 // It cannot be selected by the product bootstrap.
 import { ConvexClient } from "convex/browser";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import App from "../../src/App";
 import { ConvexProvider } from "../../src/integrations/convex";
 import { endpoint, key, identity } from "virtual:local-convex-identity";

@@ -8,11 +8,14 @@ import { requireAuth } from "./auth";
 import { creatorOf } from "./creatorIdentity";
 import { recordEditCapture } from "./editCaptures";
 import {
+  assertWhyThisMatters,
   type GeneratedHypothesisPayload,
   projectGeneratedHypothesis,
 } from "./hypothesisPayload";
+export { assertWhyThisMatters };
 import { linkedExtractionIds } from "./hypothesisLinks";
 import { modelForTask, extractJsonObject } from "./llm";
+import { readerQuery } from "./readerQuery";
 import { hypothesisStatusValidator } from "./schema";
 import {
   extractionReturnValidator,
@@ -95,21 +98,6 @@ async function loadThesisOrThrow(
   return thesis;
 }
 
-export function assertWhyThisMatters(
-  value: string,
-  field = "whyThisMatters",
-): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new ConvexError({
-      code: "INVALID_ARGUMENT",
-      message: `${field} is required`,
-      field,
-    });
-  }
-  return trimmed;
-}
-
 // ============================================================================
 // QUERIES
 // ============================================================================
@@ -142,7 +130,7 @@ export const listByStatus = query({
 /**
  * Get a single hypothesis with its linked sources
  */
-export const get = query({
+export const get = readerQuery({
   args: { id: v.id("hypotheses") },
   returns: v.union(
     v.object({
@@ -156,7 +144,6 @@ export const get = query({
     const hypothesis = await ctx.db.get("hypotheses", args.id);
     if (!hypothesis) return null;
 
-    // Fetch linked sources
     const sources = await Promise.all(
       hypothesis.sourceIds.map((id) => ctx.db.get("sources", id)),
     );
@@ -172,6 +159,13 @@ export const get = query({
       thesis,
     };
   },
+});
+
+/** For server callers, which have no user identity. */
+export const getInternal = internalQuery({
+  args: { id: v.id("hypotheses") },
+  returns: v.union(hypothesisReturnValidator, v.null()),
+  handler: (ctx, args) => ctx.db.get("hypotheses", args.id),
 });
 
 /**
@@ -472,7 +466,6 @@ export const generateFromExtraction = action({
   }),
   handler: async (ctx, args): Promise<GenerateFromExtractionResult> => {
     await requireAuth(ctx, args);
-    // Get extraction
     const extraction: Doc<"extractions"> | null = await ctx.runQuery(
       api.extractions.get,
       {
@@ -484,7 +477,6 @@ export const generateFromExtraction = action({
       throw new Error("Extraction not found");
     }
 
-    // Get source
     const source: Doc<"sources"> | null = await ctx.runQuery(
       internal.sourceReads.get,
       {
@@ -496,7 +488,6 @@ export const generateFromExtraction = action({
       throw new Error("Source not found");
     }
 
-    // Build prompt
     const claimsText = extraction.claims
       .map(
         (c: Doc<"extractions">["claims"][number], i: number) =>
@@ -535,7 +526,6 @@ export const generateFromExtraction = action({
       },
     );
 
-    // Parse response
     let parsed: GeneratedHypothesisPayload;
     try {
       parsed = projectGeneratedHypothesis(extractJsonObject(text));
@@ -544,7 +534,6 @@ export const generateFromExtraction = action({
       throw new Error(`Failed to parse AI response: ${message}`, { cause: e });
     }
 
-    // Create hypothesis
     const hypothesisId: Id<"hypotheses"> = await ctx.runMutation(
       api.hypotheses.create,
       {

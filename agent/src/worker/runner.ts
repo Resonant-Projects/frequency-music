@@ -27,7 +27,7 @@ import { graph as hypothesisDrafterGraph } from "../graphs/hypothesis-drafter/in
 import { graph as hypothesisTournamentGraph } from "../graphs/hypothesis-tournament/graph.js";
 import { graph as sourceScoutGraph } from "../graphs/source-scout/index.js";
 import { graph as transcriptCaptureGraph } from "../graphs/transcript-capture/index.js";
-import { agent as weeklyBriefAgent } from "../agents/weekly-brief/index.js";
+import { graph as weekendPickGraph } from "../graphs/weekend-pick/index.js";
 import { loadRootEnvLocalForResearchSmoke } from "../../scripts/smoke-research-pipeline.js";
 import {
   normalizeConvexSiteUrlEnv,
@@ -64,7 +64,7 @@ const GRAPHS: Record<KnownGraphName, StreamableGraph> = {
   "failure-investigation":
     failureInvestigationGraph as unknown as StreamableGraph,
   "research-pipeline": researchPipelineGraph as unknown as StreamableGraph,
-  "weekly-brief": weeklyBriefAgent as unknown as StreamableGraph,
+  "weekly-brief": weekendPickGraph as unknown as StreamableGraph,
   "correspondence-miner":
     correspondenceMinerGraph as unknown as StreamableGraph,
   "evidence-hunter": evidenceHunterGraph as unknown as StreamableGraph,
@@ -208,8 +208,7 @@ async function markRunnerCompleted(
 }
 
 // Streams a compiled graph, forwarding each per-node update to the audit surface.
-// Returns the number of messages observed on the final update (for weekly-brief
-// completion summaries).
+// Returns the number of messages observed on the final update.
 async function streamGraph(
   runId: string,
   graphName: KnownGraphName,
@@ -325,7 +324,7 @@ export async function main(): Promise<void> {
 
   if (!hasLiveConfig()) {
     log(
-      "CONVEX_SITE_URL, CONVEX_URL, or CONVEX_SELF_HOSTED_URL plus AGENT_TOOL_SECRET are required to run the worker. Exiting.",
+      "CONVEX_SITE_URL (the HTTP actions origin) and AGENT_TOOL_SECRET are required to run the worker. CONVEX_URL and CONVEX_SELF_HOSTED_URL are not used for HTTP actions. Exiting.",
     );
     return;
   }

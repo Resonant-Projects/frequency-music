@@ -2,7 +2,7 @@
 /**
  * Fetch full text for Notion sources that have URLs.
  *
- * Usage: bun scripts/fetch-notion-full-text.ts [--limit N] [--dry-run]
+ * Usage: vpx tsx scripts/fetch-notion-full-text.ts [--limit N] [--dry-run]
  */
 import { createSourceIngestor } from "./lib/ingest";
 
@@ -26,4 +26,5 @@ if (args.includes("--dry-run")) {
   console.log(
     `\n✅ Updated: ${summary.updated}  ⏭ Skipped: ${summary.skipped}  ❌ Errors: ${summary.failed}`,
   );
+  if (summary.failed > 0) process.exitCode = 1;
 }

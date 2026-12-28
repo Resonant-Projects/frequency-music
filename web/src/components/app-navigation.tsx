@@ -1,6 +1,6 @@
 import { NavigationMenu } from "@ark-ui/solid/navigation-menu";
 import { Link, useLocation } from "@tanstack/solid-router";
-import { createEffect, For, on, onMount, onCleanup } from "solid-js";
+import { createEffect, For, onSettled } from "solid-js";
 import { COLORS } from "../lib/zodiac-data";
 import { navigationGroups } from "../lib/app-navigation";
 import "./app-navigation.css";
@@ -9,19 +9,15 @@ export function AppNavigation(props: {
   value: string;
   onValueChange: (value: string) => void;
 }) {
-  const location = useLocation();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const current = (path: string) =>
     path === "/"
-      ? location().pathname === "/"
-      : location().pathname === path ||
-        location().pathname.startsWith(`${path}/`);
-  createEffect(
-    on(
-      () => location().pathname,
-      () => props.onValueChange(""),
-    ),
-  );
-  onMount(() => {
+      ? pathname() === "/"
+      : pathname() === path || pathname().startsWith(`${path}/`);
+  createEffect(pathname, () => {
+    props.onValueChange("");
+  });
+  onSettled(() => {
     const dismissOnEscape = (event: KeyboardEvent) => {
       if (
         event.key !== "Escape" ||
@@ -37,9 +33,7 @@ export function AppNavigation(props: {
       props.onValueChange("");
     };
     window.addEventListener("keydown", dismissOnEscape, true);
-    onCleanup(() =>
-      window.removeEventListener("keydown", dismissOnEscape, true),
-    );
+    return () => window.removeEventListener("keydown", dismissOnEscape, true);
   });
   const routeLink = (link: {
     to: string;
@@ -50,10 +44,12 @@ export function AppNavigation(props: {
       current={current(link.to)}
       asChild={(linkProps) => (
         <Link
-          {...linkProps()}
+          {...linkProps({
+            class: "app-menu-link",
+            onClick: () => props.onValueChange(""),
+          })}
           to={link.to}
-          class="app-menu-link"
-          onClick={() => props.onValueChange("")}
+          activeOptions={{ exact: link.to === "/", includeSearch: false }}
         >
           <span>{link.label}</span>
           {link.description && <small>{link.description}</small>}
@@ -82,7 +78,11 @@ export function AppNavigation(props: {
           <NavigationMenu.Link
             current={current("/")}
             asChild={(linkProps) => (
-              <Link {...linkProps()} to="/" class="app-nav-control">
+              <Link
+                {...linkProps({ class: "app-nav-control" })}
+                to="/"
+                activeOptions={{ exact: true, includeSearch: false }}
+              >
                 Home
               </Link>
             )}
@@ -92,12 +92,14 @@ export function AppNavigation(props: {
           {(group) => (
             <NavigationMenu.Item value={group.label} class="app-nav-desktop">
               <NavigationMenu.Trigger
-                class="app-nav-control"
-                classList={{
-                  "is-current-group": group.links.some((link) =>
-                    current(link.to),
-                  ),
-                }}
+                class={[
+                  "app-nav-control",
+                  {
+                    "is-current-group": group.links.some((link) =>
+                      current(link.to),
+                    ),
+                  },
+                ]}
               >
                 {group.label}
                 <svg

@@ -6,11 +6,11 @@ This directory hosts LangGraph/LangChain agents for the research-to-composition 
 
 `agent/langgraph.json` currently registers:
 
-- `weekly-brief` — existing DeepAgents weekly brief graph.
+- `weekly-brief`: chooses the Weekend Pick for a Friday Weekly Turn and saves it. It changes no research data.
 - `research-pipeline` — new dry-run LangGraph skeleton for externalizing orchestration from Convex.
 - `source-scout` — need-directed source and feed discovery driven by graph gaps.
 
-The worker also runs `transcript-capture` (not a Studio graph). It handles YouTube Sources that arrive with no text. YouTube rate-limits subtitle downloads (`timedtext`, HTTP 429) from the Lab IP even with a PO token, so the worker downloads each video's lowest-bitrate original-language DASH audio with yt-dlp instead (HLS streams are MPEG-TS, which Groq rejects). The pinned musl binary is in the image. The bgutil PO-token server, built from its pinned source, runs from the same image as a pod sidecar (`node /opt/bgutil-server/build/main.js --host 127.0.0.1`). The audio is transcribed with Groq Whisper (`whisper-large-v3-turbo`). Audio over Groq's 25 MB upload limit (downloads up to 150 MB) is re-encoded with ffmpeg into 30-minute mono 16 kHz Opus segments, which are transcribed in order and joined. A run handles at most 20 videos, 20 seconds apart, stops at the first YouTube or Groq rate limit, and records every outcome through `recordTranscriptCapture`. A captured transcript enters `text_ready` with its model and language; private, members-only, over-two-hour or silent videos are parked for review. The Convex cron `enqueue-transcript-capture` queues a run every 3 hours while transcripts are awaited.
+The worker also runs `transcript-capture` (not a Studio graph). It handles YouTube Sources that arrive with no text. YouTube rate-limits subtitle downloads (`timedtext`, HTTP 429) from the Lab IP even with a PO token, so the worker downloads each video's lowest-bitrate original-language DASH audio with yt-dlp instead (HLS streams are MPEG-TS, which Groq rejects). The pinned musl binary is in the image. The bgutil PO-token server, built from its pinned source, runs from the same image as a pod sidecar (`node /opt/bgutil-server/build/main.js --host 127.0.0.1`). The audio is transcribed with Groq Whisper (`whisper-large-v3-turbo`). Audio over Groq's 25 MB upload limit (downloads up to 150 MB) is re-encoded with ffmpeg into 30-minute mono 16 kHz Opus segments, which are transcribed in order and joined. A run handles at most 20 videos, 20 seconds apart, stops at the first YouTube or Groq rate limit or Groq outage, and records every outcome through `recordTranscriptCapture`. Rate limits, outages and streams that have not started do not count against a video. A captured transcript enters `text_ready` with its model and language; private, members-only, over-two-hour or silent videos are parked for review. The Convex cron `enqueue-transcript-capture` queues a run every 3 hours while transcripts are awaited.
 
 ## Architecture boundary
 
@@ -38,7 +38,7 @@ Model construction is centralized in `src/models/`.
 
 - `ANTHROPIC_API_KEY` selects the direct Anthropic API for every graph, including tool-binding calls, ahead of legacy OpenRouter keys and Codex flags. The adapter pins the Anthropic endpoint so a stale proxy URL cannot divert the key or credits.
 - `convex/shared/llmPolicy.ts` owns model IDs and reasoning effort. Haiku 5.5 handles bounded relevance and stance checks; Sonnet 5.5 handles query planning, correspondence synthesis, and weekly briefs; Opus 5.5 handles hypothesis and recipe drafts. Every 5.5 call uses adaptive thinking with medium effort, or high for Opus, and omits sampling parameters. Structured calls use native JSON schema.
-- Prompt caching is targeted, not global. `src/models/promptCache.ts` marks the end of a prefix that repeats across sequential calls in one run (same model and schema) with a 5-minute Anthropic cache breakpoint: the Evidence Hunter's claims for one target and Source Scout's result judgments, each only when the group holds more than one call, and the tournament's three scoring judges for each candidate. The joined text equals the unsplit prompt. One-shot calls stay unmarked, because a write with no later read costs 1.25x. Prefixes under 512 tokens do not cache. The weekly brief already caches through the deepagents middleware. Tournament budgets count cache reads and writes at face value.
+- Prompt caching is targeted, not global. `src/models/promptCache.ts` marks the end of a prefix that repeats across sequential calls in one run (same model and schema) with a 5-minute Anthropic cache breakpoint: the Evidence Hunter's claims for one target and Source Scout's result judgments, each only when the group holds more than one call, and the tournament's three scoring judges for each candidate. The joined text equals the unsplit prompt. One-shot calls stay unmarked, because a write with no later read costs 1.25x. Prefixes under 512 tokens do not cache. Tournament budgets count cache reads and writes at face value.
 - Without an Anthropic key, explicit `CODEX_ENABLED=true` retains the legacy Codex provider for non-tool nodes and its OpenRouter fallback. `CODEX_SPECIALIST=true` also applies only without an Anthropic key. Anthropic failures do not switch billing providers.
 - `src/models/codexSdk.ts` (`CodexSdkChatModel`) wraps `@openai/codex-sdk`, which drives the local `codex` CLI binary through a thread API (`new Codex()` → `startThread()` → `thread.run(prompt, { outputSchema })`) and reuses the CLI's ChatGPT-subscription login state from `CODEX_HOME/auth.json`. There is no HTTP endpoint; the old `codexAppServer.ts` adapter targeted a protocol that does not exist and has been removed.
 - The Codex model is invoke-only: `bindTools` throws so tool-binding paths route to OpenRouter. Structured output is native via `withStructuredOutput(zodSchema)` → JSON Schema (`target: "openAi"`) → `thread.run(prompt, { outputSchema })`.
@@ -51,7 +51,7 @@ Run the Codex SDK spike (proves subscription auth + structured output) with:
 
 ```bash
 cd agent
-bun scripts/spike-codex-sdk.ts
+vpx tsx scripts/spike-codex-sdk.ts
 ```
 
 Prereqs: the `codex` CLI installed with `codex login` completed, and `OPENAI_API_KEY`/`CODEX_API_KEY` unset so the SDK reuses login state. The spike prints only parsed JSON, thread id, and usage — never token or `auth.json` contents.
@@ -71,7 +71,7 @@ Copy `agent/.env.example` to `agent/.env` for local LangGraph runs, or source th
 
 Required for inference and Convex tools:
 
-- `CONVEX_SITE_URL`
+- `CONVEX_SITE_URL`: the HTTP actions origin, `https://convex-http.resonantprojects.art` in production or an explicit local origin such as `http://127.0.0.1:3211`. The worker never derives it from `CONVEX_URL` or `CONVEX_SELF_HOSTED_URL`, and it refuses a value equal to a Convex query origin.
 - `AGENT_TOOL_SECRET`
 - `ANTHROPIC_API_KEY` from the item referenced in `agent/.env.schema`
 
@@ -151,25 +151,10 @@ Run the repo Convex test suite from the repository root when Convex schema/funct
 bun test convex/*.test.ts
 ```
 
-### Patched braces dependency
+### Image dependency security
 
-The production install applies `patches/braces@3.0.3.patch` through Bun's
-`patchedDependencies`. Upstream `braces` has no published fix for
-[CVE-2026-93687](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm). The local
-patch bounds parser nesting and the compile, expand, and stringify AST walkers
-at 64 levels. Deep input fails with a controlled `SyntaxError` before recursive
-stack exhaustion. Normal glob alternatives, ranges, and escaped literals retain
-their existing behavior.
-
-The patched package identifies itself as downstream version
-`3.0.4-frequency.1`; this is a Frequency patch release, not an upstream release.
-The upstream source stays pinned at `braces@3.0.3`, and the lockfile pins the
-patch hash. Regression tests reproduce the upstream crash using a 9,999-character
-pattern and cover direct AST inputs. Remove the patch when an upstream release
-provides equivalent bounds. Image scans continue to reject High and Critical
-findings without ignore rules or VEX exceptions.
-
-The pinned bgutil token sidecar source also applies exact security overrides
+The pinned bgutil token sidecar source applies exact security overrides
 for `follow-redirects@1.16.2`, `proxy-addr@2.0.8`, and `source-map-js@1.2.2`
 before its locked production install. These overrides belong to the sidecar,
-not the agent package.
+not the agent package. Image scans reject High and Critical findings without
+ignore rules or VEX exceptions.

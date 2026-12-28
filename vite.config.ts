@@ -22,7 +22,8 @@ export default defineConfig({
       suspicious: "warn",
       perf: "warn",
     },
-    plugins: ["typescript", "unicorn", "import", "promise", "vitest"],
+    // Setting `plugins` replaces Oxlint's defaults, so `oxc` must be listed too.
+    plugins: ["oxc", "typescript", "unicorn", "import", "promise", "vitest"],
     ignorePatterns: [
       "convex/_generated/**",
       "node_modules/**",
@@ -40,10 +41,21 @@ export default defineConfig({
       "typescript/no-require-imports": "error",
       // Scripts load .env.local only through this side-effect import (AGENTS.md).
       "import/no-unassigned-import": ["warn", { allow: ["varlock/auto-load"] }],
+      // Convex system fields use leading underscores.
+      "no-underscore-dangle": [
+        "warn",
+        { allow: ["_id", "_creationTime", "_score", "_storage"] },
+      ],
       // Bans @ts-ignore/@ts-nocheck; @ts-expect-error must say why.
       "typescript/ban-ts-comment": "error",
+      "typescript/ban-tslint-comment": "error",
+      // Track deferred work in GitHub issues instead of untracked TODO/FIXME comments.
+      "no-warning-comments": "error",
       "require-await": "warn",
       "no-else-return": "warn",
+      "array-callback-return": "error",
+      // `!= null` stays allowed: it is the idiomatic null-or-undefined check.
+      eqeqeq: ["error", "always", { null: "ignore" }],
       "no-await-in-loop": "off",
       "unicorn/prefer-string-replace-all": "warn",
       "vite-plus/prefer-vite-plus-imports": "error",
@@ -54,17 +66,54 @@ export default defineConfig({
       "vitest/no-conditional-expect": "off",
       "vitest/require-mock-type-parameters": "off",
       "vitest/require-to-throw-message": "off",
+      "typescript/consistent-type-imports": "error",
       "typescript/only-throw-error": "error",
       "typescript/no-empty-object-type": "error",
       "typescript/no-import-type-side-effects": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/prefer-promise-reject-errors": "error",
+      // Inside try/catch/finally an un-awaited promise escapes the handler.
+      "typescript/return-await": ["error", "error-handling-correctness-only"],
+      "typescript/switch-exhaustiveness-check": "error",
       "typescript/use-unknown-in-catch-callback-variable": "error",
+      "import/no-cycle": "error",
       "import/no-duplicates": "error",
       "promise/no-return-in-finally": "error",
+      "promise/no-return-wrap": "error",
+      "promise/param-names": "error",
       "unicorn/prefer-node-protocol": "error",
       // Require every eslint-disable / oxlint-disable directive to name a specific rule.
       "unicorn/no-abusive-eslint-disable": "error",
       "vitest/no-duplicate-hooks": "error",
       "vitest/prefer-hooks-on-top": "error",
+      "vitest/prefer-to-be": "error",
+      "vitest/prefer-to-contain": "error",
+      "promise/no-multiple-resolved": "error",
+      // A commented-out test never runs and never fails.
+      "vitest/no-commented-out-tests": "error",
+      // node:test cases bypass Vitest's runner, so CI never reports them.
+      "vitest/no-import-node-test": "error",
+      // Every package is `"type": "module"`; keep first-party code ES modules only.
+      "import/no-commonjs": "error",
+      // An executor's return value is discarded, so returning one hides a mistake.
+      "no-promise-executor-return": "error",
+      // An empty block swallows failures; handle the error or say why it is safe.
+      "no-empty": "error",
+      // A nullable operand turns `+` into a string like "undefined:abc".
+      "typescript/restrict-plus-operands": [
+        "error",
+        { allowBoolean: false, allowNullish: false, allowRegExp: false },
+      ],
+      // One name per matcher; aliases such as toBeCalled are deprecated in Vitest.
+      "vitest/no-alias-methods": "error",
+      // `a -= a - b` is almost always a botched rewrite of `a = a - b`.
+      "oxc/misrefactored-assign-op": "error",
+      // A hand-typed 3.14159 is less precise than Math.PI.
+      "oxc/approx-constant": "error",
+      // Spreading the accumulator in reduce() copies it on every step (O(n^2)).
+      "oxc/no-accumulating-spread": "error",
+      // Not adopted: copying rows in map() keeps query results unmutated.
+      "oxc/no-map-spread": "off",
     },
     overrides: [
       {

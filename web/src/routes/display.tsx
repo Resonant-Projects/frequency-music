@@ -1,5 +1,4 @@
-import { createSignal, For, onMount, Show } from "solid-js";
-import { createKeyedRows } from "../lib/keyed-rows";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { css, cx } from "../../styled-system/css";
 import { StatTiles } from "../components/stat-tiles";
@@ -22,11 +21,7 @@ import {
   describeError,
 } from "../integrations/convex";
 import { api } from "../../../convex/_generated/api";
-import {
-  needsSourceText,
-  SourceRecovery,
-  type RecoverySource,
-} from "../components/source-recovery";
+import { needsSourceText, SourceRecovery } from "../components/source-recovery";
 
 function statusTone(status: string): "gold" | "violet" | "cream" {
   if (status === "text_ready") return "violet";
@@ -95,38 +90,14 @@ function focusTargetAfter(row: Element): HTMLElement | null {
 }
 
 export function DisplayPage() {
-  onMount(() => {
+  onSettled(() => {
     document.title = "Display Queue — Frequency Music";
   });
-
-  type InboxRow = RecoverySource & {
-    _id: Id<"sources">;
-    status: string;
-    type: string;
-    title?: string;
-    blockedReason?: string;
-    canonicalUrl?: string;
-    nextAction: string;
-    extractionPreview?: {
-      summary: string;
-      claimPreviews: Array<{
-        text: string;
-        truthConfidence?: "low" | "medium" | "high";
-        interestLevel?: "low" | "medium" | "high";
-      }>;
-    } | null;
-  };
 
   const inboxRows = createQueryWithStatus(api.inbox.list, () => ({
     limit: DISPLAY_QUEUE_LIMIT,
   }));
-  // Rows keyed by id so a refresh after Mark Triaged / Promote Followers
-  // keeps the neighbouring row (and the focus handed to it) mounted.
-  const inboxRowList = createKeyedRows<InboxRow>(
-    () => inboxRows.data(),
-    (row) => row._id,
-  );
-  const counts = createQuery(api.inbox.counts);
+  const counts = createQuery(api.inbox.counts, {});
   const editorialSignals = createQuery(api.dashboard.editorialSignals, () => ({
     limit: 6,
   }));
@@ -361,7 +332,7 @@ export function DisplayPage() {
       <UICard>
         <h2
           id={ACTION_QUEUE_HEADING_ID}
-          tabIndex={-1}
+          tabindex={-1}
           class={sectionTitleClass}
         >
           Action Queue
@@ -383,157 +354,149 @@ export function DisplayPage() {
         />
         <Show when={!inboxRows.isLoading()}>
           <div class={css({ display: "grid", gap: "3" })}>
-            <For each={inboxRowList.ids()}>
-              {(id) => (
-                <Show when={inboxRowList.byId().get(id)}>
-                  {(row) => (
-                    <div data-testid="display-row" class={rowClass}>
-                      <div class={rowBadgesClass}>
-                        <UIBadge tone={statusTone(row().status)}>
-                          {row().status}
-                        </UIBadge>
-                        <UIBadge tone="cream">{row().type}</UIBadge>
-                        <Show when={row().blockedReason}>
-                          <UIBadge tone="cream">
-                            blocked: {row().blockedReason}
-                          </UIBadge>
+            <For each={inboxRows.data()} keyed={(row) => row._id}>
+              {(row) => (
+                <div data-testid="display-row" class={rowClass}>
+                  <div class={rowBadgesClass}>
+                    <UIBadge tone={statusTone(row().status)}>
+                      {row().status}
+                    </UIBadge>
+                    <UIBadge tone="cream">{row().type}</UIBadge>
+                    <Show when={row().blockedReason}>
+                      <UIBadge tone="cream">
+                        blocked: {row().blockedReason}
+                      </UIBadge>
+                    </Show>
+                  </div>
+
+                  <h3
+                    id={`source-title-${row()._id}`}
+                    tabindex={-1}
+                    class={rowTitleClass}
+                  >
+                    {row().title ?? "Untitled source"}
+                  </h3>
+                  <p class={helperSpacedClass}>
+                    Next action:{" "}
+                    <strong>
+                      {needsSourceText(row())
+                        ? "Provide source text or update access"
+                        : row().nextAction}
+                    </strong>
+                  </p>
+
+                  <SourceRecovery
+                    source={row()}
+                    pending={isRowPending(row()._id)}
+                    onPending={(pending) => setRowPending(row()._id, pending)}
+                    onNotice={(message) => {
+                      setNoticeError(null);
+                      setNotice(message);
+                    }}
+                  />
+
+                  <Show when={row().extractionPreview}>
+                    {(preview) => (
+                      <div class={clusterClass}>
+                        <p class={helperSpacedClass}>{preview().summary}</p>
+                        <Show when={preview().claimPreviews.length > 0}>
+                          <div class={stackClass}>
+                            <For each={preview().claimPreviews}>
+                              {(claim) => (
+                                <div class={claimClass}>
+                                  <p class={claimTextClass}>{claim.text}</p>
+                                  <div class={badgeRowClass}>
+                                    <Show when={claim.truthConfidence}>
+                                      {(value) => (
+                                        <UIBadge tone={confidenceTone(value())}>
+                                          truth: {value()}
+                                        </UIBadge>
+                                      )}
+                                    </Show>
+                                    <Show when={claim.interestLevel}>
+                                      {(value) => (
+                                        <UIBadge tone={confidenceTone(value())}>
+                                          interest: {value()}
+                                        </UIBadge>
+                                      )}
+                                    </Show>
+                                  </div>
+                                </div>
+                              )}
+                            </For>
+                          </div>
                         </Show>
                       </div>
+                    )}
+                  </Show>
 
-                      <h3
-                        id={`source-title-${row()._id}`}
-                        tabIndex={-1}
-                        class={rowTitleClass}
-                      >
-                        {row().title ?? "Untitled source"}
-                      </h3>
-                      <p class={helperSpacedClass}>
-                        Next action:{" "}
-                        <strong>
-                          {needsSourceText(row())
-                            ? "Provide source text or update access"
-                            : row().nextAction}
-                        </strong>
-                      </p>
-
-                      <SourceRecovery
-                        source={row()}
-                        pending={isRowPending(row()._id)}
-                        onPending={(pending) => setRowPending(id, pending)}
-                        onNotice={(message) => {
-                          setNoticeError(null);
-                          setNotice(message);
-                        }}
-                      />
-
-                      <Show when={row().extractionPreview}>
-                        {(preview) => (
-                          <div class={clusterClass}>
-                            <p class={helperSpacedClass}>{preview().summary}</p>
-                            <Show when={preview().claimPreviews.length > 0}>
-                              <div class={stackClass}>
-                                <For each={preview().claimPreviews}>
-                                  {(claim) => (
-                                    <div class={claimClass}>
-                                      <p class={claimTextClass}>{claim.text}</p>
-                                      <div class={badgeRowClass}>
-                                        <Show when={claim.truthConfidence}>
-                                          {(value) => (
-                                            <UIBadge
-                                              tone={confidenceTone(value())}
-                                            >
-                                              truth: {value()}
-                                            </UIBadge>
-                                          )}
-                                        </Show>
-                                        <Show when={claim.interestLevel}>
-                                          {(value) => (
-                                            <UIBadge
-                                              tone={confidenceTone(value())}
-                                            >
-                                              interest: {value()}
-                                            </UIBadge>
-                                          )}
-                                        </Show>
-                                      </div>
-                                    </div>
-                                  )}
-                                </For>
-                              </div>
-                            </Show>
-                          </div>
-                        )}
-                      </Show>
-
-                      <div class={badgeRowClass}>
-                        {/* aria-busy, not disabled, while a row action is in
+                  <div class={badgeRowClass}>
+                    {/* aria-busy, not disabled, while a row action is in
                         flight: disabling the pressed button would blur it.
                         withRowPending ignores repeat presses. */}
-                        <Show when={!needsSourceText(row())}>
-                          <UIButton
-                            variant="outline"
-                            disabled={row().status !== "text_ready"}
-                            aria-busy={isRowPending(row()._id)}
-                            aria-label={`Run extraction for ${row().title ?? "Untitled source"}`}
-                            onClick={(event) =>
-                              runRowExtraction(row()._id, event.currentTarget)
-                            }
-                          >
-                            Run Extraction
-                          </UIButton>
-                        </Show>
-                        <Show when={!needsSourceText(row())}>
-                          <UIButton
-                            variant="outline"
-                            aria-busy={isRowPending(row()._id)}
-                            aria-label={`Mark ${row().title ?? "Untitled source"} as triaged`}
-                            onClick={(event) =>
-                              markTriaged(row()._id, event.currentTarget)
-                            }
-                          >
-                            Mark Triaged
-                          </UIButton>
-                          <UIButton
-                            variant="ghost"
-                            aria-busy={isRowPending(row()._id)}
-                            aria-label={`Promote ${row().title ?? "Untitled source"} to followers`}
-                            onClick={(event) =>
-                              promoteFollowers(row()._id, event.currentTarget)
-                            }
-                          >
-                            Promote Followers
-                          </UIButton>
-                        </Show>
-                        <Show when={needsSourceText(row())}>
-                          <UIButton
-                            variant="ghost"
-                            class={css({ minBlockSize: "11" })}
-                            aria-busy={isRowPending(row()._id)}
-                            aria-label={`Archive ${row().title ?? "Untitled source"}`}
-                            onClick={(event) =>
-                              runRowRemoval(
-                                row()._id,
-                                event.currentTarget,
-                                () =>
-                                  archiveRecovery({
-                                    id: row()._id,
-                                    expectedUpdatedAt: row().updatedAt,
-                                  }),
-                                "Source archived privately. Its text and failure evidence have been retained.",
-                                "Archive failed",
-                              )
-                            }
-                          >
-                            Archive
-                          </UIButton>
-                          <span class={helperClass}>
-                            Remove from the queue and retain the private source.
-                          </span>
-                        </Show>
-                      </div>
-                    </div>
-                  )}
-                </Show>
+                    <Show when={!needsSourceText(row())}>
+                      <UIButton
+                        variant="outline"
+                        disabled={row().status !== "text_ready"}
+                        aria-busy={`${isRowPending(row()._id)}`}
+                        aria-label={`Run extraction for ${row().title ?? "Untitled source"}`}
+                        onClick={(event) =>
+                          runRowExtraction(row()._id, event.currentTarget)
+                        }
+                      >
+                        Run Extraction
+                      </UIButton>
+                    </Show>
+                    <Show when={!needsSourceText(row())}>
+                      <UIButton
+                        variant="outline"
+                        aria-busy={`${isRowPending(row()._id)}`}
+                        aria-label={`Mark ${row().title ?? "Untitled source"} as triaged`}
+                        onClick={(event) =>
+                          markTriaged(row()._id, event.currentTarget)
+                        }
+                      >
+                        Mark Triaged
+                      </UIButton>
+                      <UIButton
+                        variant="ghost"
+                        aria-busy={`${isRowPending(row()._id)}`}
+                        aria-label={`Promote ${row().title ?? "Untitled source"} to followers`}
+                        onClick={(event) =>
+                          promoteFollowers(row()._id, event.currentTarget)
+                        }
+                      >
+                        Promote Followers
+                      </UIButton>
+                    </Show>
+                    <Show when={needsSourceText(row())}>
+                      <UIButton
+                        variant="ghost"
+                        class={css({ minBlockSize: "11" })}
+                        aria-busy={`${isRowPending(row()._id)}`}
+                        aria-label={`Archive ${row().title ?? "Untitled source"}`}
+                        onClick={(event) =>
+                          runRowRemoval(
+                            row()._id,
+                            event.currentTarget,
+                            () =>
+                              archiveRecovery({
+                                id: row()._id,
+                                expectedUpdatedAt: row().updatedAt,
+                              }),
+                            "Source archived privately. Its text and failure evidence have been retained.",
+                            "Archive failed",
+                          )
+                        }
+                      >
+                        Archive
+                      </UIButton>
+                      <span class={helperClass}>
+                        Remove from the queue and retain the private source.
+                      </span>
+                    </Show>
+                  </div>
+                </div>
               )}
             </For>
           </div>

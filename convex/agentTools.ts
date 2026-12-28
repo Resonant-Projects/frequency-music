@@ -296,3 +296,8 @@ export const findTournamentNeighbors = makeAgentToolAction(
   "findTournamentNeighbors",
 );
 export const requestTournamentRun = makeAgentToolAction("requestTournamentRun");
+
+export const getWeekendPickContext = makeAgentToolAction(
+  "getWeekendPickContext",
+);
+export const saveWeekendPick = makeAgentToolAction("saveWeekendPick");

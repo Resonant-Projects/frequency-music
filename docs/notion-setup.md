@@ -49,3 +49,5 @@ vpx convex env set NOTION_WEEKLY_BRIEFS_DB "<database-id>"
 ## 6. Verify
 
 Click "Publish to Notion" on any private weekly brief in the UI at `/weekly-turns/<id>`. The brief should appear in the Notion database and the brief's visibility should flip to "public".
+
+A long Turn is sent in several requests. If one fails, the unfinished page moves to Notion's trash and the Turn itself does not change, so you can publish again. If the page cannot be moved, the message gives its address: delete it by hand first.

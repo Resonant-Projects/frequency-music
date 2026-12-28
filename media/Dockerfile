@@ -3,20 +3,34 @@
 # like the agent image; ffmpeg and ffprobe come from Debian in the runtime
 # stage so the host needs no media tooling. Bun stays in the dependency stage;
 # the runtime receives production node_modules only.
-ARG NODE_IMAGE=node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
+ARG NODE_IMAGE=node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 
 FROM ${NODE_IMAGE} AS dependencies
 WORKDIR /app/media
 
-ARG BUN_VERSION=1.4.2
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ENV BUN_INSTALL=/usr/local
-ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates unzip \
-    && curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION}" \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Bun is not pinned: every build uses the latest release, so image builds are
+# not reproducible across Bun releases. BuildKit re-fetches an ADD URL on each
+# build, so a new release changes this checksum list and rebuilds the layers
+# below instead of reusing a cached older Bun.
+ADD https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt /tmp/bun/SHASUMS256.txt
+ARG TARGETARCH
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) asset=bun-linux-x64-baseline ;; \
+      arm64) asset=bun-linux-aarch64 ;; \
+      *) echo "No Bun build for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && cd /tmp/bun \
+    && curl -fsSLO "https://github.com/oven-sh/bun/releases/latest/download/${asset}.zip" \
+    && grep " ${asset}.zip\$" SHASUMS256.txt | sha256sum -c - \
+    && unzip -q "${asset}.zip" \
+    && install -m 0755 "${asset}/bun" /usr/local/bin/bun \
+    && echo "Bun $(bun --version)"
 
 COPY media/package.json media/bun.lock ./
 RUN bun install --frozen-lockfile --production --omit=peer
@@ -31,11 +45,15 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # than publishing an unpatched OpenSSL (CVE-2026-107494, CVE-2026-124709) or
 # expat (CVE-2026-66046, CVE-2026-76956, CVE-2026-76957, CVE-2026-77214,
 # CVE-2026-93990) or krb5 (CVE-2026-107364, CVE-2026-112315, CVE-2026-112316,
-# CVE-2026-112317), which ffmpeg and SuperCollider pull in.
-ARG DEBIAN_SECURITY_REFRESH=2026-12-04
+# CVE-2026-112317), which ffmpeg and SuperCollider pull in, an ffmpeg whose
+# libraries predate 7.1.6 (CVE-2026-75146, CVE-2026-135736 and others), or
+# shadow's passwd and login.defs (CVE-2026-150246).
+ARG DEBIAN_SECURITY_REFRESH=2026-12-19
 ARG OPENSSL_FLOOR=3.5.10-1~deb13u1
 ARG EXPAT_FLOOR=2.9.0-1~deb13u1
 ARG KRB5_FLOOR=1.21.3-5+deb13u2
+ARG FFMPEG_FLOOR=7:7.1.6-0+deb13u1
+ARG SHADOW_FLOOR=1:4.17.5-0+deb13u1
 RUN echo "security refresh ${DEBIAN_SECURITY_REFRESH}" \
     && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
@@ -44,7 +62,12 @@ RUN echo "security refresh ${DEBIAN_SECURITY_REFRESH}" \
     && for check in "libssl3t64 $OPENSSL_FLOOR" "openssl $OPENSSL_FLOOR" \
          "openssl-provider-legacy $OPENSSL_FLOOR" "libexpat1 $EXPAT_FLOOR" "libkrb5-3 $KRB5_FLOOR" \
          "libgssapi-krb5-2 $KRB5_FLOOR" "libk5crypto3 $KRB5_FLOOR" \
-         "libkrb5support0 $KRB5_FLOOR"; do \
+         "libkrb5support0 $KRB5_FLOOR" "ffmpeg $FFMPEG_FLOOR" \
+         "libavcodec61 $FFMPEG_FLOOR" "libavdevice61 $FFMPEG_FLOOR" \
+         "libavfilter10 $FFMPEG_FLOOR" "libavformat61 $FFMPEG_FLOOR" \
+         "libavutil59 $FFMPEG_FLOOR" "libpostproc58 $FFMPEG_FLOOR" \
+         "libswresample5 $FFMPEG_FLOOR" "libswscale8 $FFMPEG_FLOOR" \
+         "passwd $SHADOW_FLOOR" "login.defs $SHADOW_FLOOR"; do \
          read -r pkg floor <<< "$check"; \
          installed="$(dpkg-query -W -f='${Version}' "$pkg")"; \
          dpkg --compare-versions "$installed" ge "$floor" \

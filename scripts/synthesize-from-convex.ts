@@ -6,17 +6,17 @@
  * This script intentionally does NOT call Convex AI generation actions.
  *
  * Usage:
- *   bun scripts/synthesize-from-convex.ts collect --target 6 --fetch 120 --min-claims 2 --min-params 1 --out data/generated/synthesis
- *   bun scripts/synthesize-from-convex.ts publish --input data/generated/synthesis/<timestamp>/final-output.json
- *   bun scripts/synthesize-from-convex.ts full --target 8 --fetch 180 --min-claims 2 --min-params 1 --out data/generated/synthesis
+ *   vpx tsx scripts/synthesize-from-convex.ts collect --target 6 --fetch 120 --min-claims 2 --min-params 1 --out data/generated/synthesis
+ *   vpx tsx scripts/synthesize-from-convex.ts publish --input data/generated/synthesis/<timestamp>/final-output.json
+ *   vpx tsx scripts/synthesize-from-convex.ts full --target 8 --fetch 180 --min-claims 2 --min-params 1 --out data/generated/synthesis
  */
 
 import "varlock/auto-load";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { ConvexHttpClient } from "convex/browser";
+import type { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
-import { getDevBypassSecret } from "./lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 import {
   jaccardSimilarity,
   normalizedScore,
@@ -334,9 +334,9 @@ interface NoveltyHistory {
 function usage(): string {
   return [
     "Usage:",
-    "  bun scripts/synthesize-from-convex.ts [collect] [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH]",
-    "  bun scripts/synthesize-from-convex.ts publish --input PATH_TO_FINAL_OUTPUT_JSON",
-    "  bun scripts/synthesize-from-convex.ts full [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH] [--output-name NAME]",
+    "  vpx tsx scripts/synthesize-from-convex.ts [collect] [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH]",
+    "  vpx tsx scripts/synthesize-from-convex.ts publish --input PATH_TO_FINAL_OUTPUT_JSON",
+    "  vpx tsx scripts/synthesize-from-convex.ts full [--target N] [--fetch N] [--min-claims N] [--min-params N] [--novelty-window N] [--max-reused-sources N] [--allow-broad-domain] [--out PATH] [--output-name NAME]",
     "",
     "Modes:",
     "  collect (default)  Pull, rank, diversify, and emit synthesis context artifacts.",
@@ -2171,15 +2171,7 @@ async function main() {
   }
 
   const { mode, args } = parseModeAndArgs(argv);
-  const convexUrl =
-    process.env.CONVEX_URL || process.env.CONVEX_SELF_HOSTED_URL;
-  if (!convexUrl) {
-    fail(
-      "Missing Convex URL. Set CONVEX_URL or CONVEX_SELF_HOSTED_URL before running this script.",
-    );
-  }
-
-  const client = new ConvexHttpClient(convexUrl);
+  const client = getConvexClient();
 
   if (mode === "collect") {
     const options = parseCollectOptions(args);

@@ -1,13 +1,13 @@
 import type { ConvexClient } from "convex/browser";
 import { useClerk } from "@resonant-projects/clerk-solidjs";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { AuthGate } from "../../src/components/auth-gate";
 import {
   AppClerkProvider,
   createConvexClerkAuthAdapter,
   useClerkAuthSnapshot,
 } from "../../src/integrations/clerk";
-import { ConvexProvider } from "../../src/integrations/convex";
+import { ConvexProviderWithClerk } from "@resonant-projects/convex-solidjs/clerk";
 import { fixtureLog } from "./clerk-fixture";
 
 type FetchToken = (args: {
@@ -18,12 +18,17 @@ const convexLog = {
   setAuthCalls: 0,
   tokens: [] as (string | null)[],
 };
+let fetchConvexToken: FetchToken | undefined;
 
-// ConvexProvider only calls `setAuth`; this one fetches a token the way the
+// ConvexProviderWithClerk only calls `setAuth`; this one fetches a token the way the
 // real client does and records it.
 const fakeConvexClient = {
+  onUpdate() {
+    throw new Error("Unexpected subscription in auth fixture");
+  },
   setAuth(fetchToken: FetchToken, onChange: (authed: boolean) => void) {
     convexLog.setAuthCalls += 1;
+    fetchConvexToken = fetchToken;
     void fetchToken({ forceRefreshToken: false }).then((token) => {
       convexLog.tokens.push(token);
       onChange(token !== null);
@@ -46,18 +51,27 @@ function Probe() {
 }
 
 const ConvexApp = () => (
-  <ConvexProvider
+  <ConvexProviderWithClerk
     client={fakeConvexClient}
     useAuth={createConvexClerkAuthAdapter}
   >
     <AuthGate>
       <Probe />
     </AuthGate>
-  </ConvexProvider>
+  </ConvexProviderWithClerk>
 );
 
 Object.assign(window, {
-  authFixture: { clerk: fixtureLog, convex: convexLog },
+  authFixture: {
+    clerk: fixtureLog,
+    convex: convexLog,
+    async forceRefreshToken() {
+      if (!fetchConvexToken) throw new Error("Convex has no token fetcher");
+      const token = await fetchConvexToken({ forceRefreshToken: true });
+      convexLog.tokens.push(token);
+      return token;
+    },
+  },
 });
 
 render(

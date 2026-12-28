@@ -84,7 +84,7 @@ const indexOutcomeValidator = literals(
 );
 type IndexOutcome = "indexed" | "unchanged" | "removed" | "disabled" | "failed";
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const hash = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(text),

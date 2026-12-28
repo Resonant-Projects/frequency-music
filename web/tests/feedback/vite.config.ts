@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 // Isolated fixture: real Listen/Docket routes, synthetic Convex adapter.
 export default defineConfig({
@@ -25,14 +25,6 @@ export default defineConfig({
   ],
   optimizeDeps: {
     entries: ["tests/feedback/index.html"],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     host: "127.0.0.1",

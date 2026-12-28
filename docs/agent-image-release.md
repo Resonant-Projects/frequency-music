@@ -10,6 +10,8 @@ GHCR for its live consumer; existing GHCR packages are retained.
 `.github/workflows/publish-agent-image.yml` runs the same artifact build on pull
 requests and releases. GitHub-hosted runners build once, with BuildKit provenance
 `mode=max` and SBOM enabled, and export an OCI archive without pushing anywhere.
+The image build starts the worker once, without network or Convex settings, and
+fails if the worker cannot load its modules.
 The build records the index digest from the archive's single root descriptor.
 Skopeo loads its linux/amd64 image into Docker for the hardened runtime smoke
 test, and Trivy scans an extracted layout from the same archive with `--input`.
@@ -56,8 +58,12 @@ The homelab-infra validation introduced in PR #817 checks agreement of all six
 pins, anonymous Harbor resolution, and cosign verification on the bump PR. `kubernetes/apps/frequency-worker.yaml` only declares the Argo Application.
 
 For an existing branch, the job checks it out, merges current infrastructure main
-into it, commits the digest updates, and pushes normally. A conflict or concurrent
-non-fast-forward update fails for review. It never rewrites branch history,
+into it, commits the digest updates, and pushes normally. A squash-merged promotion
+leaves its pin commit on the branch, so a later main edit near a pin can conflict.
+When every conflicted file is one of the three pin files and the branch side differs
+from the merge base only in agent pins, the merge takes main's version of those files
+and the next step re-pins them. Any other conflict, or a concurrent non-fast-forward
+update, fails for review. It never rewrites branch history,
 force-pushes, deletes branches, pushes main, or merges a PR. The PR body includes
 the Harbor reference, source commit and run links, the Trivy gate summary, the
 actual Harbor scan summary, and the verified cosign identity and issuer.

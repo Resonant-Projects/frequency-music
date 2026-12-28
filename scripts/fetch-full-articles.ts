@@ -2,7 +2,7 @@
 /**
  * Fetch full article text for short rss/url sources via Jina Reader.
  *
- * Usage: bun run scripts/fetch-full-articles.ts [--limit N] [--min-length N] [--re-extract] [--dry-run]
+ * Usage: vpx tsx scripts/fetch-full-articles.ts [--limit N] [--min-length N] [--re-extract] [--dry-run]
  */
 import { createSourceIngestor } from "./lib/ingest";
 
@@ -34,4 +34,5 @@ if (args.includes("--dry-run")) {
   console.log(
     `Done: ${summary.updated} updated, ${summary.skipped} skipped, ${summary.failed} failed`,
   );
+  if (summary.failed > 0) process.exitCode = 1;
 }

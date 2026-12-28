@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 export default defineConfig({
   plugins: [
     solid(),
@@ -15,14 +15,6 @@ export default defineConfig({
   ],
   optimizeDeps: {
     entries: ["tests/listen/index.html"],
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     // The browser pool pilot serves the fixture beyond loopback so the pool's

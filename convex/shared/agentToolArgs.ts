@@ -32,6 +32,7 @@ import {
   TOURNAMENT_STATEMENT_MAX_CHARS,
 } from "./hypothesisTournament";
 import { PASSAGE_QUERY_MAX_CHARS, PASSAGE_SOURCE_TYPES } from "./passages";
+import { weekendPickPayloadZ } from "./weekendPicks";
 
 const limit = z.number().int().positive().max(100).optional();
 
@@ -115,7 +116,7 @@ export const agentToolArgs = {
     cursor: z.string().nullable().optional(),
   }),
   findExistingSourceUrls: z.object({
-    urls: z.array(z.string().url()).min(1).max(20),
+    urls: z.array(z.string().url()).min(1).max(50),
   }),
   ingestScoutedSource: z.object({
     url: z.string().url(),
@@ -131,6 +132,7 @@ export const agentToolArgs = {
     query: z.string().trim().min(1),
     rationale: z.string().trim().min(1),
     agentRunId: zid("agentRuns"),
+    expectedUpdatedAt: z.number().finite().optional(),
   }),
   proposeFeed: z.object({
     name: z.string().trim().min(1),
@@ -280,6 +282,11 @@ export const agentToolArgs = {
       .min(1)
       .max(TOURNAMENT_SEED_HINT_MAX_CHARS)
       .optional(),
+  }),
+  getWeekendPickContext: z.object({ agentRunId: zid("agentRuns") }),
+  saveWeekendPick: z.object({
+    agentRunId: zid("agentRuns"),
+    pick: weekendPickPayloadZ,
   }),
 } as const;
 

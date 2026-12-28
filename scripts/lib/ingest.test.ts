@@ -13,7 +13,12 @@ import {
 // environment-dependent.
 vi.mock("varlock/auto-load", () => ({}));
 
-import { type MinimalClient, createSourceIngestor } from "./ingest";
+import {
+  type MinimalClient,
+  createSourceIngestor,
+  textUpdater,
+} from "./ingest";
+import type { Id } from "../../convex/_generated/dataModel";
 
 type Call = {
   kind: "query" | "mutation";
@@ -214,7 +219,7 @@ describe("refetchByStatus", () => {
       client,
       rateMs: 0,
       fetchText: () =>
-        Promise.resolve({ ok: true as const, text: "F".repeat(2000) }),
+        Promise.resolve({ ok: true as const, text: "full text ".repeat(200) }),
       log: () => {},
     });
     const summary = await ingestor.refetchByStatus(
@@ -264,5 +269,109 @@ describe("refetchByStatus", () => {
     expect(
       calls.filter((call) => call.name === "sources:updateText").length,
     ).toBe(0);
+  });
+
+  test("keeps supplied text, refuses a bot wall and names the version it read", async () => {
+    const row = (id: string, extra: object = {}) => ({
+      _id: id,
+      type: "url",
+      status: "text_ready",
+      canonicalUrl: `https://${id}.example`,
+      rawText: "short",
+      title: id,
+      updatedAt: 7,
+      ...extra,
+    });
+    const { client, calls } = fakeClient({
+      "sources:listByStatus": () => [
+        row("supplied", { metadata: { sourceRecovery: { providedAt: 1 } } }),
+        row("walled"),
+        row("open", { metadata: { sourceRecovery: { accessChangedAt: 1 } } }),
+      ],
+      "sources:updateText": () => null,
+    });
+    const ingestor = createSourceIngestor({
+      client,
+      rateMs: 0,
+      fetchText: async (url) => ({
+        ok: true as const,
+        text: url.includes("walled")
+          ? "Just a moment... Performing security verification. This website uses a security service to protect against malicious bots."
+          : "full text ".repeat(200),
+      }),
+      log: () => {},
+    });
+    expect(await ingestor.refetchByStatus(["text_ready"])).toEqual({
+      updated: 1,
+      skipped: 1,
+      failed: 0,
+    });
+    const updates = calls.filter((call) => call.name === "sources:updateText");
+    expect(updates.map((call) => call.args)).toMatchObject([
+      { id: "open", expectedUpdatedAt: 7 },
+    ]);
+  });
+
+  test("keeps the current text when a usable page is shorter", async () => {
+    const { client, calls } = fakeClient({
+      "sources:listByStatus": () => [
+        {
+          _id: "longer",
+          type: "url",
+          status: "text_ready",
+          canonicalUrl: "https://longer.example",
+          rawText: "x".repeat(900),
+          title: "longer",
+          updatedAt: 7,
+        },
+      ],
+      "sources:updateText": () => null,
+    });
+    const ingestor = createSourceIngestor({
+      client,
+      rateMs: 0,
+      fetchText: () =>
+        Promise.resolve({ ok: true as const, text: "full text ".repeat(50) }),
+      log: () => {},
+    });
+    expect(await ingestor.refetchByStatus(["text_ready"])).toEqual({
+      updated: 0,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(calls.some((call) => call.name === "sources:updateText")).toBe(
+      false,
+    );
+  });
+});
+
+describe("textUpdater", () => {
+  const setup = (source: unknown) => {
+    const saved: unknown[] = [];
+    const client = {
+      query: async () => source,
+      mutation: async (_ref: unknown, args: unknown) => void saved.push(args),
+    } as unknown as MinimalClient;
+    return { saved, updater: () => textUpdater(client, "s1" as Id<"sources">) };
+  };
+
+  test("saves against the version read before the fetch", async () => {
+    const { saved, updater } = setup({ updatedAt: 7 });
+    const save = await updater();
+    await save("full text ".repeat(20));
+    expect(saved).toMatchObject([{ id: "s1", expectedUpdatedAt: 7 }]);
+  });
+
+  test("refuses unusable text and Sources it must not touch", async () => {
+    const { saved, updater } = setup({ updatedAt: 7 });
+    await expect((await updater())("too short")).rejects.toThrow("2 words");
+    await expect(setup(null).updater()).rejects.toThrow("not found");
+    await expect(
+      setup({
+        updatedAt: 7,
+        metadata: { sourceRecovery: { providedAt: 1 } },
+      }).updater(),
+    ).rejects.toThrow("supplied");
+    expect(saved).toEqual([]);
   });
 });

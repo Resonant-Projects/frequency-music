@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import {
   compareEssays,
   parseEssay,
@@ -64,6 +64,10 @@ function essayIndexPlugin() {
 export default defineConfig({
   fmt: {},
   lint: { options: { typeAware: true, typeCheck: true } },
+  // An explicit Node environment selects Solid's server runtime and disables effects.
+  test: {
+    include: ["{src,tests}/**/*.test.{ts,tsx}"],
+  },
   plugins: [solid(), essayIndexPlugin()],
   appType: "spa",
   // The app imports the root-level convex/_generated/api.js (via ../../../convex),
@@ -73,16 +77,6 @@ export default defineConfig({
   // importing file's location. See docs/reference/vercel-web-deploy.md.
   resolve: {
     dedupe: ["convex"],
-  },
-  optimizeDeps: {
-    include: [
-      "debug",
-      "extend",
-      "micromark",
-      "remark-parse",
-      "remark-rehype",
-      "unified",
-    ],
   },
   server: {
     port: 4173,

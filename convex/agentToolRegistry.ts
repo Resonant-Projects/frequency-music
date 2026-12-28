@@ -234,6 +234,7 @@ const runs: Record<AgentToolName, AgentToolDef["run"]> = {
         query: args.query as string,
         rationale: args.rationale as string,
         agentRunId: args.agentRunId as Id<"agentRuns">,
+        expectedUpdatedAt: args.expectedUpdatedAt as number | undefined,
       }),
     ),
   proposeFeed: (ctx, args) =>
@@ -480,6 +481,15 @@ const runs: Record<AgentToolName, AgentToolDef["run"]> = {
         seedHint: args.seedHint as string | undefined,
         requestedBy: "freq" as const,
       }),
+    ),
+  getWeekendPickContext: (ctx, args) =>
+    ctx.runQuery(internal.weekendPicks.loadForAgent, {
+      agentRunId: args.agentRunId as Id<"agentRuns">,
+    }),
+  saveWeekendPick: (ctx, args) =>
+    ctx.runMutation(
+      internal.weekendPicks.savePick,
+      agentToolArgs.saveWeekendPick.parse(args),
     ),
 };
 

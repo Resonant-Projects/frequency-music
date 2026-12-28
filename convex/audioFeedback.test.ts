@@ -254,9 +254,9 @@ describe("general audio feedback", () => {
     );
     expect(card?.pageUrl).toBe(`/listen?audio=${episodeId}`);
     for (const artifactId of [hiddenId, backRefId, "not-an-id"])
-      expect(await human.query(api.audioFeedback.item, { artifactId })).toBe(
-        null,
-      );
+      expect(
+        await human.query(api.audioFeedback.item, { artifactId }),
+      ).toBeNull();
     await expect(
       t.query(api.audioFeedback.item, { artifactId: episodeId }),
     ).rejects.toThrow();

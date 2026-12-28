@@ -1,3 +1,13 @@
+import {
+  readMention,
+  sourceMentionNames,
+  sourceMentionRelations,
+} from "./atlasMentionRelations";
+import {
+  sampledMentionFields,
+  relationConceptFields,
+} from "./shared/atlasMentions";
+import { resolveWorkbenchScope, canReadAtlasRecord } from "./atlasVisibility";
 import { listCurrentExtractions } from "./extractions";
 import type { GenericDatabaseReader } from "convex/server";
 import { v } from "convex/values";
@@ -47,7 +57,8 @@ export function computeLoopHealth(
 // A missing row deliberately reads 0 rather than falling back to a live
 // count — the fallback would reintroduce the full-table scans this cache
 // exists to remove. The operator must run dashboard:recomputeStats once
-// after deploy (see plans/005); the cron keeps it fresh thereafter.
+// after deploy (see plans/archive/005-dashboard-query-scaling.md); the cron
+// keeps it fresh thereafter.
 export async function readStat(db: DbReader, key: string): Promise<number> {
   const row = await db
     .query("stats")
@@ -524,7 +535,6 @@ export const domainSubTopics = query({
 // links), so this covers any extraction with up to 32 topics and mentions.
 // Edges keep the order concepts were first linked, which is not necessarily
 // the current topic order. 200 sources × 32 small edges is ~2 MB.
-const MAX_SOURCE_CONCEPT_NAMES = 32;
 
 export const pipelineItems = query({
   args: {},
@@ -535,7 +545,7 @@ export const pipelineItems = query({
         title: v.optional(v.string()),
         status: v.string(),
         topics: v.optional(v.array(v.string())),
-        conceptNames: v.optional(v.array(v.string())),
+        ...sampledMentionFields.fields,
         createdAt: v.number(),
       }),
     ),
@@ -571,28 +581,9 @@ export const pipelineItems = query({
       ctx.db.query("hypotheses").order("desc").take(100),
       ctx.db.query("recipes").order("desc").take(100),
     ]);
-    // An extracted source's topics live on its current extraction, and only
-    // 100 current extractions are sampled against 200 sources. The source's
-    // mention edges are that extraction's concept set (automatic edges are
-    // reconciled when the extraction changes), so read them per source: one
-    // index range and at most MAX_SOURCE_CONCEPT_NAMES small edges each.
-    // Manual mentions count too: linkExtraction skips a topic that already has
-    // one, so the automatic edges alone can miss a current topic.
+    const scope = await resolveWorkbenchScope(ctx);
     const conceptNames = await Promise.all(
-      sources.map(async (source) =>
-        (
-          await ctx.db
-            .query("edges")
-            .withIndex("by_source_concept_projection", (q) =>
-              q
-                .eq("fromType", "source")
-                .eq("fromId", source._id)
-                .eq("toType", "concept")
-                .eq("relationship", "mentions"),
-            )
-            .take(MAX_SOURCE_CONCEPT_NAMES)
-        ).map((edge) => edge.toId),
-      ),
+      sources.map((source) => sourceMentionNames(ctx, source._id)),
     );
 
     return {
@@ -602,6 +593,7 @@ export const pipelineItems = query({
         status: s.status,
         topics: s.topics,
         conceptNames: conceptNames[index],
+        canShowMentions: canReadAtlasRecord(scope, s),
         createdAt: s.createdAt,
       })),
       extractions: extractions.map((e) => ({
@@ -915,6 +907,7 @@ export const itemRelations = query({
       type: v.string(),
       title: v.string(),
       relationship: v.string(),
+      ...relationConceptFields.fields,
     }),
   ),
   handler: async (ctx, args) => {
@@ -937,6 +930,7 @@ export const itemRelations = query({
       type: string;
       title: string;
       relationship: string;
+      conceptName?: string;
     }> = [];
 
     for (const edge of [...edgesFrom, ...edgesTo]) {
@@ -978,6 +972,8 @@ export const itemRelations = query({
       });
     }
 
+    if (args.itemType === "source")
+      results.push(...(await sourceMentionRelations(ctx, args.itemId)));
     return results;
   },
 });
@@ -1029,4 +1025,10 @@ export const activityFeed = query({
     merged.sort((a, b) => b.updatedAt - a.updatedAt);
     return merged.slice(0, limit);
   },
+});
+
+export const hasAtlasMention = query({
+  args: { sourceId: v.id("sources"), conceptId: v.id("concepts") },
+  returns: v.boolean(),
+  handler: readMention,
 });

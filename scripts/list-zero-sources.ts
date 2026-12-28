@@ -1,11 +1,10 @@
 import "varlock/auto-load";
 import { readFileSync } from "node:fs";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { getDevBypassSecret } from "./lib/convexClient";
+import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 
-const client = new ConvexHttpClient(process.env.CONVEX_URL!);
+const client = getConvexClient();
 
 interface SummaryItem {
   sourceId: string;

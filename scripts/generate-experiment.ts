@@ -3,18 +3,15 @@
  * Generate a full experiment (hypothesis + recipe) from an extraction
  *
  * Usage:
- *   bun scripts/generate-experiment.ts <extractionId>
- *   bun scripts/generate-experiment.ts --auto       # Pick best extraction automatically
+ *   vpx tsx scripts/generate-experiment.ts <extractionId>
+ *   vpx tsx scripts/generate-experiment.ts --auto       # Pick best extraction automatically
  */
 
 import "varlock/auto-load";
-import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { getConvexClient } from "./lib/convexClient";
 
-const CONVEX_URL =
-  process.env.CONVEX_URL || "https://righteous-marmot-892.convex.cloud";
-
-const client = new ConvexHttpClient(CONVEX_URL);
+const client = getConvexClient();
 
 async function main() {
   const args = process.argv.slice(2);
@@ -61,12 +58,11 @@ async function main() {
     extractionId = args[0];
   } else {
     console.log("Usage:");
-    console.log("  bun scripts/generate-experiment.ts <extractionId>");
-    console.log("  bun scripts/generate-experiment.ts --auto");
+    console.log("  vpx tsx scripts/generate-experiment.ts <extractionId>");
+    console.log("  vpx tsx scripts/generate-experiment.ts --auto");
     process.exit(1);
   }
 
-  // Generate hypothesis
   console.log("🧪 Generating hypothesis from extraction...\n");
 
   try {
@@ -82,7 +78,6 @@ async function main() {
     console.log(`   Title: ${hypothesisResult.generated.title}`);
     console.log(`   Question: ${hypothesisResult.generated.question}\n`);
 
-    // Generate recipe
     console.log("📋 Generating recipe from hypothesis...\n");
 
     const recipeResult = await client.action(
@@ -100,7 +95,6 @@ async function main() {
       `   DAW Checklist: ${recipeResult.generated.dawChecklist.length} items\n`,
     );
 
-    // Output summary
     console.log("=".repeat(60));
     console.log("EXPERIMENT READY");
     console.log("=".repeat(60));

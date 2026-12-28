@@ -1,5 +1,6 @@
+import { ConvexProviderWithClerk } from "@resonant-projects/convex-solidjs/clerk";
 import { ConvexClient } from "convex/browser";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import App from "./App";
 import {
   AppClerkProvider,
@@ -39,24 +40,23 @@ const convexClient = new ConvexClient(convexUrl, {
 
 const authBypass = import.meta.env.VITE_AUTH_BYPASS === "1";
 
-const ConvexApp = () => (
-  <ConvexProvider
-    client={convexClient}
-    useAuth={authBypass ? undefined : createConvexClerkAuthAdapter}
-  >
-    <App />
-  </ConvexProvider>
-);
-
-// Children are created lazily, so ConvexProvider's auth adapter reads the
-// Clerk context that AppClerkProvider sets up around it.
 render(
   () =>
     authBypass ? (
-      <ConvexApp />
+      <ConvexProvider client={convexClient}>
+        <App />
+      </ConvexProvider>
     ) : (
       <AppClerkProvider>
-        <ConvexApp />
+        <ConvexProviderWithClerk
+          client={convexClient}
+          useAuth={createConvexClerkAuthAdapter}
+          onAuthError={(error) =>
+            console.error("Convex authentication failed:", error)
+          }
+        >
+          <App />
+        </ConvexProviderWithClerk>
       </AppClerkProvider>
     ),
   rootElement,

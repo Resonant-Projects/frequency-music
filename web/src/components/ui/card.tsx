@@ -1,7 +1,7 @@
-import type { JSX } from "solid-js";
-import { splitProps } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { css, cx } from "../../../styled-system/css";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { Dynamic } from "@solidjs/web";
+import { css } from "../../../styled-system/css";
 
 const cardClass = css({
   bg: "zodiac.void/72",
@@ -22,12 +22,12 @@ type UICardProps = JSX.HTMLAttributes<HTMLElement> & {
 };
 
 export function UICard(props: UICardProps) {
-  const [local, rest] = splitProps(props, ["as", "class", "glass"]);
+  const rest = omit(props, "as", "class", "glass");
   return (
     <Dynamic
-      component={local.as ?? "section"}
+      component={props.as ?? "section"}
       {...rest}
-      class={cx(cardClass, local.glass && glassClass, local.class)}
+      class={[cardClass, props.glass && glassClass, props.class]}
     />
   );
 }

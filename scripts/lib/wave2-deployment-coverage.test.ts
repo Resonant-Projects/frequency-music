@@ -253,8 +253,11 @@ describe("wave 2 deployment coverage", () => {
       "passages-153",
       "studio-comparison",
       "zodiac-domain-sectors",
+      "atlas-mentions",
+      "search-titles-035",
       "pdf-capture",
       "role-gated-writes-018",
+      "weekend-pick-054",
     ]);
     expect(report.groups.every((group) => !group.deployed)).toBe(true);
     const passages = report.groups.find((g) => g.id === "passages-153");
@@ -309,15 +312,34 @@ describe("wave 2 deployment coverage", () => {
     expect(report.webCalls.missing).toEqual(
       expect.arrayContaining(domainSectorCalls),
     );
+    const atlasMentions = ["dashboard:hasAtlasMention"];
+    expect(
+      report.groups.find((group) => group.id === "atlas-mentions")?.missing,
+    ).toEqual(atlasMentions);
+    const searchTitleCalls = [
+      "searchTitles:compositions",
+      "searchTitles:research",
+      "searchTitles:sourcePlacement",
+    ];
+    expect(report.webCalls.missing).toEqual(
+      expect.arrayContaining(searchTitleCalls),
+    );
     const viewerCalls = ["users:viewer"];
     expect(report.webCalls.missing).toEqual(
       expect.arrayContaining(viewerCalls),
+    );
+    const weekendPickCalls = ["weekendPicks:answer", "weekendPicks:forBrief"];
+    expect(report.webCalls.missing).toEqual(
+      expect.arrayContaining(weekendPickCalls),
     );
     const candidateCalls = new Set([
       ...studioCalls,
       ...pdfCalls,
       ...domainSectorCalls,
+      ...atlasMentions,
+      ...searchTitleCalls,
       ...viewerCalls,
+      ...weekendPickCalls,
     ]);
     expect(
       report.webCalls.missing.filter((call) => !candidateCalls.has(call)),

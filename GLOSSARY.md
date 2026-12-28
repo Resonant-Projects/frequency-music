@@ -14,8 +14,12 @@ _Avoid_: document, item, entry
 Any path by which a source enters the system — RSS cron polling, HTTP ingest routes, or manifest scripts. All intake paths share one dedupe contract.
 _Avoid_: ingestion pipeline (ambiguous with extraction)
 
+**Source Disposition**:
+Where a source stands: its status and, when it is blocked or archived, the reason. An extraction's hold on a source is separate from its disposition, though a change of disposition can end it.
+_Avoid_: source state, status (when the reason is meant too)
+
 **Dedupe Key**:
-The canonical identity of a source. Two intake paths that compute it differently create duplicate sources; only `sourceUtils` may compute it.
+The canonical identity of a source. Every intake path and the Source Scout compute it from one shared definition, so URLs that the definition recognizes as one work, such as a publisher page and its doi.org link, share a key. A Source Scout run spends at most one ingest slot on each key.
 _Avoid_: unique key, hash
 
 **Extraction**:
@@ -65,6 +69,10 @@ _Avoid_: sketch, demo
 **Starter Kit**:
 The machine-derivable artifacts a recipe generates so composition starts at "make it sound good," not setup arithmetic: Scala tuning files from tuning parameters, a seed MIDI sketch honoring the recipe's constraints, and a parameter card.
 _Avoid_: template, scaffold
+
+**Weekend Pick**:
+The one recipe that a Friday's Weekly Brief offers to make this weekend, with reasons taken from claims. The agent chooses it and a person answers it: "I will make this" or "Not this one". A recipe is picked at most once, and a Weekly Brief can have no pick.
+_Avoid_: recommendation, recommended action
 
 **Listening Session**:
 Structured listening feedback on a composition; the embodied-evidence side of the loop.

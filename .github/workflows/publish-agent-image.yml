@@ -29,7 +29,7 @@ on:
 
 concurrency:
   group: agent-image-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -67,8 +67,6 @@ jobs:
           fi
           printf 'source_sha=%s\nimage_name=%s\n' "$source_sha" "${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.2
       - name: Audit production dependencies
         working-directory: agent
         run: bun audit --prod
@@ -103,7 +101,7 @@ jobs:
           printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           printf '{"source_sha":"%s","image_name":"%s","digest":"%s"}\n' '${{ steps.metadata.outputs.source_sha }}' '${{ steps.metadata.outputs.image_name }}' "$digest" > "$RUNNER_TEMP/agent-artifact.json"
       - name: Smoke-test exact artifact
-        run: docker run --rm --entrypoint /bin/sh frequency-agent:smoke -ec 'command -v node; command -v codex; ! command -v npm; test ! -d /usr/local/lib/node_modules/npm; test ! -e node_modules/@typescript/typescript-linux-x64; node_modules/.bin/tsx --version; codex --version'
+        run: docker run --rm --entrypoint /bin/sh frequency-agent:smoke -ec 'command -v node; command -v codex; ! command -v npm; test ! -d /usr/local/lib/node_modules/npm; test ! -e node_modules/@typescript/typescript-linux-x64; node_modules/.bin/tsx --version; bun --version; codex --version'
       - name: Extract exact OCI artifact for Trivy
         run: |
           set -euo pipefail
@@ -280,7 +278,7 @@ jobs:
         run: test -n "$APP_ID" && test -n "$APP_KEY" || { echo 'HOMELAB_DEPLOY_APP_ID and HOMELAB_DEPLOY_APP_PRIVATE_KEY must be configured in homelab-deploy-pr' >&2; exit 1; }
       - name: Create GitHub App token
         id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.HOMELAB_DEPLOY_APP_ID }}
           private-key: ${{ secrets.HOMELAB_DEPLOY_APP_PRIVATE_KEY }}
@@ -306,7 +304,22 @@ jobs:
           if [[ -n "$remote" ]]; then
             git fetch origin "$branch"
             git checkout -b "$branch" FETCH_HEAD
-            git merge --no-edit origin/main
+            git merge --no-edit origin/main || {
+              # A squash-merged PR leaves its pin commit here; take main where only pins differ.
+              python3 - <<'PY'
+          import re,subprocess as sp,sys
+          pin=re.compile(r'frequency-music-agent@sha256:[0-9a-f]{64}')
+          k='kubernetes/infra/frequency-worker/'
+          pins={k+'deployment.yaml',k+'process-monitor.yaml','hosts/frequency-process-monitor/check.cjs'}
+          git=lambda *a: sp.run(['git',*a],check=True,capture_output=True,text=True).stdout
+          side=lambda n,p: pin.sub('PIN',git('show',f':{n}:{p}'))
+          paths=git('diff','--name-only','--diff-filter=U').split()
+          for p in paths:
+              if p not in pins or side(1,p) != side(2,p): sys.exit(f'{p}: conflict is not pin-only')
+          git('checkout','--theirs','--',*paths); git('add','--',*paths)
+          PY
+              git commit --no-edit
+            }
           else
             git checkout -b "$branch" origin/main
           fi
