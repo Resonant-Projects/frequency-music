@@ -28,7 +28,7 @@
     "@tanstack/solid-router": "2.0.0-rc.12",
     "convex": "^1.48.0",
     "solid-js": "2.0.6",
-    "three": "^0.186.1"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
@@ -39,7 +39,7 @@
     "@playwright/test": "^1.66.1",
     "@solidjs/vite-plugin": "3.0.1",
     "@types/node": "^26.6.5",
-    "@types/three": "^0.186.0",
+    "@types/three": "^0.188.0",
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0"
