@@ -1,7 +1,4 @@
-/**
- * One Jina Reader fetch and one text-cap rule for every script.
- * Replaces divergent hand-rolled copies with a single interface.
- */
+/** The Jina Reader fetch and text-cap rule that ingest scripts share. */
 
 export const MIN_TEXT_LENGTH = 100;
 export const TEXT_CAP = 200_000;

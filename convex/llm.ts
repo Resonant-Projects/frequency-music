@@ -54,10 +54,9 @@ export const MODELS = {
 } as const;
 
 // One visible table instead of four magic numbers buried in generator bodies.
-// These are maxOutputTokens CAPS (not spend). Sized for reasoning models:
-// GPT-5.6 Terra's reasoning tokens count against the output budget, and its
-// recipe JSON truncated at both 3000 and 6000 in live runs on 2026-07-10
-// ("Unterminated string" / cut mid-array). Recipes are the longest payload.
+// These are maxOutputTokens CAPS (not spend). Reasoning tokens count against
+// them, and recipes are the longest payload: recipe JSON (from GPT-5.6 Terra,
+// then the recipe model) was cut off at both 3000 and 6000 on 2026-07-10.
 export const TOKEN_BUDGETS = {
   extract_v2: 8000,
   extract_v3: 8000,
@@ -81,9 +80,9 @@ export function isGroqModel(model: string): boolean {
 }
 
 /**
- * Preserve the extraction parser's characterized greedy-brace behavior while
- * its ownership moves out of extract.ts. Hypothesis and recipe parse sites use
- * the stricter fenced-first extractJsonObject below.
+ * Extraction's lenient parser: the widest bare {...} span, ignoring fences.
+ * Hypothesis and recipe parse sites use the stricter fenced-first
+ * extractJsonObject below.
  */
 export function parseExtractionJson(
   assistantMessage: string,
@@ -97,10 +96,10 @@ export function parseExtractionJson(
 
 /**
  * Extract a JSON object from model output. Tries a fenced ```json block
- * first; falls back to the widest bare {...} span (first "{" to last "}",
- * matching the historical V8-side regex). Throws if neither is present or
- * the candidate is not valid JSON — callers that need lenient/defaulting
- * behaviour (parseBriefResponse) keep their own extraction.
+ * first; falls back to the widest bare {...} span (first "{" to last "}").
+ * Throws if neither is present or the candidate is not valid JSON — callers
+ * that need lenient/defaulting behaviour (parseBriefResponse) keep their own
+ * extraction.
  */
 export function extractJsonObject(text: string): unknown {
   const fenced = text.match(/```json\s*([\s\S]*?)\s*```/);

@@ -73,7 +73,7 @@ type ParsedBriefMetadata = {
 // ============================================================================
 // EDIT CAPTURE - pure helpers (unit-testable without a DB harness)
 // ============================================================================
-// Weekly briefs have no `origin` field either: `create` is an internalMutation
+// Weekly briefs have no `origin` field: `create` is an internalMutation
 // only ever called from generateBriefCore (the AI generation pipeline), so
 // every row is AI-generated. The editable "content" is the brief's authored
 // output (body, todo list, studio prompts) -- not the structural links
@@ -246,7 +246,7 @@ export const publish = mutation({
 /**
  * Edit the human-editable content of a weekly brief (body markdown, todo
  * list, studio prompts). `publish` only flips visibility -- this is the
- * dedicated content-edit path (no such mutation existed before).
+ * dedicated content-edit path.
  *
  * Every brief is AI-generated (there is no human-authored path), so a
  * capture row is written whenever the edited content actually differs from

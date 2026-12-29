@@ -126,7 +126,7 @@ Research summary.
     // generateBriefCore runs in an action context (no ctx.db); it reads all
     // DB-derived context via ctx.runQuery(loadBriefContext). Fake that boundary
     // with a stale-only context and assert the recency gate throws before any
-    // AI call. (Previously this test passed a bare { db } — the buggy interface.)
+    // AI call.
     const ctx = {
       runQuery: async () => ({
         recommendationContext: {
