@@ -26,6 +26,7 @@ import {
 } from "../integrations/convex";
 import { api } from "../../../convex/_generated/api";
 import { parseScore } from "../lib/rating";
+import { truncate } from "../lib/truncate";
 
 function parseParticipants(input: string) {
   return input
@@ -54,10 +55,6 @@ function parseOptionalRating(input: string) {
   if (!value) return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function truncate(text: string, maxLength: number) {
-  return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1)}…`;
 }
 
 const FELT_QUALITY_HELPERS = [

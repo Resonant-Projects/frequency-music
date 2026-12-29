@@ -37,6 +37,7 @@ import {
   PENDING_DRAFT_CAP,
 } from "./shared/agentContract";
 import { feedProposalZ } from "./shared/feedProposals";
+import { isRecord } from "./shared/isRecord";
 import { WEEKEND_PICK_GRAPH } from "./shared/weekendPicks";
 import { createNotionPage } from "./notionPage";
 import { markdownToNotionBlocks } from "./weeklyNotion";
@@ -472,10 +473,6 @@ const LOOP_REPORT_TOP_MOVERS_LIMIT = 5;
 const EXPERIMENT_DEBT_LIMIT = 10;
 const EXPERIMENT_DEBT_SCAN_LIMIT = 100;
 const PROPOSED_FEED_SCAN_LIMIT = 100;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function proposalRationale(metadata: unknown): string | undefined {
   if (!isRecord(metadata)) return undefined;

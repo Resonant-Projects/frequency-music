@@ -28,6 +28,7 @@ import { PENDING_DRAFT_CAP } from "./shared/agentContract";
 import { compareDraftableCorrespondences } from "./shared/correspondenceCandidates";
 import { describeConcept } from "./shared/conceptProjection";
 import { agentReviewDraftPayloadValidator } from "./shared/draftPayloads";
+import { isRecord } from "./shared/isRecord";
 
 const draftKinds = new Set(["hypothesis_draft", "recipe_draft"]);
 const DRAFTABLE_CORRESPONDENCE_SCAN_LIMIT = 500;
@@ -230,10 +231,6 @@ export function summarizeAgentReviewDraft(draft: Doc<"agentReviewDrafts">) {
       : {}),
     ...(draft.promotedId !== undefined ? { promotedId: draft.promotedId } : {}),
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /** Deterministic dot-path diff for promotion provenance. Arrays are one field. */

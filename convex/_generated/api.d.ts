@@ -98,6 +98,7 @@ import type * as shared_correspondences from "../shared/correspondences.js";
 import type * as shared_draftPayloads from "../shared/draftPayloads.js";
 import type * as shared_embeddingText from "../shared/embeddingText.js";
 import type * as shared_feedProposals from "../shared/feedProposals.js";
+import type * as shared_isRecord from "../shared/isRecord.js";
 import type * as shared_listeningConditions from "../shared/listeningConditions.js";
 import type * as shared_listeningPredicates from "../shared/listeningPredicates.js";
 import type * as shared_mediaJobs from "../shared/mediaJobs.js";
@@ -219,6 +220,7 @@ declare const fullApi: ApiFromModules<{
   "shared/draftPayloads": typeof shared_draftPayloads;
   "shared/embeddingText": typeof shared_embeddingText;
   "shared/feedProposals": typeof shared_feedProposals;
+  "shared/isRecord": typeof shared_isRecord;
   "shared/listeningConditions": typeof shared_listeningConditions;
   "shared/listeningPredicates": typeof shared_listeningPredicates;
   "shared/mediaJobs": typeof shared_mediaJobs;
