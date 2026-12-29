@@ -1,12 +1,7 @@
 import { Annotation } from "@langchain/langgraph";
 
 export type CandidateRoute =
-  | "extract"
-  | "hypothesize"
-  | "recipe"
-  | "critique"
-  | "archive"
-  | "stop";
+  "extract" | "hypothesize" | "recipe" | "critique" | "archive" | "stop";
 
 export interface ResearchCandidate {
   id: string;
@@ -90,8 +85,7 @@ export interface RecipeDraftPayload {
 }
 
 export type ResearchPipelineDraftPayload =
-  | HypothesisDraftPayload
-  | RecipeDraftPayload;
+  HypothesisDraftPayload | RecipeDraftPayload;
 
 export interface ResearchPipelineDraft {
   kind: "dry_run_summary" | "hypothesis_draft" | "recipe_draft";

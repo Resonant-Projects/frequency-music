@@ -9,11 +9,7 @@ import {
 import { wrapPcmAsWav } from "../../media/src/tts/elevenlabs";
 
 export type VoiceKey =
-  | "inworld"
-  | "elevenlabs"
-  | "voxtral"
-  | "cartesia-nandi"
-  | "cartesia-quentin";
+  "inworld" | "elevenlabs" | "voxtral" | "cartesia-nandi" | "cartesia-quentin";
 type Voice = {
   key: VoiceKey;
   catalogId: string;

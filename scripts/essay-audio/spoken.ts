@@ -7,11 +7,7 @@
 import { Lexer, type Token, type Tokens } from "marked";
 
 export type SegmentRole =
-  | "intro"
-  | "heading"
-  | "subheading"
-  | "paragraph"
-  | "outro";
+  "intro" | "heading" | "subheading" | "paragraph" | "outro";
 
 export type SpokenSegment = {
   role: SegmentRole;

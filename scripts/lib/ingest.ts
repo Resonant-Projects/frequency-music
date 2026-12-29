@@ -15,12 +15,7 @@ import { getConvexClient, getDevBypassSecret } from "./convexClient";
 import { type FetchResult, TEXT_CAP, capText, fetchViaJina } from "./fetchText";
 
 export type SourceType =
-  | "notion"
-  | "rss"
-  | "url"
-  | "youtube"
-  | "pdf"
-  | "podcast";
+  "notion" | "rss" | "url" | "youtube" | "pdf" | "podcast";
 
 export interface SourceManifestItem {
   type: SourceType;
