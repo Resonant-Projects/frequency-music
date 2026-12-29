@@ -9,15 +9,15 @@
         "@ai-sdk/groq": "^4.0.59",
         "@ai-sdk/openai": "^4.0.96",
         "@convex-dev/action-cache": "^0.3.1",
-        "@convex-dev/aggregate": "^0.3.2",
+        "@convex-dev/aggregate": "^0.4.0",
         "@convex-dev/rag": "^0.7.8",
         "@convex-dev/workflow": "^0.5.0",
         "@convex-dev/workpool": "^0.5.0",
         "@onkernel/sdk": "^0.166.0",
         "@openrouter/ai-sdk-provider": "^3.1.0",
         "ai": "^7.0.137",
-        "convex": "^1.48.0",
-        "convex-helpers": "0.1.136",
+        "convex": "^1.52.0",
+        "convex-helpers": "0.1.140",
         "langsmith": "0.9.0",
         "marked": "^18.1.0",
         "midi-file": "^1.2.4",
@@ -41,7 +41,7 @@
     },
   },
   "overrides": {
-    "convex-helpers": "0.1.136",
+    "convex-helpers": "0.1.140",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "ws": "^8.23.0",
   },
@@ -90,9 +90,9 @@
 
     "@convex-dev/action-cache": ["@convex-dev/action-cache@0.3.1", "", { "peerDependencies": { "convex": "^1.24.8" } }, "sha512-HTN/GXyX4t89xxsMXeacMDtQi2jEzQrrlLTtTV1L87Odxz7N8EQHIuI9HOug0dIsz6Gd1VybYbjT1Buv8jarLw=="],
 
-    "@convex-dev/aggregate": ["@convex-dev/aggregate@0.3.2", "", { "dependencies": { "@convex-dev/batch-worker": "0.3.3", "convex-helpers": "0.1.122" }, "peerDependencies": { "convex": "^1.43.0" } }, "sha512-bGsUgfvHzTnoCcrxaoPw4llx/0891O/rrBs0w/91UlKasbGh0BCrjfIN6OhjkP9orKk2jfXbpRMHlKizlQXeWA=="],
+    "@convex-dev/aggregate": ["@convex-dev/aggregate@0.4.2", "", { "dependencies": { "@convex-dev/batch-worker": "0.3.7", "convex-helpers": "0.1.140" }, "peerDependencies": { "convex": "^1.49.0" } }, "sha512-EZSlh7m1MfBmS7ssi0K7I0raMwSi8DRLlCgTZd5epQPy3931efhG6rhD9kWoWmTctAROXbMmaQc2WOk5crkcHQ=="],
 
-    "@convex-dev/batch-worker": ["@convex-dev/batch-worker@0.3.3", "", { "dependencies": { "convex-helpers": "^0.1.119" }, "peerDependencies": { "convex": "^1.43.0", "react": "^18.3.1 || ^19.0.0" } }, "sha512-A9mOhSqITtdF6TR9bVZjTy+eES6/r/8ZvMWnNdKsATg8EOn5JMzDplibjaHCjQ57FjVeizbuKJ8GlnMs1RWF0g=="],
+    "@convex-dev/batch-worker": ["@convex-dev/batch-worker@0.3.7", "", { "dependencies": { "convex-helpers": "^0.1.127" }, "peerDependencies": { "convex": "^1.43.0" } }, "sha512-3d5ePCKj8TMXE874Sf7c6n++a0+VfjyxD/ycKLuyMvU4t1m1jeuYzREHtNmOA5eNLqIKxhwvf7Kp/24+sQDmYg=="],
 
     "@convex-dev/rag": ["@convex-dev/rag@0.7.8", "", { "dependencies": { "@convex-dev/workpool": "^0.4.4" }, "peerDependencies": { "ai": "^7.0.0", "convex": "^1.46.0", "convex-helpers": "^0.1.127" } }, "sha512-bj/RZfIOrcWE2Ly9vvbB9DDKEK511CUtWqihoA0LPdiILTg8Oa64Yb5ncBllhJnFlRhQKiZQf2XOwu44iUhJQA=="],
 
@@ -408,9 +408,9 @@
 
     "convert-source-map": ["convert-source-map@2.0.0", "", {}, "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg=="],
 
-    "convex": ["convex@1.48.0", "", { "dependencies": { "esbuild": "0.27.0", "prettier": "^3.0.0", "ws": "8.21.0" }, "peerDependencies": { "@auth0/auth0-react": "^2.0.1", "@clerk/clerk-react": "^4.12.8 || ^5.0.0", "@clerk/react": "^6.4.3", "react": "^18.0.0 || ^19.0.0-0 || ^19.0.0" }, "optionalPeers": ["@auth0/auth0-react", "@clerk/clerk-react", "@clerk/react", "react"], "bin": { "convex": "bin/main.js" } }, "sha512-M9jEgTvCN8ziP/VgQQUH+j0ijM7g+NmQd8tFlvETK8/HMC/aaqHZwcu4hBO30X5DV2VIyYK4mOoLQGIb1766ew=="],
+    "convex": ["convex@1.52.0", "", { "dependencies": { "esbuild": "0.27.0", "prettier": "^3.0.0", "ws": "8.23.1" }, "peerDependencies": { "@auth0/auth0-react": "^2.0.1", "@clerk/clerk-react": "^4.12.8 || ^5.0.0", "@clerk/react": "^6.4.3", "react": "^18.0.0 || ^19.0.0-0 || ^19.0.0" }, "optionalPeers": ["@auth0/auth0-react", "@clerk/clerk-react", "@clerk/react", "react"], "bin": { "convex": "bin/main.js" } }, "sha512-2EXZvzLKsXIXqe9nA+1P51aDBw4E1pKIaR6MxrkwVQyqcXpei/6xY804Js60smYjX+bregNbL3LN64OQWyHuHw=="],
 
-    "convex-helpers": ["convex-helpers@0.1.136", "", { "peerDependencies": { "@standard-schema/spec": "^1.0.0", "convex": "^1.46.0", "hono": "^4.0.5", "prettier": "^3.0.0", "react": "^17.0.2 || ^18.0.0 || ^19.0.0", "typescript": "^5.5 || ^6.0.0 || ^7.0.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@standard-schema/spec", "hono", "prettier", "react", "typescript", "zod"], "bin": { "convex-helpers": "dist/bin.cjs" } }, "sha512-GoveeoUdEyg0hpCNNAjAimgn4P3mx7f8Yy5oSISck9AquxfL3NbtQesUwhZLrDkCWasK2i1COjb7ZjQseonovA=="],
+    "convex-helpers": ["convex-helpers@0.1.140", "", { "peerDependencies": { "@standard-schema/spec": "^1.0.0", "convex": "^1.49.0", "hono": "^4.0.5", "prettier": "^3.0.0", "react": "^17.0.2 || ^18.0.0 || ^19.0.0", "typescript": "^5.5 || ^6.0.0 || ^7.0.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@standard-schema/spec", "hono", "prettier", "react", "typescript", "zod"], "bin": { "convex-helpers": "dist/bin.cjs" } }, "sha512-EUFf8lQGig2OrmA+wSmJpSSj97Z4lyA1EdsqAWpotZMUSSPmeqORaf/rrRkDnajGAVH7rZGxP7eQqU7e3WO2RA=="],
 
     "convex-test": ["convex-test@0.0.76", "", { "peerDependencies": { "convex": "^1.46.0" } }, "sha512-I0btEK1YAdqUMm056EEJOQk5IMmQvWlOg5jvPH7Q/yuw0M0RNQSmS+14s8VpAy5Lt3Ww9xUwt9JZtS7b6oAvPQ=="],
 
