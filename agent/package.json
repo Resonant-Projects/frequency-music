@@ -23,7 +23,7 @@
     "@langchain/core": "1.2.17",
     "@langchain/langgraph": "1.5.2",
     "@langchain/langgraph-sdk": "1.12.8",
-    "@openai/codex-sdk": "0.162.1",
+    "@openai/codex-sdk": "0.180.0",
     "convex": "1.51.0",
     "convex-helpers": "0.1.136",
     "esbuild": "0.28.2",
