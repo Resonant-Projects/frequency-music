@@ -32,8 +32,8 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
-    "@fontsource/cormorant-garamond": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/cormorant-garamond": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@pandacss/dev": "^2.2.0",
     "@pandacss/preset-base": "^2.2.0",
     "@playwright/test": "^1.66.1",
