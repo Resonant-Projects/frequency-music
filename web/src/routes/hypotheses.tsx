@@ -30,6 +30,7 @@ import {
   describeError,
 } from "../integrations/convex";
 import { api } from "../../../convex/_generated/api";
+import { truncate } from "../lib/truncate";
 
 const sourceOptionClass = css({
   alignItems: "center",
@@ -65,10 +66,6 @@ const rowQuestionClass = css({
 });
 
 const rowWhyClass = cx(helperClass, css({ marginTop: "2" }));
-
-function truncate(text: string, maxLength: number) {
-  return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1)}…`;
-}
 
 export function HypothesesPage() {
   onSettled(() => {

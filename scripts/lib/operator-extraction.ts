@@ -10,6 +10,7 @@ import {
   EXTRACTION_PROMPT_VERSION,
   renderExtractionPrompt,
 } from "../../convex/shared/extractionPrompt.ts";
+import { isRecord } from "../../convex/shared/isRecord.ts";
 
 /** A row of sources.operatorExtractionPage. */
 export type ExportRow = {
@@ -131,8 +132,6 @@ const CONFIDENCE_BANDS = new Set<unknown>(
   confidenceBandValidator.members.map((member) => member.value),
 );
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const isStringArray = (value: unknown) =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 const extraKeys = (value: Record<string, unknown>, allowed: string[]) =>
