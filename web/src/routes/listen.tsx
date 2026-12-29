@@ -170,9 +170,7 @@ const copyRowClass = css({
 const NARRATION_BACKFILL_DAYS = 14;
 
 type FeedNotConfiguredReason =
-  | "missing_token"
-  | "invalid_token"
-  | "invalid_base_url";
+  "missing_token" | "invalid_token" | "invalid_base_url";
 // Plain copy for the listener; the operator-facing detail for each reason
 // lives with the feed configuration, not in this flow.
 const FEED_NOT_CONFIGURED: Record<FeedNotConfiguredReason, string> = {

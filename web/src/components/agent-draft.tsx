@@ -32,10 +32,7 @@ import {
 
 export type AgentDraftKind = "hypothesis_draft" | "recipe_draft";
 export type AgentDraftStatus =
-  | "pending_review"
-  | "approved"
-  | "rejected"
-  | "superseded";
+  "pending_review" | "approved" | "rejected" | "superseded";
 
 export type AgentDraftPayload = HypothesisDraftPayload | RecipeDraftPayload;
 export type { HypothesisDraftPayload, RecipeDraftPayload };

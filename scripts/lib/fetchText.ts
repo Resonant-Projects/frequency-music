@@ -7,8 +7,7 @@ export const MIN_TEXT_LENGTH = 100;
 export const TEXT_CAP = 200_000;
 
 export type FetchResult =
-  | { ok: true; text: string }
-  | { ok: false; error: string };
+  { ok: true; text: string } | { ok: false; error: string };
 
 export async function fetchViaJina(
   url: string,

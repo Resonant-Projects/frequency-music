@@ -2,11 +2,7 @@
 // verifiedOn is the date the model/voice ids were checked against the
 // provider's live API; the wave 1 plan's first task re-verifies them.
 export type VoiceProvider =
-  | "google"
-  | "inworld"
-  | "elevenlabs"
-  | "breeze"
-  | "cartesia";
+  "google" | "inworld" | "elevenlabs" | "breeze" | "cartesia";
 
 export type VoiceEntry = {
   id: string;

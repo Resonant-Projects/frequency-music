@@ -1,10 +1,5 @@
 export type DisplaySectorId =
-  | "math"
-  | "wave"
-  | "music"
-  | "psycho"
-  | "geometry"
-  | "synthesis";
+  "math" | "wave" | "music" | "psycho" | "geometry" | "synthesis";
 
 /**
  * The most concept names one `dashboard.conceptSectors` lookup accepts. Each

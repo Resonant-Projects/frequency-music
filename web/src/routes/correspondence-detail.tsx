@@ -30,10 +30,7 @@ import {
 } from "../integrations/convex";
 
 type CorrespondenceStatus =
-  | "conjectured"
-  | "evidenced"
-  | "contradicted"
-  | "retired";
+  "conjectured" | "evidenced" | "contradicted" | "retired";
 
 const reviewActionsClass = css({ display: "flex", gap: "2", mt: "3" });
 

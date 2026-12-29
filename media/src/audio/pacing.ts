@@ -6,11 +6,7 @@ import { runFfmpeg } from "./ffmpeg";
 import { measure } from "./loudness";
 
 export type PieceRole =
-  | "intro"
-  | "heading"
-  | "subheading"
-  | "paragraph"
-  | "outro";
+  "intro" | "heading" | "subheading" | "paragraph" | "outro";
 
 // Gaps in milliseconds. A section heading gets the longest pause before it
 // and a clear pause after, so a listener hears the section change; a

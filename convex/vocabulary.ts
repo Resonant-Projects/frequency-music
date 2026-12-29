@@ -1036,9 +1036,7 @@ const triageListValidator = v.object({
 });
 
 type RegistryDoc =
-  | Doc<"conceptDomains">
-  | Doc<"parameterKinds">
-  | Doc<"relationshipKinds">;
+  Doc<"conceptDomains"> | Doc<"parameterKinds"> | Doc<"relationshipKinds">;
 
 function buildTriageEntry(
   entry: RegistryDoc,

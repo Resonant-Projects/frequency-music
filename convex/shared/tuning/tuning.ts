@@ -13,9 +13,7 @@ export type TuningSpec =
   | { kind: "named"; name: string };
 
 export type TuningParseFailureCode =
-  | "missing_tuning"
-  | "invalid_tuning_details"
-  | "unsupported_tuning";
+  "missing_tuning" | "invalid_tuning_details" | "unsupported_tuning";
 
 export type TuningParseResult =
   | { spec: TuningSpec; parameterIndex: number; reason: null }

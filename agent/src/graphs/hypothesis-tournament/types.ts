@@ -46,11 +46,7 @@ export type Neighbor = {
   similarity: number;
 };
 export type ArchiveStage =
-  | "duplicates"
-  | "finalists"
-  | "self_check"
-  | "submitted"
-  | "terminal";
+  "duplicates" | "finalists" | "self_check" | "submitted" | "terminal";
 export type TournamentDependencies = {
   now?: () => number;
   /** Atomic durable read/acquire BEFORE any work. Return the original completed
