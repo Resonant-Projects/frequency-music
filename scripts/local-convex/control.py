@@ -18,7 +18,7 @@ from processes import _run_bounded, _stop_process_group
 
 REPO = Path(__file__).resolve().parents[2]
 RUNS = REPO / "web/artifacts/local-convex"
-IMAGE = "ghcr.io/convex/convex-backend@sha256:e9c084e8bd6c1f249012c672193f0988c748824f55a24cdad45f6185a8462f9a"
+IMAGE = "ghcr.io/convex/convex-backend@sha256:3556a7d15dfd037b0c82c2dba3f4d7103eb800a1d11de4112a5460f336f8a06b"
 LABEL = "frequency.local-verification"
 
 
