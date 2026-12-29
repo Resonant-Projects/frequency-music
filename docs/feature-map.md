@@ -1,6 +1,6 @@
 # Frequency Music feature map
 
-Audit baseline: **2026-10-22**, `a9b72846`. **V26** is the [2026-10-26 local verification][v26] at `ca495094` in [PR #229][p229]. **V10** is the [2026-11-10 checkpoint][v10] at `c323b26c` after [#254][p254]/[#255][p255]. **12-22** is the [latest local receipt][v1222] at `8b1efb76`. Evidence is local except [11-26][v1126] CI runs and read-only prod reads.
+Audit baseline: **2026-10-22**, `a9b72846`. **V26** is the [2026-10-26 local verification][v26] at `ca495094` in [PR #229][p229]. **V10** is the [2026-11-10 checkpoint][v10] at `c323b26c` after [#254][p254]/[#255][p255]. **12-22** is the [local receipt][v1222] at `8b1efb76`; **12-29** is the [latest][v1229] at `6587e262`. Evidence is local except [11-26][v1126] CI runs and read-only prod reads.
 
 The intended loop is **source → extraction/claims → correspondence/hypothesis → recipe → composition/render → listening → accumulated learning/editorial**. Intent is grounded in schema, APIs, route/component calls, job registries, stop paths and plans, apart from aspirational prose.
 
@@ -44,10 +44,11 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 | [S05 — Recipe loop closure and promoted recipe editing](feature-map/synthesis.md#s05) | Update APIs only / query-only detail | **missing** | Static absence in hypotheses/agentDrafts/recipe-detail; [G02](feature-map/gaps.md) | [#189][i189] |
 | [S06 — Theses and accumulated research](feature-map/synthesis.md#s06) | Thesis records / /theses | **partial** | Source inspected; V: related phase4/campaign cases; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S07 — Campaigns and recommended next actions](feature-map/synthesis.md#s07) | Campaign records / /weekly-turns | **partial** | V: campaigns tests; [G05](feature-map/gaps.md) | [audit][audit] |
-| [S08 — Weekly Turns, brief editing and publication](feature-map/synthesis.md#s08) | Synthesis, publish, Notion export / /weekly-turns | **partial** | V: weeklyBriefs tests/harness; [G05; G10](feature-map/gaps.md) | [#195][i195] · [#321][p321] |
+| [S08 — Weekly Turns, brief editing and publication](feature-map/synthesis.md#s08) | Synthesis, publish, Notion export / /weekly-turns | **partial** | [12-29][v1229]: window and Notion export tests; [G05; G10](feature-map/gaps.md) | [#195][i195] · [#321][p321] |
 | [S09 — Editorial drafting, approval and static export](feature-map/synthesis.md#s09) | Editorial artifacts / /editorial | **partial** | V: phase4 + script tests; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S10 — Negative-results failure archive](feature-map/synthesis.md#s10) | Failure read model / /failures | **partial** | V: failures tests and phase4 lineage; [G05](feature-map/gaps.md) | [audit][audit] |
 | [S11 — Hypothesis tournament](feature-map/synthesis.md#s11) | Tournament runs / results in /agent-runs, /agent-drafts | **partial** | V: tournament core/worker tests and hypothesisTournament harness; [G09](feature-map/gaps.md) | [#194][i194] |
+| [S12 — Weekend Pick](feature-map/synthesis.md#s12) | Friday pick and answer / /weekly-turns/$briefId | **partial** | [12-29][v1229]: backend, agent and 14 card fixtures; no live run or persisted answer. | [#414][p414] · [#416][p416] |
 | [M01 — Composition lifecycle and revisions](feature-map/music.md#m01) | Composition records / /compositions | **partial — local save verified** | V26: create/rendered status persisted; revision/delete UI unproved. | [local proof][plocal] |
 | [M02 — Lineage and provenance inspection](feature-map/music.md#m02) | Lineage query / composition detail | **partial — local save verified** | V26: lineage readback; historical/full-graph cases unproved. | [local proof][plocal] |
 | [M03 — Subjective and embodied listening sessions](feature-map/music.md#m03) | Listening sessions / /feedback | **partial — local save verified** | V10: ratings/owner/reload persist; fixes source-inspected, 12 unit checks; visibility save unproved. | [#255][p255] |
@@ -69,7 +70,7 @@ Stage matrices own intent, contracts, UI entry points, acceptance and anchors; t
 
 ## Coverage and limits
 
-The index covers 47 feature rows, 28 web routes, 42 schema tables, 50 public Convex modules / 255 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
+The index covers 48 feature rows, 28 web routes, 42 schema tables, 50 public Convex modules / 255 declarations (with `readerQuery`), nine worker graphs, five media job handlers and 22 crons. The [surface index](feature-map/surfaces.md) records the mechanical inventory and limits: an API declaration or URL does not prove a usable UI.
 
 A throwaway local Docker Convex supplies real persistence for L1–L4 with independent table reads, synthetic identity and owned teardown. [G05's environment issue][i190] is closed by [the local workflow PR][plocal]. The default hosted-auth E2E suite remains unrun. Hosted Clerk/JWTs, generators, automatic capture/extraction, media, signers and unexercised controls remain unproved. Local saves do not complete those broader feature rows.
 
@@ -122,3 +123,6 @@ Recipe loop closure is already planned but gated by eval acceptance; render vali
 [i258]: https://github.com/Resonant-Projects/frequency-music/issues/258
 [v1126]: feature-map/verification-20261126.md
 [v1222]: feature-map/verification-20261222.md
+[v1229]: feature-map/verification-20261229.md
+[p414]: https://github.com/Resonant-Projects/frequency-music/pull/414
+[p416]: https://github.com/Resonant-Projects/frequency-music/pull/416
