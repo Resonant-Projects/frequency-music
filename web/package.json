@@ -24,7 +24,7 @@
     "@resonant-projects/clerk-solidjs": "5.1.1",
     "@resonant-projects/convex-solidjs": "2.0.0",
     "@solidjs/web": "2.0.6",
-    "@tanstack/markdown": "1.2.2",
+    "@tanstack/markdown": "1.2.4",
     "@tanstack/solid-router": "2.0.0-rc.12",
     "convex": "^1.48.0",
     "solid-js": "2.0.6",
@@ -59,6 +59,6 @@
     "hono, ws, vite": "Existing security floors and Vite+ alias; preserve the configured toolchain."
   },
   "patchedDependencies": {
-    "@tanstack/markdown@1.2.2": "patches/@tanstack%2Fmarkdown@1.2.2.patch"
+    "@tanstack/markdown@1.2.4": "patches/@tanstack%2Fmarkdown@1.2.4.patch"
   }
 }
