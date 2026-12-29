@@ -49,7 +49,7 @@
     "ws": "^8.23.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "@park-ui/panda-preset": {
-      "effect": "4.0.6"
+      "effect": "4.2.2"
     },
     "@zag-js/core@0.62.1": "0.82.2"
   },

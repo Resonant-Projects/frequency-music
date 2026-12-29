@@ -18,7 +18,7 @@
     "tsx": "4.23.15",
     "varlock": "^1.22.0",
     "zod": "4.6.7",
-    "effect": "4.0.6"
+    "effect": "4.2.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
