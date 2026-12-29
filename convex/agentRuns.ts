@@ -48,7 +48,7 @@ export const DEFAULT_STALE_RUN_MS = STALE_RUN_MS;
 export const STALE_RUN_SWEEP_LIMIT = 500;
 export const REVIEWED_RUN_RECONCILE_LIMIT = 100;
 
-// Pure queue helpers (unit-tested; the repo has no live-DB test harness).
+// Pure queue helpers, unit-tested without a database.
 export function isStaleRun(
   run: { status: string; updatedAt: number },
   now: number,

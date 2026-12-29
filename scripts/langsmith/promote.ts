@@ -20,9 +20,9 @@
  * version-flip a human should commit. It never auto-commits and never edits any
  * source, convex, agent, or web file.
  *
- * docs/eval-baselines.md is a plan-02 deliverable; if it is absent the promotion
- * still runs (the head-to-head baseline-vs-candidate experiments are the source
- * of truth) and the doc read degrades gracefully with a clear message.
+ * If docs/eval-baselines.md is absent the promotion still runs (the
+ * head-to-head baseline-vs-candidate experiments are the source of truth) and
+ * the doc read degrades gracefully with a clear message.
  *
  * Usage:
  *   vpx tsx scripts/langsmith/promote.ts --target hypothesis --candidate v2

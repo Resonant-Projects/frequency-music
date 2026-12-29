@@ -15,7 +15,7 @@ import { EvalInfrastructureError } from "../run-guard";
 // per-row cost bounded.
 export const JUDGE_MODEL = MODELS.haiku;
 // Adaptive thinking tokens count against the output cap, so the judge shares
-// the bounded Haiku classification budget instead of its former 500 tokens.
+// the bounded Haiku classification budget.
 export const JUDGE_MAX_OUTPUT_TOKENS = TOKEN_BUDGETS.concept_classifier_v1;
 export const JUDGE_TIMEOUT_MS = 120_000;
 

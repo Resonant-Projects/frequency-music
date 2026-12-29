@@ -32,7 +32,7 @@ export interface OutcomeRow {
   failureReason: string | null;
   promptVersion: string | null;
   model: string | null;
-  // provider is left null until plan 01 tags llmOutput.provider.
+  // Always null: Extractions store the model but not the provider.
   provider: string | null;
 }
 
