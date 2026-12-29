@@ -13,7 +13,7 @@
         "@convex-dev/rag": "^0.7.8",
         "@convex-dev/workflow": "^0.5.0",
         "@convex-dev/workpool": "^0.5.0",
-        "@onkernel/sdk": "^0.123.0",
+        "@onkernel/sdk": "^0.166.0",
         "@openrouter/ai-sdk-provider": "^3.1.0",
         "ai": "^7.0.137",
         "convex": "^1.48.0",
@@ -174,7 +174,7 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@onkernel/sdk": ["@onkernel/sdk@0.123.0", "", {}, "sha512-E2KCAgnw+H/0zwyPFLCoCTh3dJ3VH63iFnMjX9/jYZkGIGCX1UbxyXKRr30mcMVke6vjKTLmDzT7jwq/h7v9/g=="],
+    "@onkernel/sdk": ["@onkernel/sdk@0.166.0", "", { "peerDependencies": { "@aws-sdk/client-sts": ">=3.935.0" }, "optionalPeers": ["@aws-sdk/client-sts"] }, "sha512-rEh5Ks7K9nvfNxC1s1xr5AM05IxgY1Uq53aJVs0Dozj5rMWjNKho+hTzDCgDagJhsS9I+IW0aOMvOZIVukWKeQ=="],
 
     "@openrouter/ai-sdk-provider": ["@openrouter/ai-sdk-provider@3.1.0", "", { "peerDependencies": { "ai": "^7.0.0", "zod": "^3.25.76 || ^4.1.8" } }, "sha512-BQy1TA9fKrh47s9ivsO6FY5QimN7GUF0i8Qon3pkxQclEgShso0dClpcWn8OIyPLEZZPFaFKgI8TW4S/O0p0Dw=="],
 
