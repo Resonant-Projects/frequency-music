@@ -11,7 +11,7 @@
         "@resonant-projects/clerk-solidjs": "5.1.1",
         "@resonant-projects/convex-solidjs": "2.0.0",
         "@solidjs/web": "2.0.6",
-        "@tanstack/markdown": "1.2.2",
+        "@tanstack/markdown": "1.2.4",
         "@tanstack/solid-router": "2.0.0-rc.12",
         "convex": "^1.48.0",
         "solid-js": "2.0.6",
@@ -34,7 +34,7 @@
     },
   },
   "patchedDependencies": {
-    "@tanstack/markdown@1.2.2": "patches/@tanstack%2Fmarkdown@1.2.2.patch",
+    "@tanstack/markdown@1.2.4": "patches/@tanstack%2Fmarkdown@1.2.4.patch",
   },
   "overrides": {
     "@park-ui/panda-preset": {
@@ -436,7 +436,7 @@
 
     "@tanstack/history": ["@tanstack/history@1.162.5", "", {}, "sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA=="],
 
-    "@tanstack/markdown": ["@tanstack/markdown@1.2.2", "", { "peerDependencies": { "octane": ">=0.1.12", "react": ">=18" }, "optionalPeers": ["octane", "react"] }, "sha512-oiQSXYmGXbeY8Zjoq1CartLH8+dOtukH1K4KrA2/JGb5oPYI6Fn92I4Nnfm/JDIO3tUBoBkUVL/+zxJGY7msLg=="],
+    "@tanstack/markdown": ["@tanstack/markdown@1.2.4", "", { "peerDependencies": { "octane": ">=0.1.12", "react": ">=18" }, "optionalPeers": ["octane", "react"] }, "sha512-Mx/wgSU0ozOcPeC0j3qcFRDAwbAau9FqaGv2SJPGh0JtQeDpcekzQj+bLpP8lm5cQDtOzL6g4T1ndsdN+zdwZQ=="],
 
     "@tanstack/query-core": ["@tanstack/query-core@5.108.7", "", {}, "sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA=="],
 

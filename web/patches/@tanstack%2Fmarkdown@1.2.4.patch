@@ -1,5 +1,5 @@
 diff --git a/dist/inline.js b/dist/inline.js
-index aaf550a329c025abc0d8b6836c2b9a8b033623cf..86fcdeca7c2ae1d3876db4102e239653094365ea 100644
+index 7a6907c..265765b 100644
 --- a/dist/inline.js
 +++ b/dist/inline.js
 @@ -17,7 +17,7 @@ function hasLink(node) {
@@ -32,31 +32,32 @@ index aaf550a329c025abc0d8b6836c2b9a8b033623cf..86fcdeca7c2ae1d3876db4102e239653
                      });
                  }
                  else {
-@@ -115,7 +116,7 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+@@ -115,11 +116,11 @@ function parseInlineRaw(value, options, budget, inLink = false) {
                  continue;
              }
          }
--        if (char === '*' && next === '*' && value[index + 2] === '*') {
-+        if (char === '*' && next === '*' && value[index + 2] === '*' && canOpenAsterisk(value, index, 3)) {
-             const close = findDelimiter(value, index + 3, '***', budget);
-             if (close !== -1) {
-                 pushText();
-@@ -133,9 +134,12 @@ function parseInlineRaw(value, options, budget, inLink = false) {
-             index += run;
-             continue;
-         }
 -        if (char === '*' || char === '_' || char === '~') {
 +        if (char === '*' || char === '_' || (char === '~' && options.strikethrough !== false)) {
-             const size = next === char ? 2 : 1;
--            const close = char === '_' && !canUseUnderscore(value, index, size, true) ? -1 : findDelimiter(value, index + size, char.repeat(size), budget);
-+            const canOpen = char === '*'
+             let size = countRun(value, index, char);
+             let close = -1;
+             if (budget.scans > 0 && size > 2) {
+-                if (char === '*' && !/\s/.test(value[index + size])) {
++                if (char === '*' && canOpenAsterisk(value, index, size)) {
+                     close = findDelimiter(value, index + 3, char, 3, budget);
+                     size = 2;
+                 }
+@@ -131,7 +132,9 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+                 size = 1;
+                 close += 2;
+             }
+-            else if (size <= 2 && (char !== '_' || canUseUnderscore(value[index + size], value[index - 1]))) {
++            else if (size <= 2 && (char === '*'
 +                ? canOpenAsterisk(value, index, size)
-+                : char !== '_' || canUseUnderscore(value, index, size, true);
-+            const close = canOpen ? findDelimiter(value, index + size, char.repeat(size), budget) : -1;
++                : char !== '_' || canUseUnderscore(value[index + size], value[index - 1]))) {
+                 close = findDelimiter(value, index + size, char, size, budget);
+             }
              if (close !== -1) {
-                 pushText();
-                 nodes.push({
-@@ -150,14 +154,46 @@ function parseInlineRaw(value, options, budget, inLink = false) {
+@@ -148,14 +151,46 @@ function parseInlineRaw(value, options, budget, inLink = false) {
              }
              continue;
          }
@@ -108,7 +109,7 @@ index aaf550a329c025abc0d8b6836c2b9a8b033623cf..86fcdeca7c2ae1d3876db4102e239653
          }
          // After extensions, so one registered for `\` can claim backslash syntax (LaTeX `\(…\)`) before it is unescaped.
          if (char === '\\') {
-@@ -241,8 +277,21 @@ function parseLinkish(value, open, options, budget) {
+@@ -239,8 +274,21 @@ function parseLinkish(value, open, options, budget) {
      }
      return undefined;
  }
@@ -132,41 +133,50 @@ index aaf550a329c025abc0d8b6836c2b9a8b033623cf..86fcdeca7c2ae1d3876db4102e239653
  }
  function findBalanced(value, openIndex, open, close, budget) {
      // Reject missing closers with a native search, charging the same shared budget.
-@@ -285,7 +334,9 @@ function findClosingRun(value, start, char, count, budget) {
+@@ -283,12 +331,14 @@ function findClosingRun(value, start, char, count, budget) {
      }
      return -1;
  }
--function findDelimiter(value, start, delimiter, budget) {
-+function findDelimiter(value, start, delimiter, budget, depth = 0) {
+-function findDelimiter(value, start, char, length, budget) {
++function findDelimiter(value, start, char, length, budget, depth = 0) {
 +    if (depth >= maxInlineDepth)
 +        return -1;
-     if (delimiter === '~' && /[\s\d]/.test(value[start] ?? ''))
+     if (char === '~') {
+-        if (length === 1 && /[\s\d]/.test(value[start]))
++        if (length === 1 && /[\s\d]/.test(value[start] ?? ''))
+             return -1;
+     }
+-    else if (char === '*' && /\s/.test(value[start]))
++    else if (char === '*' && /\s/.test(value[start] ?? ''))
          return -1;
      for (let index = start; index < value.length; index++) {
-@@ -305,12 +356,21 @@ function findDelimiter(value, start, delimiter, budget) {
+         if (--budget.scans < 0)
+@@ -314,14 +364,21 @@ function findDelimiter(value, start, char, length, budget) {
          }
-         else if (value[index + 1] === delimiter) {
-             const size = countRun(value, index, delimiter, budget);
--            const close = findDelimiter(value, index + size, delimiter.repeat(size), budget);
-+            const close = findDelimiter(value, index + size, delimiter.repeat(size), budget, depth + 1);
-             if (close > index + size) {
-                 index = close + size - 1;
+         else {
+             if (size > 1 && length === 1) {
+-                const close = findDelimiter(value, index + size, char, size, budget);
++                const close = findDelimiter(value, index + size, char, size, budget, depth + 1);
+                 if (close > index + size) {
+                     index = close + size - 1;
+                     continue;
+                 }
+             }
+-            if (char === '*' && (size < 4 || length === 1) && /\s/.test(before)) {
+-                index += size - 1;
++            if (char === '*' && !canCloseAsterisk(value, index, length)) {
++                if (size && canOpenAsterisk(value, index, size)) {
++                    const nestedClose = findDelimiter(value, index + size, '*', size, budget, depth + 1);
++                    if (nestedClose !== -1)
++                        index = nestedClose + size - 1;
++                }
++                else {
++                    index += size - 1;
++                }
                  continue;
              }
-         }
-+        if (delimiter[0] === '*' && !canCloseAsterisk(value, index, delimiter.length)) {
-+            const size = countRun(value, index, '*', budget);
-+            if (size && canOpenAsterisk(value, index, size)) {
-+                const nestedClose = findDelimiter(value, index + size, '*'.repeat(size), budget, depth + 1);
-+                if (nestedClose !== -1)
-+                    index = nestedClose + size - 1;
-+            }
-+            continue;
-+        }
-         if (delimiter[0] === '_' && !canUseUnderscore(value, index, delimiter.length, false))
-             continue;
-         return index;
-@@ -324,6 +384,17 @@ function findCharacter(value, start, character, budget) {
+             if (char === '_' && !canUseUnderscore(before, after))
+@@ -338,6 +395,17 @@ function findCharacter(value, start, character, budget) {
      budget.scans -= (index < 0 ? value.length : index + 1) - start;
      return budget.scans < 0 ? -1 : index;
  }
@@ -181,11 +191,11 @@ index aaf550a329c025abc0d8b6836c2b9a8b033623cf..86fcdeca7c2ae1d3876db4102e239653
 +    const outside = value[index + size] ?? ' ';
 +    return !/\s/.test(inside) && (!punctuation.test(inside) || /\s/.test(outside) || punctuation.test(outside));
 +}
- function canUseUnderscore(value, index, size, opening) {
-     const inside = value[opening ? index + size : index - 1];
-     const outside = value[opening ? index - 1 : index + size];
+ function canUseUnderscore(inside = ' ', outside = '') {
+     return !/\s/.test(inside) && !/[\p{L}\p{N}]/u.test(outside);
+ }
 diff --git a/dist/parser.js b/dist/parser.js
-index 158a3f2eee4bc9ba8bedcf7a24b050914228fa43..e37931253b673d1ca6f44b9f7e6c1ee9e968e13f 100644
+index 158a3f2..e379312 100644
 --- a/dist/parser.js
 +++ b/dist/parser.js
 @@ -1,4 +1,4 @@
@@ -344,7 +354,7 @@ index 158a3f2eee4bc9ba8bedcf7a24b050914228fa43..e37931253b673d1ca6f44b9f7e6c1ee9
                  const label = footnote[1];
                  const content = [footnote[2] ?? ''];
 diff --git a/dist/types.d.ts b/dist/types.d.ts
-index d935581ae8168973778095a68ec35f0f5d34d562..a1fc6f00df1d014104e75aee1a3d9307143b69df 100644
+index d935581..a1fc6f0 100644
 --- a/dist/types.d.ts
 +++ b/dist/types.d.ts
 @@ -186,6 +186,10 @@ export interface ParseOptions {
@@ -359,7 +369,7 @@ index d935581ae8168973778095a68ec35f0f5d34d562..a1fc6f00df1d014104e75aee1a3d9307
      extensions?: MarkdownExtension[];
      references?: Record<string, LinkReferenceDefinition>;
 diff --git a/dist/utils.js b/dist/utils.js
-index 9052f0524a5c9d2e8a7cd64940d237b3dcd0293e..ca19b56472e71c0562a1218351d71b0a5614b43c 100644
+index 9052f05..ca19b56 100644
 --- a/dist/utils.js
 +++ b/dist/utils.js
 @@ -61,7 +61,9 @@ function headingSlug(value) {
