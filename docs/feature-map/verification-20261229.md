@@ -6,7 +6,7 @@ Source `6587e262` (main after #445). Everything here ran locally. Nothing contac
 
 ## Checks
 
-These ran with `APP_ENV=test`. The steps of `vp run verify` first ran as separate commands, and each exited 0. The pull request records the complete `vp run verify` on the submitted commit.
+These ran with `APP_ENV=test`. The steps of `vp run verify` first ran as separate commands, and each exited 0. The complete `vp run verify` and `vp run check:file-tokens --all` then ran on the committed documentation and exited 0. The pull request records the same two checks on the submitted commit.
 
 | Step | Result |
 | --- | --- |
@@ -43,11 +43,11 @@ Two commands in the skill had stopped working as written. Both put `--` between 
 - **Guarded launch.** The helper runs `vp run dev -- --host 127.0.0.1 --port 51101 …`. The server started on port 4173, and Doctor waited for port 51101 until it was stopped. The helper is not fixed.
 - **Web build.** `vp run build -- --mode verification` exits 0 without applying the mode. An added `--outDir` was ignored with the `--` and applied without it. The skill now omits the `--`. CI still has it.
 
-A third problem depends on the order of the commands. `vp run verify` failed at `format:check` after the guarded journeys below: Biome followed the `.agents/skills/verify-frequency-music` symlink into the ignored evidence folder and reported six JSON files. It did not report them before those journeys. The skill now says to run `verify` first.
+A third problem depends on the order of the commands. `vp run verify` failed at `format:check` after the guarded journeys below: Biome followed the `.agents/skills/verify-frequency-music` symlink into the ignored evidence folder and reported six JSON files. It did not report them before those journeys. After the evidence was moved out of the checkout, the complete command exited 0. The skill now says to run `verify` first.
 
 ## Guarded offline journeys
 
-Run `upkeep-20261229-shim` used a temporary `vp` wrapper that removes only the stray `--`. Doctor passed before the drives. No page errors or external requests occurred, and cleanup confirmed that the server stopped. The archive and essay body screenshots were inspected; screenshots and traces stay local.
+Run `upkeep-20261229-shim` used a temporary `vp` wrapper that removes only the stray `--`. Doctor passed before the drives. Each driver result lists empty `pageErrors` and `externalRequests`, and cleanup confirmed that the server stopped. The archive and essay body screenshots were inspected; screenshots and traces stay local.
 
 | Journey | Result | Rows |
 | --- | --- | --- |
