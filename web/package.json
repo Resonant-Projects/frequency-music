@@ -27,7 +27,7 @@
     "@tanstack/markdown": "1.2.2",
     "@tanstack/solid-router": "2.0.0-rc.12",
     "convex": "^1.48.0",
-    "solid-js": "2.0.5",
+    "solid-js": "2.0.6",
     "three": "^0.186.1"
   },
   "devDependencies": {
