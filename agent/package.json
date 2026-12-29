@@ -50,7 +50,7 @@
     "@hono/node-server": "2.2.0",
     "postcss": "8.5.35",
     "ws": "^8.23.0",
-    "tar": "8.1.10",
+    "tar": "8.2.1",
     "extract-zip": "npm:@electron-internal/extract-zip@1.0.11"
   },
   "//overrides": {
