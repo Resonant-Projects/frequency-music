@@ -34,7 +34,7 @@ The five suites ran in Chromium, one after another. The Firefox and WebKit proje
 | `tests/feedback` `feedback.spec.ts` | 14 passed | M07, O04, M10 |
 | `tests/markdown`, `--project chromium` | 4 passed | A04, S08 |
 
-The UI suite had 24 tests in 5 files at `8b1efb76`, as the [12-22 receipt](verification-20261222.md) says. Playwright listed them again from that commit. Nine come from a loop over the graph names, so counting `test(` calls gives 15.
+The UI suite had 24 tests in 5 files at `8b1efb76`, as the [12-22 receipt](verification-20261222.md) says. Playwright listed them again from that commit. Nine come from one `test(` call in a loop over the graph names; the other 15 are single calls.
 
 ## Command failures
 
