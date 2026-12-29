@@ -2,7 +2,7 @@
 
 [Feature map](../feature-map.md) · [Evidence](../evidence/feature-map-20261022/README.md)
 
-Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)); counts re-checked at `170bcfc2` on 2026-11-24 (41 tables, 46 modules / 249 declarations, unchanged; `scoutCensus` added as a helper module). Re-checked at `0701052d` on 2026-12-15: 41 tables, 46 modules / **250** declarations (`dashboard.hasAtlasMention` added in [#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) and five new helper modules. Re-checked at `8b1efb76` on 2026-12-22: 41 tables, **47** modules / **251** declarations and 22 crons ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367) added `scoutRecapture` and its cron). Mechanically enumerated from current source, with human-assigned feature IDs. This is a coverage crosswalk, not runtime proof. Public query/mutation/action declarations are counted; pure helper exports, generated files and internal functions are not counted as public APIs. Component-owned tables (for example RAG/workflow internals) are outside root schema-table counts.
+Snapshot `c323b26c`, 2026-11-10 ([V10](verification-20261110.md)); counts re-checked at `170bcfc2` on 2026-11-24 (41 tables, 46 modules / 249 declarations, unchanged; `scoutCensus` added as a helper module). Re-checked at `0701052d` on 2026-12-15: 41 tables, 46 modules / **250** declarations (`dashboard.hasAtlasMention` added in [#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) and five new helper modules. Re-checked at `8b1efb76` on 2026-12-22: 41 tables, **47** modules / **251** declarations and 22 crons ([#367](https://github.com/Resonant-Projects/frequency-music/pull/367) added `scoutRecapture` and its cron). Re-checked at `6587e262` on 2026-12-29: **42** tables, **50** modules / **255** declarations, 28 routes and 22 crons ([receipt](verification-20261229.md)). Mechanically enumerated from current source, with human-assigned feature IDs. This is a coverage crosswalk, not runtime proof. Public query/mutation/action declarations are counted; pure helper exports, generated files and internal functions are not counted as public APIs. Component-owned tables (for example RAG/workflow internals) are outside root schema-table counts.
 
 ## Routes and entry ownership
 
@@ -24,7 +24,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 | `/correspondences/$correspondenceId` | `CorrespondenceDetailPage` | R13 |
 | `/correspondences` | `CorrespondencesPage` | R13 |
 | `/weekly-turns` | `WeeklyTurnsPage` | S07/S08 |
-| `/weekly-turns/$briefId` | `WeeklyBriefDetailPage` | S08 |
+| `/weekly-turns/$briefId` | `WeeklyBriefDetailPage` | S08/S12 |
 | `/compositions` | `CompositionsPage` | M01 |
 | `/editorial` | `EditorialPage` | S09 |
 | `/editorial/$artifactId` | `EditorialDetailPage` | S09 |
@@ -79,7 +79,7 @@ All routes live under the shared AuthGate. Top-level entries come from `app-navi
 | `voiceRatings` | M09 |
 | `audioRatings` | M07 |
 | `weeklyBriefs` | S08 |
-| `weekendPicks` | S08 |
+| `weekendPicks` | S12 |
 | `stats` | R09/R11 |
 | `editorialArtifacts` | S09 |
 | `parameterKinds` | R12 |
@@ -104,6 +104,7 @@ Source scan of `api.<module>.<function>` across `web/src` finds no caller for th
 | `passages.probe`, `passages.backfillBatch`, embedding probes/backfill | Operator/index foundation, not palette search. G07. |
 | `hypotheses.generateFromExtraction/generateBatch`, workflow full-pipeline controls | Background/operator synthesis; current manual recipe generation **is** wired. G05/G06. |
 | `scoutRecapture.rearmScoutRecapture` | Writer-role operator repair that clears the retry limit on a URL-only Scout Source; no web control. G06. |
+| `strandedFailures.settle` | Writer-role clean-up of failures that a Source decision left open; called by `scripts/settle-stranded-failures.ts`. G06. |
 | `testing.seedCampaigns` | Test-only explicit seed; do not call against the shared deployment. |
 
 `starterKit` has schema/validator/CLI writers but no recipe detail reader. `searchSourcePassages` is in the agent manifest/registry, with no graph/generator consumer. See G07/G08.
@@ -113,7 +114,7 @@ Source scan of `api.<module>.<function>` across `web/src` finds no caller for th
 These non-public backend modules were included in the source inventory. Their responsibilities attach to the feature domains above; they are not independent missing screens. Tests, test helpers and generated modules are excluded; `schema` has its own section above.
 
 
-`agentDraftPromotion`, `agentToolRegistry`, `agentTools`, `agentToolsHttp`, `atlasMentionRelations`, `atlasVisibility`, `auth.config`, `auth`, `components`, `conceptClassification`, `conceptClassifierInternal`, `conceptDomainNormalization`, `conceptProjection`, `convex.config`, `correspondenceCandidates`, `crons`, `creatorIdentity`, `decisionIdentity`, `decisionIntentsMigrations`, `decisionSignerDelivery`, `decisionSignerParsing`, `decisionSignerRuntime`, `decisionSignerTransport`, `discordInteractions`, `docketBlurbs`, `domainMappings`, `draftTargetExclusions`, `embeddingsStore`, `episodes`, `externalSource`, `extractInternal`, `http`, `hypothesesInternal`, `hypothesisLinks`, `hypothesisPayload`, `hypothesisTournament`, `hypothesisTournamentNode`, `llm`, `llmNode`, `maintenance`, `mediaJobEffects`, `mediaJobs`, `mediaSweeper`, `mediaToolsInternal`, `narration`, `narrationPrompt`, `passageSearch`, `pdfCaptureNode`, `phase2`, `publicQueryAllowlist`, `recipesInternal`, `readerQuery`, `recoveryWorkflows`, `scoutCensus`, `sourceReads`, `sourceTextStore`, `sourceUtils`, `telegramWebhook`, `tracing`, `transcriptCapture`, `validators`, `weeklyBriefsInternal`.
+`agentDraftPromotion`, `agentToolRegistry`, `agentTools`, `agentToolsHttp`, `atlasMentionRelations`, `atlasVisibility`, `auth.config`, `auth`, `claimRows`, `components`, `conceptClassification`, `conceptClassifierInternal`, `conceptDomainNormalization`, `conceptProjection`, `convex.config`, `correspondenceCandidates`, `crons`, `creatorIdentity`, `decisionIdentity`, `decisionIntentsMigrations`, `decisionSignerDelivery`, `decisionSignerDisplay`, `decisionSignerParsing`, `decisionSignerRuntime`, `decisionSignerTransport`, `discordInteractions`, `docketBlurbs`, `docketNarration`, `domainMappings`, `draftTargetExclusions`, `embeddingsStore`, `episodes`, `externalSource`, `extractInternal`, `http`, `hypothesesInternal`, `hypothesisLinks`, `hypothesisPayload`, `hypothesisTournament`, `hypothesisTournamentNode`, `llm`, `llmNode`, `maintenance`, `mediaJobEffects`, `mediaJobRecovery`, `mediaJobs`, `mediaSweeper`, `mediaToolsInternal`, `narration`, `narrationPrompt`, `notionPage`, `passageSearch`, `pdfCaptureNode`, `phase2`, `publicQueryAllowlist`, `recipesInternal`, `readerQuery`, `recoveryWorkflows`, `scoutCensus`, `sourceDisposition`, `sourceReads`, `sourceTextStore`, `sourceUtils`, `telegramWebhook`, `tracing`, `transcriptCapture`, `validators`, `weeklyBriefWindow`, `weeklyBriefsInternal`, `weeklyNotion`.
 
 Added since 2026-12-08, none exporting a Convex function:
 
@@ -124,6 +125,11 @@ Added since 2026-12-08, none exporting a Convex function:
 | `conceptProjection` | Concept rows without embedding fields ([#321](https://github.com/Resonant-Projects/frequency-music/pull/321)) | R11 graph reads; S03 and R13 use the separate `convex/shared/conceptProjection.ts` |
 | `externalSource` | External intake upsert ([#340](https://github.com/Resonant-Projects/frequency-music/pull/340)) | R01, R02, R04–R06 |
 | `sourceTextStore` | Stored text, hash and reindex decision ([#340](https://github.com/Resonant-Projects/frequency-music/pull/340)) | R01–R07, R14 |
+| `sourceDisposition` | Status, block and settlement of a Source ([#403](https://github.com/Resonant-Projects/frequency-music/pull/403), [#407](https://github.com/Resonant-Projects/frequency-music/pull/407)) | R01–R09 |
+| `claimRows` | Claim rows after a correction ([#389](https://github.com/Resonant-Projects/frequency-music/pull/389)) | R10 |
+| `weeklyBriefWindow`, `weeklyNotion`, `notionPage` | Turn window ([#388](https://github.com/Resonant-Projects/frequency-music/pull/388)); Notion blocks and requests ([#402](https://github.com/Resonant-Projects/frequency-music/pull/402), [#412](https://github.com/Resonant-Projects/frequency-music/pull/412)) | S08 |
+| `docketNarration`, `decisionSignerDisplay` | Narration lookup ([#404](https://github.com/Resonant-Projects/frequency-music/pull/404)); signer card text ([#397](https://github.com/Resonant-Projects/frequency-music/pull/397)) | O04 |
+| `mediaJobRecovery` | Whether a media job may be requeued ([#398](https://github.com/Resonant-Projects/frequency-music/pull/398)) | O02 |
 
 ## HTTP ingress and external consumers
 
@@ -150,7 +156,7 @@ The manifest/registry tests in V check tool coverage, argument/schema agreement,
 | --- | --- |
 | `failure-investigation` | O02; run/events on O01, draft outputs through S03 where applicable. |
 | `research-pipeline` | S03/O07; run/events on O01, draft outputs through S03 where applicable. |
-| `weekly-brief` | S08; saves the Weekend Pick of the Friday Turn; run/events on O01. |
+| `weekly-brief` | S12; saves the Weekend Pick of the Friday Turn; run/events on O01. |
 | `correspondence-miner` | R13; run/events on O01, draft outputs through S03 where applicable. |
 | `evidence-hunter` | R13; run/events on O01, draft outputs through S03 where applicable. |
 | `hypothesis-drafter` | S02; run/events on O01, draft outputs through S03 where applicable. |

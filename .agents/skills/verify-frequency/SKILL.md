@@ -27,7 +27,9 @@ That receipt is local proof at `c323b26c`, not deployment evidence. The
 adds pool CI runs, approved read-only production reads (scout census, trace
 URLs) and the local non-writer refusal probe. The
 [2026-12-22 receipt](../../../docs/feature-map/verification-20261222.md) reruns
-these commands after the Solid 2 and Bun changes.
+these commands after the Solid 2 and Bun changes. The
+[2026-12-29 receipt](../../../docs/feature-map/verification-20261229.md) is the
+latest: it covers the Weekend Pick and Vite+ 1.12.
 
 Use local files, in-process `convex-test` databases, injected fake tools,
 the isolated browser configs, or the owned local Convex workflow below. `APP_ENV=test` selects the
@@ -71,9 +73,16 @@ needed by the web typecheck; complete it before running checks or browsers:
 ```bash
 (cd web && VITE_AUTH_BYPASS=1 VITE_E2E_MODE=0 \
   VITE_CONVEX_URL=http://127.0.0.1:9 \
-  vp run build -- --mode verification)
+  vp run build --mode verification)
 APP_ENV=test vp run verify
 ```
+
+Put no `--` before the build arguments. Vite+ 1.12 passes it on, and `vp build`
+then ignores every option after it, still with exit 0.
+
+Run `verify` before the guarded journeys. Biome follows the `.agents` symlink
+into their ignored evidence folder, so `format:check` fails on the JSON files
+there. Move your own run folders out of the checkout before a later `verify`.
 
 `verify` covers formatting, linting, all four typechecks, root tests, the
 backend harness, web unit tests, agent tests and media tests. Its pass does not
@@ -88,6 +97,13 @@ supervisor. Its receipt records the allocated loopback port and process group:
 ```bash
 python3 .agents/skills/verify-frequency/scripts/control.py launch <run-id>
 ```
+
+Since Vite+ 1.12 this launch does not work as written. The helper starts
+`vp run dev -- --host … --port …`, `vp dev` ignores the options after `--` and
+serves port 4173, and Doctor waits for the allocated port. Until the helper drops
+that `--`, put a temporary `vp` wrapper outside the checkout first in `PATH` for
+the launch. It must only remove that one argument and then `exec` the real `vp`.
+State its use in the receipt.
 
 In separate terminal calls, require Doctor, drive the selected journeys, then
 clean up after success or failure:
@@ -122,10 +138,15 @@ Since #255, `requireAuth` on mutations/actions permits the service bypass identi
 and `system` subject without a `users` row. Other identities require an existing
 row with role `admin` or `collaborator`; sign-in alone returns `FORBIDDEN`.
 Queries using that helper require sign-in or the service identity. Source, inbox
-and listening reads use `readerQuery`; handlers using `ctx.readLimit` cap
-signed-in list reads at 200. `listening.listByComposition` instead uses `collect()`
-without that cap. Remaining ungated public queries have a tested allowlist. `users.viewer` reports
-the current user; `roleBySubject` and `setRole` are internal. Inspect the local
+and listening reads use `readerQuery`, and so do hypothesis detail, composition
+detail and lineage, and Weekly Turn reads
+([#384](https://github.com/Resonant-Projects/frequency-music/pull/384)).
+Handlers using `ctx.readLimit` cap signed-in list reads at 200.
+`listening.listByComposition` instead uses `collect()` without that cap.
+Remaining ungated public queries have a tested allowlist. A `VITE_AUTH_BYPASS`
+build has no signed-in user, so it cannot load the reader-gated pages.
+`users.viewer` reports the current user; `roleBySubject` and `setRole` are
+internal. Inspect the local
 seed before each run: `seed.ts.txt` already creates an admin and maps its
 `clerkUserId` to the synthetic identity subject. Both lifecycle variants passed
 all four journeys on 2026-11-10 without changing this seed. No hosted role grant
@@ -134,8 +155,8 @@ no-row/follower rejection cases. For the browser view of those refusals, add
 `--role follower` or `--role none` to `run`/`exercise`
 ([#270](https://github.com/Resonant-Projects/frequency-music/pull/270)): it runs
 `web/tests/local/forbidden.spec.ts` instead of the journeys and writes
-`forbidden-<role>.json` plus viewport screenshots. On 2026-11-26 both roles
-passed 5/5.
+`forbidden-<role>.json` plus viewport screenshots. On 2026-11-26 and 2026-12-29 both
+roles passed 5/5.
 
 After the build/dependency prerequisites above, run from root with a fresh id:
 
