@@ -71,6 +71,8 @@ export default defineConfig({
       "typescript/no-empty-object-type": "error",
       "typescript/no-import-type-side-effects": "error",
       "typescript/no-misused-promises": "error",
+      // `x! ?? y` claims x is never null and then handles null.
+      "typescript/no-non-null-asserted-nullish-coalescing": "error",
       "typescript/prefer-promise-reject-errors": "error",
       // Inside try/catch/finally an un-awaited promise escapes the handler.
       "typescript/return-await": ["error", "error-handling-correctness-only"],
@@ -81,6 +83,10 @@ export default defineConfig({
       "promise/no-return-in-finally": "error",
       "promise/no-return-wrap": "error",
       "promise/param-names": "error",
+      // Array(n).fill([]) puts the same array in every slot.
+      "unicorn/no-array-fill-with-reference-type": "error",
+      // `x instanceof Array` is false for values from another realm.
+      "unicorn/no-instanceof-builtins": "error",
       "unicorn/prefer-node-protocol": "error",
       // Require every eslint-disable / oxlint-disable directive to name a specific rule.
       "unicorn/no-abusive-eslint-disable": "error",
@@ -95,6 +101,8 @@ export default defineConfig({
       "vitest/no-import-node-test": "error",
       // Every package is `"type": "module"`; keep first-party code ES modules only.
       "import/no-commonjs": "error",
+      // A patched built-in prototype changes every module in the process.
+      "no-extend-native": "error",
       // An executor's return value is discarded, so returning one hides a mistake.
       "no-promise-executor-return": "error",
       // An empty block swallows failures; handle the error or say why it is safe.
