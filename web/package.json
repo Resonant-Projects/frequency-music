@@ -23,7 +23,7 @@
     "@park-ui/panda-preset": "^0.43.1",
     "@resonant-projects/clerk-solidjs": "5.0.0",
     "@resonant-projects/convex-solidjs": "2.0.0",
-    "@solidjs/web": "2.0.5",
+    "@solidjs/web": "2.0.6",
     "@tanstack/markdown": "1.2.2",
     "@tanstack/solid-router": "2.0.0-rc.12",
     "convex": "^1.48.0",
