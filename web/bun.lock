@@ -43,7 +43,7 @@
     "@zag-js/core@0.62.1": {
       ".": "0.82.2",
     },
-    "hono": "4.13.28",
+    "hono": "5.0.5",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "ws": "^8.23.0",
   },
