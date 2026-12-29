@@ -35,6 +35,19 @@
       "separateMajorMinor": false
     },
     {
+      "description": "Update Solid 2 core packages together so @solidjs/web never jumps ahead of its solid-js peer range.",
+      "matchPackageNames": ["solid-js", "@solidjs/web"],
+      "groupName": "Solid 2"
+    },
+    {
+      "description": "Update Clerk runtime packages together to keep @clerk/shared deduplicated in web/bun.lock.",
+      "matchPackageNames": [
+        "@clerk/clerk-js",
+        "@resonant-projects/clerk-solidjs"
+      ],
+      "groupName": "Clerk"
+    },
+    {
       "description": "Preserve digest-pinned Docker base images.",
       "matchManagers": ["dockerfile"],
       "pinDigests": true
@@ -76,6 +89,18 @@
       "allowedVersions": ">=1.12.7 <1.12.9"
     },
     {
+      "description": "Keep Anthropic integration on its Core ^1.2.14 peer while the LangSmith ^0.9 need of CLI 1.5.1 holds Core below 1.2.18; 1.5.13 requires Core ^1.2.20 and 1.6+ requires ^1.3.0+.",
+      "matchFileNames": ["agent/package.json"],
+      "matchPackageNames": ["@langchain/anthropic"],
+      "allowedVersions": ">=1.5.12 <1.5.13"
+    },
+    {
+      "description": "Keep LangGraph on its Core ^1.1.48 and SDK ~1.12.8 peers while the LangSmith ^0.9 need of CLI 1.5.1 holds Core below 1.2.18; 1.6.0 requires SDK ~1.12.9 (Core ^1.2.18) and 1.6.1+ requires Core ^1.3.4.",
+      "matchFileNames": ["agent/package.json"],
+      "matchPackageNames": ["@langchain/langgraph"],
+      "allowedVersions": ">=1.5.2 <1.6.0"
+    },
+    {
       "description": "Group Biome packages on the weekly Monday morning schedule.",
       "matchPackageNames": ["@biomejs/**"],
       "groupName": "Biome",
@@ -91,6 +116,11 @@
       ],
       "groupName": "playwright",
       "allowedVersions": "<1.67.0"
+    },
+    {
+      "description": "Hold Hono below v5 until @langchain/langgraph-api, @hono/node-ws, and @modelcontextprotocol/sdk support Hono v5 (^4 ranges/peers today). Hono v4 receives security fixes through April 2027.",
+      "matchPackageNames": ["hono"],
+      "allowedVersions": "<5.0.0"
     }
   ]
 }
