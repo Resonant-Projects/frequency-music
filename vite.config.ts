@@ -62,7 +62,7 @@ export default defineConfig({
       // Vitest accepts a failure message as expect's second argument.
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
       "vitest/no-identical-title": "error",
-      // Not adopted yet: existing suites break these widely (issue #276).
+      // Not adopted: see .out-of-scope/stricter-vitest-rules.md.
       "vitest/no-conditional-expect": "off",
       "vitest/require-mock-type-parameters": "off",
       "vitest/require-to-throw-message": "off",
@@ -71,8 +71,12 @@ export default defineConfig({
       "typescript/no-empty-object-type": "error",
       "typescript/no-import-type-side-effects": "error",
       "typescript/no-misused-promises": "error",
+      // `a! == b` reads like `a !== b`.
+      "typescript/no-confusing-non-null-assertion": "error",
       // `x! ?? y` claims x is never null and then handles null.
       "typescript/no-non-null-asserted-nullish-coalescing": "error",
+      // A type parameter used once, as in `get<T>(): T`, is a cast in disguise.
+      "typescript/no-unnecessary-type-parameters": "error",
       "typescript/prefer-promise-reject-errors": "error",
       // Inside try/catch/finally an un-awaited promise escapes the handler.
       "typescript/return-await": ["error", "error-handling-correctness-only"],
@@ -80,6 +84,8 @@ export default defineConfig({
       "typescript/use-unknown-in-catch-callback-variable": "error",
       "import/no-cycle": "error",
       "import/no-duplicates": "error",
+      // A then() callback with no return passes undefined down the chain.
+      "promise/always-return": "error",
       "promise/no-return-in-finally": "error",
       "promise/no-return-wrap": "error",
       "promise/param-names": "error",
@@ -114,6 +120,8 @@ export default defineConfig({
       ],
       // One name per matcher; aliases such as toBeCalled are deprecated in Vitest.
       "vitest/no-alias-methods": "error",
+      // Assigning vi.fn() over a method has no restore; vi.spyOn() does.
+      "vitest/prefer-spy-on": "error",
       // `a -= a - b` is almost always a botched rewrite of `a = a - b`.
       "oxc/misrefactored-assign-op": "error",
       // A hand-typed 3.14159 is less precise than Math.PI.
