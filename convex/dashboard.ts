@@ -207,6 +207,10 @@ export const recordBatchExtractionOutcome = internalMutation({
         await ctx.db.insert("stats", { key, value, updatedAt: now });
       }
     }
+    if (args.attempted > 0 && process.env.SOURCE_READING_PUSH_URL)
+      await ctx.scheduler.runAfter(0, internal.readingAlert.report, {
+        failed: args.allFailed ? args.failed : 0,
+      });
     return null;
   },
 });
