@@ -71,6 +71,10 @@ export const HypothesisDrafterAnnotation = Annotation.Root({
     default: () => false,
   }),
   discardReason: Annotation<string | undefined>,
+  modelFailed: Annotation<boolean>({
+    value: (_left, right) => right,
+    default: () => false,
+  }),
   draftWritten: Annotation<boolean>({
     value: (_left, right) => right,
     default: () => false,

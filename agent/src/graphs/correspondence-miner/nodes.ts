@@ -11,6 +11,7 @@ import type {
 import {
   appendRemoteAuditEvent,
   finalizeRunCompleted,
+  finalizeRunFailed,
   type AgentAuditEvent,
   type ToolCaller,
 } from "../shared/audit.js";
@@ -99,6 +100,7 @@ function stalePairVerdict(candidate: CorrespondenceCandidate): MinerDecision {
         "Discard: correspondence appeared after candidate generation.",
     },
     supportingClaimIds: [],
+    alreadyExists: true,
   };
 }
 
@@ -295,21 +297,28 @@ export function createSummarizeNode(callTool: ToolCaller = callConvex) {
   return async (
     state: CorrespondenceMinerState,
   ): Promise<CorrespondenceMinerUpdate> => {
-    const allJudgesFailed =
-      state.decisions.length > 0 &&
-      state.judgeErrorCount === state.decisions.length;
+    const judged = state.decisions.filter((d) => !d.alreadyExists).length;
+    const allJudgesFailed = judged > 0 && state.judgeErrorCount === judged;
     const summary =
       state.candidates.length === 0
         ? "correspondence-miner completed: no candidates"
         : allJudgesFailed
-          ? `correspondence-miner completed: zero judgments; ${state.judgeErrorCount} judge errors discarded`
+          ? `correspondence-miner failed: zero judgments; ${state.judgeErrorCount} judge errors discarded`
           : `correspondence-miner completed: ${state.acceptedCount} accepted, ${state.discardedCount} discarded, ${state.evidenceAddedCount} evidence citations added`;
-    const auditEvents = await finalizeRunCompleted(
-      callTool,
-      state.agentRunId,
-      summary,
-      state.traceUrl,
-    );
+    const auditEvents = allJudgesFailed
+      ? await finalizeRunFailed(
+          callTool,
+          state.agentRunId,
+          summary,
+          state.decisions.find((d) => d.discardReason)?.discardReason?.message,
+          state.traceUrl,
+        )
+      : await finalizeRunCompleted(
+          callTool,
+          state.agentRunId,
+          summary,
+          state.traceUrl,
+        );
     return { summary, auditEvents };
   };
 }

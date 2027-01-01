@@ -17,6 +17,8 @@ export type MinerDecision = {
   verdict: MinerVerdict;
   supportingClaimIds: string[];
   discardReason?: { reason: "judge_error"; message: string };
+  // Set when the pair was skipped without a model call.
+  alreadyExists?: true;
 };
 
 function replaceArray<T>(_left: T[], right: T[]): T[] {

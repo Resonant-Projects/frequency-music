@@ -27,6 +27,7 @@ import { resolveCurrentTraceUrl } from "../../tracing/currentTrace.js";
 import {
   appendRemoteAuditEvent,
   finalizeRunCompleted,
+  finalizeRunFailed,
   type AgentAuditEvent,
   type ToolCaller,
 } from "../shared/audit.js";
@@ -627,25 +628,35 @@ export function createSummarizeNode(callTool: ToolCaller = callConvex) {
     const rationales = [...state.sourceWrites, ...state.feedWrites]
       .map((write) => `${write.title}: ${write.rationale}`)
       .join(" | ");
-    // Like the other graphs, a model outage completes with a summary that
-    // names it, rather than an apparently empty success.
     const plannerFailed = (state.plannerErrorCount ?? 0) > 0;
     const judged = state.judgments?.length ?? 0;
     const allJudgesFailed = judged > 0 && state.judgeErrorCount === judged;
+    const noModelCallWorked =
+      gapCount > 0 && (allJudgesFailed || (plannerFailed && judged === 0));
     const summary =
       gapCount === 0
         ? "source-scout completed: no research gaps"
         : plannerFailed && !state.plannedQueries?.length
-          ? `source-scout completed: query planning failed for ${gapCount} research gaps; no searches run (planner error)`
-          : allJudgesFailed
-            ? `source-scout completed: zero judgments; ${state.judgeErrorCount} judge errors discarded`
-            : `source-scout completed: ${sourcesCreated} sources ingested, ${sourcesEnriched ? `${sourcesEnriched} URL-only sources captured, ` : ""}${feedsCreated} feeds proposed, ${duplicates} duplicates skipped, ${state.judgeErrorCount} judge errors, ${state.captureFailureCount ?? 0} failed captures${plannerFailed ? "; used foundational queries after planner error" : ""}${rationales ? `. Rationale: ${rationales}` : ""}`;
-    const auditEvents = await finalizeRunCompleted(
-      callTool,
-      state.agentRunId,
-      summary,
-      state.traceUrl,
-    );
+          ? `source-scout failed: query planning failed for ${gapCount} research gaps; no searches run (planner error)`
+          : plannerFailed && judged === 0
+            ? `source-scout failed: query planning failed for ${gapCount} research gaps; the fallback searches found nothing to judge (planner error)`
+            : allJudgesFailed
+              ? `source-scout failed: zero judgments; ${state.judgeErrorCount} judge errors discarded`
+              : `source-scout completed: ${sourcesCreated} sources ingested, ${sourcesEnriched ? `${sourcesEnriched} URL-only sources captured, ` : ""}${feedsCreated} feeds proposed, ${duplicates} duplicates skipped, ${state.judgeErrorCount} judge errors, ${state.captureFailureCount ?? 0} failed captures${plannerFailed ? "; used foundational queries after planner error" : ""}${rationales ? `. Rationale: ${rationales}` : ""}`;
+    const auditEvents = noModelCallWorked
+      ? await finalizeRunFailed(
+          callTool,
+          state.agentRunId,
+          summary,
+          state.judgments?.find((j) => j.discardReason)?.discardReason?.message,
+          state.traceUrl,
+        )
+      : await finalizeRunCompleted(
+          callTool,
+          state.agentRunId,
+          summary,
+          state.traceUrl,
+        );
     return { summary, auditEvents };
   };
 }
