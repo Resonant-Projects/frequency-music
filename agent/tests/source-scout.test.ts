@@ -494,7 +494,7 @@ describe("source scout canonical write nodes", () => {
       judgeErrorCount: 0,
     } as unknown as SourceScoutState);
     expect(planner.summary).toBe(
-      "source-scout completed: query planning failed for 1 research gaps; no searches run (planner error)",
+      "source-scout failed: query planning failed for 1 research gaps; no searches run (planner error)",
     );
     const judges = await createSummarizeNode(callTool)({
       ...base,
@@ -503,7 +503,7 @@ describe("source scout canonical write nodes", () => {
       judgeErrorCount: 2,
     } as unknown as SourceScoutState);
     expect(judges.summary).toBe(
-      "source-scout completed: zero judgments; 2 judge errors discarded",
+      "source-scout failed: zero judgments; 2 judge errors discarded",
     );
     const partial = await createSummarizeNode(callTool)({
       ...base,

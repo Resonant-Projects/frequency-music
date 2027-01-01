@@ -12,6 +12,7 @@ import { resolveCurrentTraceUrl } from "../../tracing/currentTrace.js";
 import {
   appendRemoteAuditEvent,
   finalizeRunCompleted,
+  finalizeRunFailed,
   type AgentAuditEvent,
   type ToolCaller,
 } from "../shared/audit.js";
@@ -265,14 +266,22 @@ export function createSummarizeNode(callTool: ToolCaller = callConvex) {
       state.targets.length === 0
         ? "evidence-hunter completed: no conjectured targets"
         : allJudgesFailed
-          ? `evidence-hunter completed: zero judgments; ${state.judgeErrorCount} judge errors discarded across ${state.targets.length} targets`
+          ? `evidence-hunter failed: zero judgments; ${state.judgeErrorCount} judge errors discarded across ${state.targets.length} targets`
           : `evidence-hunter completed: ${state.evidenceAddedCount} evidence citations added across ${state.targets.length} targets; ${state.irrelevantCount} claims irrelevant, ${state.discardedCount} discarded${targetSummary ? ` (${targetSummary})` : ""}`;
-    const auditEvents = await finalizeRunCompleted(
-      callTool,
-      state.agentRunId,
-      summary,
-      state.traceUrl,
-    );
+    const auditEvents = allJudgesFailed
+      ? await finalizeRunFailed(
+          callTool,
+          state.agentRunId,
+          summary,
+          state.judgments.find((d) => d.discardReason)?.discardReason?.message,
+          state.traceUrl,
+        )
+      : await finalizeRunCompleted(
+          callTool,
+          state.agentRunId,
+          summary,
+          state.traceUrl,
+        );
     return { summary, auditEvents };
   };
 }

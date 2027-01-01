@@ -18,6 +18,7 @@ import { resolveCurrentTraceUrl } from "../../tracing/currentTrace.js";
 import {
   appendRemoteAuditEvent,
   finalizeRunCompleted,
+  finalizeRunFailed,
   type ToolCaller,
 } from "../shared/audit.js";
 import {
@@ -328,6 +329,7 @@ export function createDraftNode(
       return {
         discarded: true,
         discardReason: generated.judgeError.message,
+        modelFailed: true,
         auditEvents: generated.auditEvents,
       };
     }
@@ -448,6 +450,7 @@ export function createSelfCheckNode(
       selfCheck: verdict,
       discarded: true,
       discardReason: verdict.feedback,
+      modelFailed: checked.judgeError !== undefined,
       auditEvents,
     };
   };
@@ -575,27 +578,40 @@ export function createSummarizeNode(callTool: ToolCaller = callConvex) {
   return async (
     state: HypothesisDrafterState,
   ): Promise<HypothesisDrafterUpdate> => {
+    // After a failed revision call, self-check can still pass the first draft:
+    // modelFailed then stays true on a run that was not discarded.
+    const stoppedByModel = state.modelFailed && state.discarded;
     const summary = state.capReached
       ? `hypothesis-drafter completed: drafting blocked: ${state.pendingCount} pending drafts await review`
       : !state.target
         ? "hypothesis-drafter completed: no draftable correspondences"
-        : state.discarded
-          ? `hypothesis-drafter completed: discarded after self-check: ${state.discardReason ?? "quality gate failed"}`
-          : state.draftWritten
-            ? `hypothesis-drafter completed: draft ${state.draftId} awaits human review`
-            : "hypothesis-drafter completed: no draft written";
+        : stoppedByModel
+          ? `hypothesis-drafter failed: model error: ${state.discardReason ?? "no message"}`
+          : state.discarded
+            ? `hypothesis-drafter completed: discarded after self-check: ${state.discardReason ?? "quality gate failed"}`
+            : state.draftWritten
+              ? `hypothesis-drafter completed: draft ${state.draftId} awaits human review`
+              : "hypothesis-drafter completed: no draft written";
     // A written draft whose needs_review mark succeeded is terminal via that
     // mark; every other path (including a failed mark) must finalize or the
     // run wedges non-terminal.
     const auditEvents =
       state.draftWritten && state.needsReviewMarked
         ? []
-        : await finalizeRunCompleted(
-            callTool,
-            state.agentRunId,
-            summary,
-            state.traceUrl,
-          );
+        : stoppedByModel
+          ? await finalizeRunFailed(
+              callTool,
+              state.agentRunId,
+              summary,
+              state.discardReason,
+              state.traceUrl,
+            )
+          : await finalizeRunCompleted(
+              callTool,
+              state.agentRunId,
+              summary,
+              state.traceUrl,
+            );
     return { summary, auditEvents };
   };
 }

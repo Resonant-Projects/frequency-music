@@ -95,3 +95,33 @@ export async function finalizeRunCompleted(
     );
   }
 }
+
+export async function finalizeRunFailed(
+  callTool: ToolCaller,
+  agentRunId: string | undefined,
+  summary: string,
+  modelError?: string,
+  traceUrl?: string,
+): Promise<AgentAuditEvent<"error">[]> {
+  if (!agentRunId) return [];
+  try {
+    await callTool("markAgentRunFailed", {
+      runId: agentRunId,
+      summary,
+      error: {
+        reason: "model_error",
+        ...(modelError ? { message: modelError } : {}),
+      },
+      ...(traceUrl ? { traceUrl } : {}),
+    });
+    return [];
+  } catch (error) {
+    return await appendRemoteAuditEvent(
+      callTool,
+      agentRunId,
+      "error",
+      "Failed to mark run failed",
+      { message: redactError(error) },
+    );
+  }
+}
