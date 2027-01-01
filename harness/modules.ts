@@ -68,6 +68,7 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "./narrationPrompt.ts": () => import("../convex/narrationPrompt"),
   "./phase2.ts": () => import("../convex/phase2"),
   "./podcast.ts": () => import("../convex/podcast"),
+  "./readingAlert.ts": () => import("../convex/readingAlert"),
   "./recipes.ts": () => import("../convex/recipes"),
   "./recipesInternal.ts": () => import("../convex/recipesInternal"),
   "./renders.ts": () => import("../convex/renders"),

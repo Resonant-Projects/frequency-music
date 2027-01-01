@@ -76,6 +76,7 @@ import type * as pdfCapture from "../pdfCapture.js";
 import type * as pdfCaptureNode from "../pdfCaptureNode.js";
 import type * as phase2 from "../phase2.js";
 import type * as podcast from "../podcast.js";
+import type * as readingAlert from "../readingAlert.js";
 import type * as recipes from "../recipes.js";
 import type * as recipesInternal from "../recipesInternal.js";
 import type * as renders from "../renders.js";
@@ -198,6 +199,7 @@ declare const fullApi: ApiFromModules<{
   pdfCaptureNode: typeof pdfCaptureNode;
   phase2: typeof phase2;
   podcast: typeof podcast;
+  readingAlert: typeof readingAlert;
   recipes: typeof recipes;
   recipesInternal: typeof recipesInternal;
   renders: typeof renders;

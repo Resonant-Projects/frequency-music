@@ -11,7 +11,7 @@ and 5, a DONE row with a commit passed all gates and the independent review.
 - **Wave 4 (2026-12-12)** at `0f37b7ac`, plans 025 through 036. 031 and 032 were rewritten on 2026-12-26 in a simpler form. All DONE.
 - **Wave 5 (2026-12-25)**, plans 037 through 052, audited at `94b30731`. It also rewrote 028, 029 and 030 and refreshed 035. All DONE. 053 covers what the pull request reviews found afterwards.
 - **Wave 6 (2026-12-26)** at `eea1feb7`, plans 054 through 057: the Weekend Pick and its cleanup.
-- **Wave 7 (2027-01-01)** at `c4952c38`, plan 058: a run fails when all its model judgments failed.
+- **Wave 7 (2027-01-01)** at `c4952c38`, plans 058 and 059: a run fails when all its model judgments failed, and an alert when no source can be read.
 
 Waves 1 to 4 are archived:
 [status ledger for 1 and 2](./archive/ledger-waves-1-2.md),
@@ -35,11 +35,12 @@ Use `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED` or `REJECTED`. Include a reason for
 
 ## Wave 7 (2027-01-01) at `c4952c38`
 
-Keith approved the [plan](https://44o9mnsw3vok.postplan.dev/v/1) on 2027-01-01.
+Keith approved the [plan](https://44o9mnsw3vok.postplan.dev/v/1) on 2027-01-01, and chose an alert only when source reading fails in place of an hourly check.
 
 | Plan | Title | Priority | Effort | Risk | Depends on | Status |
 |------|-------|----------|--------|------|------------|--------|
-| [058](./058-fail-runs-on-model-outage.md) | Mark an agent run as failed when all its model judgments failed | P1 | S | LOW | none | DONE 2027-01-01; needs a new worker image |
+| [058](./058-fail-runs-on-model-outage.md) | Mark an agent run as failed when all its model judgments failed | P1 | S | LOW | none | DONE 2027-01-01 in `06c9bcd5`, [#459](https://github.com/Resonant-Projects/frequency-music/pull/459), merged; needs a new worker image |
+| [059](./059-alert-when-source-reading-fails.md) | Send an alert when a batch of sources cannot be read | P1 | S | LOW | none | Code DONE 2027-01-01. It does nothing until the operator steps in the plan are done |
 
 ## Wave 6 (2026-12-26): the Weekend Pick
 
