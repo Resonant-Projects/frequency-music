@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { resolveConvexSiteUrl } from "../worker/config.js";
 
-// Keep the existing timeout policy; claims and arbitrary research writes have
-// no new retry or deadline policy in this migration.
+// Without a caller's signal, only these tools get a deadline. Claims and
+// arbitrary research writes have none.
 const BOUNDED_TOOLS = new Set([
   "appendAgentRunEvent",
   "reportCaptureFailure",

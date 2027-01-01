@@ -1,6 +1,6 @@
 // TTS voices are not LLMs: they live here, not in convex/llm.ts MODELS.
 // verifiedOn is the date the model/voice ids were checked against the
-// provider's live API; the wave 1 plan's first task re-verifies them.
+// provider's live API.
 export type VoiceProvider =
   "google" | "inworld" | "elevenlabs" | "breeze" | "cartesia";
 

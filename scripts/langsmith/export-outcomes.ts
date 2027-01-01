@@ -9,13 +9,13 @@
  * dataset "studio-outcomes", and prints an outcome-rate table grouped by the
  * extraction promptVersion.
  *
- * Live Convex + LangSmith calls are gated behind env: CONVEX_SELF_HOSTED_URL
- * (or its alias CONVEX_URL) must be set.
+ * Varlock supplies the Convex target (production by default) and the keys.
+ * Every run reads Convex, including --dry-run.
  * If no LangSmith API key is present (or --dry-run is passed) the dataset push
  * is skipped and the table is still printed.
  *
  * Usage:
- *   CONVEX_SELF_HOSTED_URL=... LANGSMITH_API_KEY=... vpx tsx scripts/langsmith/export-outcomes.ts [--limit N] [--dry-run]
+ *   vpx tsx scripts/langsmith/export-outcomes.ts [--limit N] [--dry-run]
  */
 import "varlock/auto-load";
 import { Client } from "langsmith";

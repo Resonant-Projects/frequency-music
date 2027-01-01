@@ -154,8 +154,8 @@ export async function enrichHypothesis(
 
 /**
  * Weekly briefs from the e2e era reference thesis rows that have since been
- * deleted. Rather than dropping them, emit one row per `activeThesisId` — the
- * stored row when it still exists, otherwise a placeholder titled from the
+ * deleted. Rather than dropping them, emit one row per id in `activeThesisIds`:
+ * the stored row when it still exists, otherwise a placeholder titled from the
  * `e2e-*` names the brief body still quotes.
  *
  * Resolved per id rather than "all or nothing": a partially-deleted thesis set

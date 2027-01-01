@@ -53,7 +53,6 @@ export const MODELS = {
   grok: "x-ai/grok-4.5",
 } as const;
 
-// One visible table instead of four magic numbers buried in generator bodies.
 // These are maxOutputTokens CAPS (not spend). Reasoning tokens count against
 // them, and recipes are the longest payload: recipe JSON (from GPT-5.6 Terra,
 // then the recipe model) was cut off at both 3000 and 6000 on 2026-07-10.

@@ -5,8 +5,11 @@
  * are strong training/eval signal, but still get a curation pass before joining
  * the canonical data/eval/*-golden.jsonl datasets (plan 05, task 1).
  *
+ * Varlock supplies the Convex target (production by default) and the bypass
+ * secret; never put the secret on the command line.
+ *
  * Usage:
- *   CONVEX_SELF_HOSTED_URL=... AUTH_BYPASS_SECRET=... vpx tsx scripts/langsmith/export-edit-captures.ts
+ *   vpx tsx scripts/langsmith/export-edit-captures.ts
  */
 import "varlock/auto-load";
 import { appendFile, mkdir } from "node:fs/promises";
