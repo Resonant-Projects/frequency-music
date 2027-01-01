@@ -42,7 +42,7 @@
     "postcss": "8.5.35",
     "typescript": "5.9.3",
     "@types/node": "26.6.12",
-    "@effect/tsgo": "0.80.0"
+    "@effect/tsgo": "0.81.1"
   },
   "overrides": {
     "esbuild": "0.28.2",

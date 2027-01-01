@@ -24,7 +24,7 @@
     "@types/node": "^26.6.5",
     "typescript": "^7.0.2",
     "vite-plus": "1.12.0",
-    "@effect/tsgo": "0.80.0"
+    "@effect/tsgo": "0.81.1"
   },
   "overrides": {
     "ws": "^8.23.4"
