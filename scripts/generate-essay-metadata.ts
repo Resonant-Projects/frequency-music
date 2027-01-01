@@ -1,6 +1,6 @@
 #!/usr/bin/env -S vpx tsx
 /**
- * Phase 1: Generate AI excerpts, tags, and categories for essays.
+ * Generate AI excerpts, tags, and categories for essays.
  *
  * Runs incrementally — only processes essays not already in metadata.json
  * or whose content hash has changed.

@@ -1,6 +1,7 @@
 #!/usr/bin/env -S vpx tsx
 /**
- * Phase 2: Export essays as frontmattered markdown + manifest for the Astro blog.
+ * Export essays as frontmattered markdown + manifest for the Astro blog.
+ * Run scripts/generate-essay-metadata.ts first.
  *
  * Reads docs/essays/*.md + docs/essays/metadata.json, writes to exports/blog/.
  * Pure transform - no AI calls, no network.

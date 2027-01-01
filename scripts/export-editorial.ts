@@ -2,9 +2,8 @@
 /**
  * Export published editorial artifacts as markdown + manifest for the Astro site.
  *
- * This script runs locally (or on a GH runner) and writes files to disk,
- * replacing the broken Convex action approach where fs writes went to
- * the remote Convex server instead of the runner workspace.
+ * Runs locally or in the public-editorial-export workflow, not as a Convex
+ * action: an action's file writes would land on the Convex server.
  *
  * Usage:
  *   vpx tsx scripts/export-editorial.ts

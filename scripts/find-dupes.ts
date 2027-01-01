@@ -2,7 +2,7 @@
  * Find duplicate sources by URL or title similarity.
  * Reports dupes that should be merged or archived.
  *
- * Usage: CONVEX_SELF_HOSTED_URL=... vpx tsx scripts/find-dupes.ts [--archive]
+ * Usage: vpx tsx scripts/find-dupes.ts [--archive]
  */
 import "varlock/auto-load";
 import { api } from "../convex/_generated/api";

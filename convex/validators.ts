@@ -283,7 +283,7 @@ export {
 /**
  * Shape of an AI-generated recipe payload as the generator actions return it.
  * Referenced by BOTH recipes.generateFromHypothesis and recipes.generateBatch
- * so their return validators cannot drift apart again (plan 012's root cause).
+ * so their return validators cannot drift apart.
  */
 export const generatedRecipeValidator = v.object({
   title: v.string(),

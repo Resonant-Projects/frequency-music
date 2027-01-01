@@ -4,7 +4,7 @@
  *   - docs/reference/bibliography.md (human-readable, organized by topic)
  *   - data/bibliography.json (machine-readable for web app)
  *
- * Usage: CONVEX_SELF_HOSTED_URL=... vpx tsx scripts/build-bibliography.ts
+ * Usage: vpx tsx scripts/build-bibliography.ts
  */
 import "varlock/auto-load";
 import { api } from "../convex/_generated/api";
