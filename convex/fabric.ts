@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { requireAuth } from "./auth";
 import { fetchWithTimeout } from "./ingest";
+import { extractYouTubeVideoId } from "./shared/sourceIdentity";
 import { effectiveText } from "./sourceTextStore";
 
 // ============================================================================
@@ -105,22 +106,6 @@ async function fetchYouTubeTranscript(
   throw new Error("No transcript data in response");
 }
 
-/**
- * Extract YouTube video ID from URL (handles regular videos, shorts, and embeds)
- */
-function extractVideoId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/v\/([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/, // YouTube Shorts
-  ];
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) return match[1]!;
-  }
-  return null;
-}
-
 // ============================================================================
 // ACTIONS
 // ============================================================================
@@ -142,7 +127,7 @@ export const getYouTubeTranscript = action({
   }),
   handler: async (ctx, args) => {
     await requireAuth(ctx, args);
-    const videoId = extractVideoId(args.url);
+    const videoId = extractYouTubeVideoId(args.url);
     if (!videoId) {
       throw new Error("Invalid YouTube URL");
     }
@@ -213,7 +198,7 @@ export const fetchTranscriptForSource = action({
     }
 
     const videoId =
-      source.youtubeVideoId || extractVideoId(source.canonicalUrl || "");
+      source.youtubeVideoId || extractYouTubeVideoId(source.canonicalUrl || "");
     if (!videoId) {
       throw new Error("Could not extract video ID");
     }

@@ -7,23 +7,11 @@
 import "varlock/auto-load";
 import { spawn } from "node:child_process";
 import { api } from "../convex/_generated/api";
+import { extractYouTubeVideoId } from "../convex/shared/sourceIdentity";
 import { getConvexClient, getDevBypassSecret } from "./lib/convexClient";
 import { captureTranscript } from "./lib/transcriptCapture";
 
 const FABRIC_PATH = `${process.env.HOME}/.local/bin/fabric`;
-
-function extractVideoId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/v\/([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
-  ];
-  for (const pattern of patterns) {
-    const videoId = url.match(pattern)?.[1];
-    if (videoId) return videoId;
-  }
-  return null;
-}
 
 async function fetchTranscript(videoId: string): Promise<string> {
   const url = `https://www.youtube.com/watch?v=${videoId}`;
@@ -91,7 +79,7 @@ async function main() {
   let failed = 0;
   for (const source of youtubeSources) {
     const videoId =
-      source.youtubeVideoId || extractVideoId(source.canonicalUrl || "");
+      source.youtubeVideoId || extractYouTubeVideoId(source.canonicalUrl || "");
     if (!videoId) {
       console.log(`❌ ${source.title}: No video ID`);
       failed++;
