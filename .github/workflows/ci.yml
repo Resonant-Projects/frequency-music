@@ -13,33 +13,176 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_ROOT_ENABLED != 'false' && '["frequency-arc"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # dorny/paths-filter lists pull request files through the GitHub API.
+      pull-requests: read
+    outputs:
+      run_root: ${{ steps.areas.outputs.run_root }}
+      run_web: ${{ steps.areas.outputs.run_web }}
+      run_web_browser: ${{ steps.areas.outputs.run_web_browser }}
+      run_agent: ${{ steps.areas.outputs.run_agent }}
+      run_media: ${{ steps.areas.outputs.run_media }}
+    steps:
+      - name: Classify changed paths
+        id: filter
+        if: github.event_name == 'pull_request' && github.event.pull_request.changed_files < 3000
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            all:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+              - '**/bun.lock'
+              - '*'
+              - '!*.md'
+              - 'convex/shared/**'
+              - '!convex/shared/**/*.test.ts'
+              - '!convex/shared/**/*.md'
+            convex_core:
+              - 'convex/**'
+              - '!convex/**/*.test.ts'
+              - '!convex/shared/**'
+            root_only:
+              - 'convex/**/*.test.ts'
+              - 'scripts/**'
+              - '!scripts/**/*.md'
+              - '.vite-hooks/**'
+              - 'data/balanced-research-portfolio.json'
+              - 'data/example-manifest.json'
+              - 'scales/**'
+              - 'docs/agent-tool-surface.md'
+              - 'docs/evidence/wave2-rollout-20261017/**'
+              - 'media/fixtures/calibration-passage.md'
+            harness:
+              - 'harness/**'
+            essays:
+              - 'docs/essays/**'
+            web_code:
+              - 'web/**'
+              - '!web/**/*.md'
+            web_browser_code:
+              - 'web/**'
+              - '!web/**/*.md'
+              - '!web/**/*.test.{ts,tsx}'
+            agent_code:
+              - 'agent/**'
+              - '!agent/**/*.md'
+            media_code:
+              - 'media/**'
+              - '!media/**/*.md'
+            biome_formatted:
+              - '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css,graphql,gql,html,yaml,yml}'
+              - '!convex/_generated/**'
+              - '!scripts/archive/**'
+              - '!web/vendor/ark-ui-solid-d4c7d42/src/**'
+      - name: Map changed areas to jobs
+        id: areas
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          F_ALL: ${{ steps.filter.outputs.all }}
+          F_CONVEX_CORE: ${{ steps.filter.outputs.convex_core }}
+          F_ROOT_ONLY: ${{ steps.filter.outputs.root_only }}
+          F_HARNESS: ${{ steps.filter.outputs.harness }}
+          F_ESSAYS: ${{ steps.filter.outputs.essays }}
+          F_WEB_CODE: ${{ steps.filter.outputs.web_code }}
+          F_WEB_BROWSER_CODE: ${{ steps.filter.outputs.web_browser_code }}
+          F_AGENT_CODE: ${{ steps.filter.outputs.agent_code }}
+          F_MEDIA_CODE: ${{ steps.filter.outputs.media_code }}
+          F_BIOME_FORMATTED: ${{ steps.filter.outputs.biome_formatted }}
+        run: |
+          run_root=false
+          run_web=false
+          run_web_browser=false
+          run_agent=false
+          run_media=false
+
+          # GitHub's PR files endpoint caps results at 3,000 files; fail closed to full CI.
+          force_all=false
+          if [ "${EVENT_NAME}" != "pull_request" ] || [ "${F_ALL}" = "true" ]; then
+            force_all=true
+          else
+            case "${CHANGED_FILES}" in
+              ''|*[!0-9]*) force_all=true ;;
+              *)
+                if [ "${CHANGED_FILES}" -ge 3000 ]; then
+                  force_all=true
+                fi
+                ;;
+            esac
+          fi
+
+          if [ "${force_all}" = "true" ]; then
+            run_root=true
+            run_web=true
+            run_web_browser=true
+            run_agent=true
+            run_media=true
+          else
+            if [ "${F_CONVEX_CORE}" = "true" ] || [ "${F_ROOT_ONLY}" = "true" ] || \
+              [ "${F_HARNESS}" = "true" ] || [ "${F_WEB_CODE}" = "true" ] || \
+              [ "${F_AGENT_CODE}" = "true" ] || [ "${F_MEDIA_CODE}" = "true" ] || \
+              [ "${F_BIOME_FORMATTED}" = "true" ]; then
+              run_root=true
+            fi
+            if [ "${F_CONVEX_CORE}" = "true" ] || [ "${F_ESSAYS}" = "true" ] || \
+              [ "${F_WEB_CODE}" = "true" ]; then
+              run_web=true
+            fi
+            if [ "${F_CONVEX_CORE}" = "true" ] || [ "${F_ESSAYS}" = "true" ] || \
+              [ "${F_WEB_BROWSER_CODE}" = "true" ]; then
+              run_web_browser=true
+            fi
+            if [ "${F_CONVEX_CORE}" = "true" ] || [ "${F_HARNESS}" = "true" ] || \
+              [ "${F_AGENT_CODE}" = "true" ]; then
+              run_agent=true
+            fi
+            if [ "${F_MEDIA_CODE}" = "true" ]; then
+              run_media=true
+            fi
+          fi
+
+          {
+            echo "run_root=${run_root}"
+            echo "run_web=${run_web}"
+            echo "run_web_browser=${run_web_browser}"
+            echo "run_agent=${run_agent}"
+            echo "run_media=${run_media}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Jobs: root=${run_root} web=${run_web} web-browser=${run_web_browser} agent=${run_agent} media=${run_media}"
+      # Enforce the repo-wide file token limit even when root is skipped (e.g. docs-only PRs).
+      - name: Check out repository for file size check
+        if: steps.areas.outputs.run_root != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Enforce file size limit when root is skipped
+        if: steps.areas.outputs.run_root != 'true'
+        run: node scripts/check-file-tokens.mjs --all
+
   root:
-    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
+    needs: changes
+    if: needs.changes.outputs.run_root == 'true'
+    # Roll back to GARM by setting FREQUENCY_ARC_ROOT_ENABLED=false; forks stay on ubuntu-latest.
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.FREQUENCY_ARC_ROOT_ENABLED != 'false' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') || '["ubuntu-latest"]') }}
     timeout-minutes: 20
+    env:
+      # Keep cache archives portable across GARM and ARC workspace layouts.
+      BUN_INSTALL_CACHE_DIR: ${{ github.workspace }}/.cache/bun
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
-      - name: Use the runner image's Bun when current
-        id: runner-bun
-        if: runner.environment == 'self-hosted'
-        run: |
-          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: steps.runner-bun.outputs.ready != 'true'
-        with:
-          # Cached absolute paths can belong to a different runner home.
-          no-cache: true
-      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+      - uses: ./.github/actions/setup-toolchain
         with:
           node-version: "26"
-          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
-          cache: false
-          run-install: false
       - run: bun install --frozen-lockfile
       # Root suites import media runner/TTS modules, including media-owned Effect.
       - run: vp install --frozen-lockfile
@@ -48,7 +191,6 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: agent
       - run: bun audit
-      - run: bun audit --prod
       - run: vp run lint:check
       - run: vp run format:check
       - run: vp run typecheck:scripts
@@ -60,11 +202,10 @@ jobs:
       - run: python3 scripts/recovery/tests/test-native-pause-controller.py
 
   web:
-    needs: web-browser
-    if: ${{ !cancelled() }}
-    # Enable web first, only after coordinator acceptance of the restricted
-    # frequency-arc registration. Unset/false restores GARM; forks stay on GARM.
-    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_WEB_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
+    needs: changes
+    if: needs.changes.outputs.run_web == 'true'
+    # Unset/false restores GARM; forks stay on ubuntu-latest.
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.FREQUENCY_ARC_WEB_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') || '["ubuntu-latest"]') }}
     timeout-minutes: 20
     defaults:
       run:
@@ -78,34 +219,15 @@ jobs:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
-      # Keep >= 1.4.1. Bun 1.3.13-1.4.0's streaming extractor flakily failed
-      # web's install with "Fail extracting tarball" (oven-sh/bun#34861,
-      # #40063). The probe's 1.5.0 floor and setup-bun's latest both clear it.
-      - name: Use the runner image's Bun when current
-        id: runner-bun
-        if: runner.environment == 'self-hosted'
-        run: |
-          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: steps.runner-bun.outputs.ready != 'true'
-        with:
-          # Cached absolute paths can belong to a different runner home.
-          no-cache: true
-      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+      - uses: ./.github/actions/setup-toolchain
         with:
           node-version: "26"
-          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
-          cache: false
-          run-install: false
       # web tsc typechecks ../convex sources via _generated/api, which import
       # root-only packages — install root deps too or tsc fails on clean checkouts
       - run: bun install --frozen-lockfile
         working-directory: .
       - run: bun install --frozen-lockfile
       - run: bun audit
-      - run: bun audit --prod
       - run: vpx panda codegen && vpx panda cssgen
       - run: vpx tsc --noEmit
       - name: Run web unit tests
@@ -120,11 +242,10 @@ jobs:
           VITE_AUTH_BYPASS: "1"
           VITE_E2E_MODE: "0"
           VITE_CONVEX_URL: http://127.0.0.1:9
-      - name: Require the browser fixtures to pass
-        if: ${{ needs.web-browser.result != 'success' }}
-        run: exit 1
 
   web-browser:
+    needs: changes
+    if: needs.changes.outputs.run_web_browser == 'true'
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     defaults:
@@ -136,35 +257,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Use the runner image's Bun when current
-        id: runner-bun
-        if: runner.environment == 'self-hosted'
-        run: |
-          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: steps.runner-bun.outputs.ready != 'true'
-        with:
-          no-cache: true
-      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+      - uses: ./.github/actions/setup-toolchain
         with:
           node-version: "26"
-          cache: false
-          run-install: false
       - run: bun install --frozen-lockfile --ignore-scripts
         working-directory: .
       - run: bun install --frozen-lockfile
       - run: vpx panda codegen && vpx panda cssgen
+      # GARM bakes Playwright browsers read-only under /opt/ms-playwright with
+      # an exact version marker. Reuse only on an exact match so playwright
+      # install never attempts to write into root-owned /opt/ms-playwright.
+      - name: Use baked Playwright browsers when version matches
+        id: baked-playwright
+        run: |
+          marker=/opt/ms-playwright/.garm-playwright-version
+          version="$(node -p "require('@playwright/test/package.json').version")"
+          if [ -f "$marker" ] && [ "$(cat "$marker")" = "$version" ] && \
+            PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright node -e 'const fs = require("node:fs"); const { chromium } = require("@playwright/test"); process.exit(fs.existsSync(chromium.executablePath()) ? 0 : 1)'; then
+            echo "Using baked Playwright ${version} browsers from /opt/ms-playwright"
+            echo "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright" >> "$GITHUB_ENV"
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No matching baked Playwright browsers for ${version} (marker: $([ -f "$marker" ] && cat "$marker" || echo missing)); installing Chromium"
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install Chromium
+        if: steps.baked-playwright.outputs.hit != 'true'
         run: vpx playwright install --with-deps chromium
+      # Each fixture suite binds its own loopback port (4188/4186/4213/4187/5192)
+      # and uses isolated in-browser state, but suites run sequentially so only
+      # one Vite dev server writes web/node_modules/.vite at a time.
       - name: Run local browser fixtures
         run: |
-          vpx playwright test -c tests/auth/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/auth
-          vpx playwright test -c playwright.ui.config.ts --workers=1 --trace=retain-on-failure --output=test-results/review
+          vpx playwright test -c tests/auth/playwright.config.ts --fully-parallel --workers=2 --trace=retain-on-failure --output=test-results/auth
+          vpx playwright test -c playwright.ui.config.ts --workers=3 --trace=retain-on-failure --output=test-results/review
           vpx playwright test -c tests/markdown/playwright.config.ts --project chromium --workers=1 --trace=retain-on-failure --output=test-results/markdown
           vpx playwright test -c tests/listen/playwright.config.ts --workers=1 --trace=retain-on-failure --output=test-results/listen
-          vpx playwright test -c tests/feedback/playwright.config.ts feedback.spec.ts --workers=1 --trace=retain-on-failure --output=test-results/feedback
+          vpx playwright test -c tests/feedback/playwright.config.ts feedback.spec.ts --fully-parallel --workers=2 --trace=retain-on-failure --output=test-results/feedback
       - name: Upload failed browser traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -175,9 +304,10 @@ jobs:
           retention-days: 3
 
   agent:
-    # Enable agent only after web acceptance. Roll back each job independently
-    # by clearing its opt-in; never send fork PRs to the restricted ARC runner.
-    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_AGENT_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') }}
+    needs: changes
+    if: needs.changes.outputs.run_agent == 'true'
+    # Roll back independently by clearing FREQUENCY_ARC_AGENT_ENABLED; forks stay on ubuntu-latest.
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.FREQUENCY_ARC_AGENT_ENABLED == 'true' && '["frequency-arc"]' || '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]') || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     defaults:
       run:
@@ -191,35 +321,21 @@ jobs:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
-      - name: Use the runner image's Bun when current
-        id: runner-bun
-        if: runner.environment == 'self-hosted'
-        run: |
-          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: steps.runner-bun.outputs.ready != 'true'
-        with:
-          # Cached absolute paths can belong to a different runner home.
-          no-cache: true
-      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+      - uses: ./.github/actions/setup-toolchain
         with:
           node-version: "26"
-          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
-          cache: false
-          run-install: false
       # agent tsc reaches ../convex/shared, whose imports (zod, convex-helpers)
       # resolve from root node_modules — install root deps too
       - run: bun install --frozen-lockfile
         working-directory: .
       - run: bun install --frozen-lockfile
       - run: bun audit
-      - run: bun audit --prod
       - run: vp run verify
       - run: vp test
 
   media:
+    needs: changes
+    if: needs.changes.outputs.run_media == 'true'
     runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted", "linux", "x64", "incus", "garm", "ephemeral"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 25
     steps:
@@ -228,32 +344,15 @@ jobs:
           # These jobs only read the repo — never let checkout leave a
           # write-capable token in .git/config for later steps to reuse.
           persist-credentials: false
-      - name: Use the runner image's Bun when current
-        id: runner-bun
-        if: runner.environment == 'self-hosted'
-        run: |
-          if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: steps.runner-bun.outputs.ready != 'true'
-        with:
-          # Cached absolute paths can belong to a different runner home.
-          no-cache: true
-      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+      - uses: ./.github/actions/setup-toolchain
         with:
           node-version: "26"
-          # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
-          cache: false
-          run-install: false
       # media tsc reaches ../convex/shared, whose imports resolve from root
       # node_modules — install root deps too
       - run: bun install --frozen-lockfile
       - run: bun install --frozen-lockfile
         working-directory: media
       - run: bun audit
-        working-directory: media
-      - run: bun audit --prod
         working-directory: media
       # Real audio and SuperCollider renders are required on every media runner.
       - run: >-
@@ -262,3 +361,36 @@ jobs:
           ffmpeg supercollider-language supercollider-server
       - run: vp run typecheck:media
       - run: vp run test:media
+
+  ci-result:
+    needs: [changes, root, web, web-browser, agent, media]
+    if: always()
+    runs-on: ${{ fromJSON(github.repository == 'Resonant-Projects/frequency-music' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.FREQUENCY_ARC_ROOT_ENABLED != 'false' && '["frequency-arc"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
+    steps:
+      - name: Verify all CI jobs passed or skipped
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          ROOT_RESULT: ${{ needs.root.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          WEB_BROWSER_RESULT: ${{ needs.web-browser.result }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          MEDIA_RESULT: ${{ needs.media.result }}
+        run: |
+          status=0
+          for pair in \
+            "changes:${CHANGES_RESULT}" \
+            "root:${ROOT_RESULT}" \
+            "web:${WEB_RESULT}" \
+            "web-browser:${WEB_BROWSER_RESULT}" \
+            "agent:${AGENT_RESULT}" \
+            "media:${MEDIA_RESULT}"; do
+            job="${pair%%:*}"
+            result="${pair#*:}"
+            echo "${job}: ${result}"
+            case "${result}" in
+              success|skipped) ;;
+              *) status=1 ;;
+            esac
+          done
+          exit "${status}"
