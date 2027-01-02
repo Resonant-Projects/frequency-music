@@ -1,0 +1,33 @@
+name: Setup CI toolchain
+description: Reuse the runner image's Bun when current, otherwise install Bun, and configure Node + Vite+ without GitHub WAN caching.
+
+inputs:
+  node-version:
+    description: Node.js version to configure via voidzero-dev/setup-vp
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Keep >= 1.4.1. Bun 1.3.13-1.4.0's streaming extractor flakily failed
+    # web's install with "Fail extracting tarball" (oven-sh/bun#34861,
+    # #40063). The probe's 1.5.0 floor and setup-bun's latest both clear it.
+    - name: Use the runner image's Bun when current
+      id: runner-bun
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: |
+        if v=$(bun --version 2>/dev/null) && [ "$(printf '%s\n' 1.5.0 "$v" | sort -V | head -n1)" = 1.5.0 ]; then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      if: steps.runner-bun.outputs.ready != 'true'
+      with:
+        # Cached absolute paths can belong to a different runner home.
+        no-cache: true
+    - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+      with:
+        node-version: ${{ inputs.node-version }}
+        # Disable GitHub WAN cache upload (cost ~177s teardown on self-hosted ARC).
+        cache: false
+        run-install: false
