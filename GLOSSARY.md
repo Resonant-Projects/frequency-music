@@ -49,21 +49,37 @@ A concept whose domain membership and mission relevance remain unresolved. It ma
 _Avoid_: unclassified concept (does not distinguish an untried concept from a completed proposal needing review)
 
 **Correspondence**:
-An asserted link between two concepts from different domains. The concept pair is its identity (rediscovery strengthens the one row, never duplicates it); claims cite as evidence. Lifecycle: conjectured → evidenced or contradicted → retired. A conjectured correspondence is resolved one of two ways — by found evidence (claims from sources) or by experiment (a hypothesis derived to test it). Same-domain links are ordinary edges, not correspondences.
+An asserted link between two concepts from different domains. The concept pair is its identity (rediscovery strengthens the one row, never duplicates it); it cites literature **Claims** and empirical **Listening Experiment** verdicts as evidence. Lifecycle: conjectured → evidenced or contradicted → retired. A conjectured correspondence is resolved one of two ways — by found evidence (**Claims** from **Sources**) or by experiment (a human verdict on a **Listening Experiment** derived to test it). Same-domain links are ordinary edges, not correspondences.
 _Avoid_: connection, link (ambiguous with edge); edge (graph plumbing — carries no review status, may be same-domain)
 
 **Hypothesis**:
 A testable musical question derived from extractions or correspondences, always carrying why-this-matters rationale.
 
 **Recipe**:
-The experiment protocol that turns a hypothesis into concrete composition instructions — parameters, DAW checklist, and study protocol.
-_Avoid_: experiment (the recipe is the plan; the composition is the experiment run)
+The compositional plan that turns a **Hypothesis** into concrete constraints, parameters, DAW checklist, and study protocol.
+_Avoid_: experiment (the recipe is the plan; a **Listening Experiment** is the comparative audio test, and a **Composition** is the produced musical work)
+
+**Listening Experiment**:
+A bounded, multi-arm comparative audio study derived from a **Hypothesis** or **Recipe** (baseline plus controlled variants, optionally an ABX reference), specified by an **Experiment Blueprint**, rendered through a declared **Render Rig**, screened by **Pre-Ear QC**, and judged blind in a **Listening Session**.
+_Avoid_: render test, study family (group plumbing), bake-off
+
+**Experiment Blueprint**:
+A versioned, machine-executable specification for a **Listening Experiment** declaring the tested variable axis, locked constants across arms, and either a declarative multi-track score or sandboxed parameterized DSP/pattern code.
+_Avoid_: render plan (legacy single-synth tuning-only schema), prompt
+
+**Musical Archetype**:
+A curated, studio-calibrated musical frame (register, voicing grammar, phrasing profile, and default **Render Rig**) that shapes how an **Experiment Blueprint** turns a **Hypothesis** into expressive, comparable music rather than sterile test tones.
+_Avoid_: template, seed, preset
+
+**Studio Takeover Bundle**:
+The studio-ready handoff for promoting a winning **Listening Experiment** to a **Composition**, carrying an editable studio session (either already rendered natively or exported from DSP), tuning definitions, score material, stems, and provenance so studio work begins where the experiment left off.
+_Avoid_: starter kit (derived from a prose **Recipe** before an experiment runs)
 
 **Composition**:
 A produced musical artifact, optionally a revision of a parent composition varying one variable.
 
 **Micro-Study**:
-The smallest composition artifact: a 30–90 second, one-variable litmus test of a recipe. Deliberately minimal and minimally artistic — which makes it the most mechanizable object in the ontology and the primary candidate for machine rendering. Machine-rendered micro-studies must be validated against a human rendering before their listening data is trusted.
+The smallest composition artifact: a 30–90 second, one-variable study of a **Recipe**, rendered through a declared **Render Rig** (machine or studio) whose provenance tier and calibration status travel with the **Audio Artifact**.
 _Avoid_: sketch, demo
 
 **Starter Kit**:
@@ -75,7 +91,7 @@ The one recipe that a Friday's Weekly Brief offers to make this weekend, with re
 _Avoid_: recommendation, recommended action
 
 **Listening Session**:
-Structured listening feedback on a composition; the embodied-evidence side of the loop.
+Structured human listening judgment on a **Composition** or blind **Listening Experiment**; the embodied-evidence side of the loop.
 
 **Weekly Brief**:
 The Friday synthesis: narrative, persisted studio prompts, and recommended actions, steered by the active campaign.
@@ -123,11 +139,19 @@ One stored audio file with provenance, measurements, and role (raw master, norma
 _Avoid_: recording, clip, track (a Composition may have many artifacts)
 
 **Media Job**:
-A self-contained, leased unit of audio work the media service pulls from Convex. Its input is a snapshot, its identity is the hash of that snapshot, and its completion is a typed result Convex validates and applies atomically.
+A self-contained, leased unit of audio work claimed by a capability-matched media worker from a reproducible input snapshot and applied atomically upon completion.
 _Avoid_: render task, queue item
 
+**Render Rig**:
+A named, control-disciplined audio generation setup — spanning precision DSP, studio plugin or DAW hosting, algorithmic patterns, or neural audio — carrying an explicit provenance tier and calibration status so listeners and evidence always track how an **Audio Artifact** was produced.
+_Avoid_: synth, render engine (too narrow — a rig includes instrument, host, and control discipline)
+
+**Pre-Ear QC**:
+The automated technical, acoustic, and bounded critic check run on every rendered **Listening Experiment** arm before it enters the listening queue — rejecting broken or non-distinct renders and recording hidden objective measurements revealed only after blind rating.
+_Avoid_: audio validation (ambiguous with human **Render Rig** calibration)
+
 **Blind Group**:
-An immutable set of audio artifacts served to a listener only through a projection that hides everything but opaque handles and labels until the last required rating reveals them.
+An immutable set of audio artifacts served to a listener only through a projection that hides everything but opaque handles and labels until that listener's required ratings reveal them (per-listener reveal lets panels judge the same **Listening Experiment** independently).
 _Avoid_: A/B test (that is one use of a blind group)
 
 **House Voice**:
