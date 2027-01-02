@@ -11,5 +11,5 @@ We replace the headless-Linux-only `sc-litmus` render architecture and Plan 11's
 ## Consequences
 
 - `mediaJobs` gains capability matching so workers claim only jobs whose **Render Rig** tier and tools they advertise.
-- The render contract expands beyond octave-only `temperament`/`referenceHz` on `sc-litmus` across four tiers: (1) Expanded Precision DSP, (2) Mac Pro Studio Plugin/DAW Offline Hosting, (3) Algorithmic & Multi-Track Composition, and (4) Generative / Hybrid AI Audio (explicitly tagged non-microtonal-precise).
-- Every **Audio Artifact** and **Listening Experiment** carries its **Render Rig** identity, provenance tier (`dsp-litmus`, `studio-automated`, `human-studio`, `neural-hybrid`), calibration status, and **Pre-Ear QC** receipt so evidence always reflects how the sound was produced.
+- The render contract expands beyond the implemented `renderPlan` v1 (`sc-litmus`, octave-only, `temperament`/`referenceHz`) across four tiers: (1) Expanded Precision DSP, (2) Mac Pro Studio Plugin/DAW Offline Hosting, (3) Algorithmic & Multi-Track Composition, and (4) Generative / Hybrid AI Audio (explicitly tagged non-microtonal-precise).
+- Every experiment render **Audio Artifact** (and its parent **Listening Experiment**) carries its **Render Rig** identity, provenance tier (`dsp-litmus`, `studio-automated`, `human-studio`, `neural-hybrid`), calibration status, and **Pre-Ear QC** receipt so evidence always reflects how the sound was produced, leaving spoken narration, shootout, episode, and voice-note artifacts unaffected.
