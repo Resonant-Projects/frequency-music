@@ -1,6 +1,6 @@
 # Gemini Neon native audio Pre-Ear Critic via Antigravity CLI (`agy`)
 
-While research extraction, hypothesis synthesis, and **Experiment Blueprint** authoring remain on direct Anthropic per `AGENTS.md`, the bounded **Pre-Ear QC** AI Critic runs **Gemini Neon** with native audio input on every render pass through the **Antigravity CLI (`agy`)** in headless print mode (`agy -p --model gemini-4-neon --output-format json --json-schema`). Sending all rendered arms together with the `media-dsp` QC report and Blueprint lets Gemini Neon literally hear clicks, stuck notes, aliasing, broken patches, muddied beating, and cross-arm contrast using Mac Pro's authenticated `agy` session rather than separate direct Gemini API calls.
+While research extraction, hypothesis synthesis, and **Experiment Blueprint** authoring remain on direct Anthropic per `AGENTS.md`, the bounded **Pre-Ear QC** AI Critic runs **Gemini Neon** with native audio input on every render pass through the **Antigravity CLI (`agy`)** in headless print mode (`agy -p --model gemini-4-neon --output-format json --json-schema`). Sending all rendered **FLAC** arms together with the `media-dsp` QC JSON and Blueprint on every pass lets Gemini Neon literally hear clicks, stuck notes, aliasing, broken patches, muddied beating, and cross-arm contrast using Mac Pro's authenticated `agy` session rather than separate direct Gemini API calls.
 
 ## Considered Options
 

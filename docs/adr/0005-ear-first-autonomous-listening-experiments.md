@@ -12,4 +12,5 @@ We introduce **Listening Experiment** as a first-class domain entity and move th
 
 - Upstream synthesis paths (direct Monday cron, Thursday draft door, passage retrieval, and hypothesis tournament) converge on bounded **Listening Experiment** candidates rather than stalling in text-only review queues.
 - `studyFamily` blind groups are promoted into the unified `/listen` judging flow (with A/B/(C/D) and optional ABX), and rating/revealing an experiment records canonical **Listening Session** evidence directly instead of writing isolated `audioRatings`.
-- WIP caps and per-run render budgets constrain autonomous generation so the listening queue stays curated rather than flooding human attention.
+- Autonomous experiment generation is capped at **five unjudged Ready-to-Judge Listening Experiments** (pausing scheduled runs once five await human judgment) alongside a configurable monthly autonomous spend cap (default `$25/mo`), keeping the queue curated rather than flooding human attention.
+- An explicit **"Audition Now"** trigger on any **Source**, **Correspondence**, **Hypothesis**, or **Recipe** queues a targeted **Listening Experiment** directly on demand, bypassing scheduled throttling so manual inquiry is never stuck behind autonomous work.

@@ -1,6 +1,6 @@
 # Twin-mode Experiment Blueprint with structural single-variable control
 
-We replace the single-synth, octave-only `renderPlan` v1 schema with a versioned **Experiment Blueprint** that separates the declared variable axis and locked constants from how sound is authored, supporting two modes under one control contract: a rich declarative multi-track score (default, compiling to both Tier 1 DSP and Tier 2 Mac Pro studio hosts) and sandboxed parameterized code-as-score (SuperCollider, Faust, Strudel, or Python DSP invoked with an injected per-arm config object so the same program renders every arm). This unlocks non-octave formal periods, cross-cardinality tuning comparisons, Sethares partial-spectrum studies, voicing/harmony, polyrhythm/microtiming, and spatial/binaural/RIR experiments while preserving single-variable rigor structurally.
+We replace the single-synth, octave-only `renderPlan` v1 schema with a versioned **Experiment Blueprint** that separates the declared variable axis and locked constants from how sound is authored, supporting two modes under one control contract: a rich declarative multi-track score (default, compiling to both Tier 1 DSP and Tier 2 Mac Pro studio hosts) and sandboxed parameterized code-as-score (SuperCollider, Faust, or Strudel invoked with an injected per-arm config object so the same program renders every arm). This unlocks non-octave formal periods, cross-cardinality tuning comparisons, Sethares partial-spectrum studies, voicing/harmony, polyrhythm/microtiming, and Phase 1 offline **Stereo** and headphone-ready **Binaural/RIR** experiments while preserving single-variable rigor structurally (real-time multichannel Atmos and hardware signal chains stay deferred to Phase 2 Studio Desk Mode).
 
 ## Considered Options
 
@@ -9,6 +9,6 @@ We replace the single-synth, octave-only `renderPlan` v1 schema with a versioned
 
 ## Consequences
 
-- Declarative blueprints compile to both Precision DSP and Mac Pro studio plugin/DAW hosts using curated **Musical Archetypes** and LLM-composed multi-voice scores frozen identically across arms.
+- Declarative blueprints compile to both Precision DSP and Mac Pro studio plugin/DAW hosts using curated **Musical Archetypes** and LLM-composed multi-voice scores; every score element and rig parameter outside the declared variable axis is frozen identically across arms, with only the tested dimension varying per arm.
 - Code-as-score blueprints run inside a strict local execution sandbox (no network, isolated temp dir, hard CPU/RAM/duration caps) and are verified for cross-arm distinctiveness and technical integrity by **Pre-Ear QC**.
 - The existing octave-only, same-cardinality `renderPlan` v1 contract becomes a subset of declarative blueprint v2 rather than a permanent ceiling.

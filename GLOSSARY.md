@@ -49,7 +49,7 @@ A concept whose domain membership and mission relevance remain unresolved. It ma
 _Avoid_: unclassified concept (does not distinguish an untried concept from a completed proposal needing review)
 
 **Correspondence**:
-An asserted link between two concepts from different domains. The concept pair is its identity (rediscovery strengthens the one row, never duplicates it); cited by literature **Claims** and empirical **Listening Experiment** verdicts as evidence. Lifecycle: conjectured → evidenced or contradicted → retired. A conjectured correspondence is resolved one of two ways — by found evidence (claims from sources) or by experiment (a hypothesis derived to test it). Same-domain links are ordinary edges, not correspondences.
+An asserted link between two concepts from different domains. The concept pair is its identity (rediscovery strengthens the one row, never duplicates it); it cites literature **Claims** and empirical **Listening Experiment** verdicts as evidence. Lifecycle: conjectured → evidenced or contradicted → retired. A conjectured correspondence is resolved one of two ways — by found evidence (**Claims** from **Sources**) or by experiment (a human verdict on a **Listening Experiment** derived to test it). Same-domain links are ordinary edges, not correspondences.
 _Avoid_: connection, link (ambiguous with edge); edge (graph plumbing — carries no review status, may be same-domain)
 
 **Hypothesis**:
@@ -72,7 +72,7 @@ A curated, studio-calibrated musical frame (register, voicing grammar, phrasing 
 _Avoid_: template, seed, preset
 
 **Studio Takeover Bundle**:
-The studio-ready handoff for promoting a winning **Listening Experiment** to a **Composition** — either the live native Ableton Live 12 `.als` session already rendered on Mac Pro (for DAW rigs) or an exported session, tuning files, MPE/MIDI, and stems (for pure DSP rigs) so studio work begins where the experiment left off.
+The studio-ready handoff for promoting a winning **Listening Experiment** to a **Composition**, carrying an editable studio session (either already rendered natively or exported from DSP), tuning definitions, score material, stems, and provenance so studio work begins where the experiment left off.
 _Avoid_: starter kit (derived from a prose **Recipe** before an experiment runs)
 
 **Composition**:
@@ -139,7 +139,7 @@ One stored audio file with provenance, measurements, and role (raw master, norma
 _Avoid_: recording, clip, track (a Composition may have many artifacts)
 
 **Media Job**:
-A self-contained, leased unit of audio work pulled from Convex by a capability-matched media worker. Its input is a snapshot, its identity is the hash of that snapshot, and its completion is a typed result Convex validates and applies atomically.
+A self-contained, leased unit of audio work claimed by a capability-matched media worker from a reproducible input snapshot and applied atomically upon completion.
 _Avoid_: render task, queue item
 
 **Render Rig**:

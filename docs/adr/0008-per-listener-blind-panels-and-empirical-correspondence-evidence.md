@@ -9,5 +9,5 @@ Blind reveal state for **Listening Experiments** moves from a single global time
 
 ## Consequences
 
-- Blind projection queries resolve reveal state for `(blindGroupId, listenerId)` rather than the group alone; arm ordering/labels remain immutable and hidden until that listener submits.
+- Blind projection queries resolve reveal state for `(blindGroupId, listenerId)` rather than the group alone; listeners see immutable opaque handles and labels (`A`/`B` or `A`–`D`) to rate and rank, while the mapping from those visible labels to actual arm identities, tested variables, and provenance remains hidden until that listener submits.
 - Post-reveal UI on `/listen` exposes one-click human actions — **Resolve Hypothesis**, **Mutate Single Variable** (spawning a linked child experiment with `parentExperimentId` and `mutationDiff`), and **Promote to Studio Composition** (emitting a **Studio Takeover Bundle**) — none of which auto-apply without explicit human action.

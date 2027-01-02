@@ -1,6 +1,6 @@
 # Zero-Python media worker with compiled Rust DSP CLI (`media-dsp`)
 
-The Mac Pro media worker and **Pre-Ear QC** acoustic analyzer will contain no Python runtime or virtual environments (`pedalboard`, `dissonant`, `scipy`, `pyloudnorm` are explicitly excluded). Orchestration stays in TypeScript (`media/`), while deterministic DSP quality checks, Sethares pairwise spectral roughness, pitch verification, harmonicity/centroid analysis, and FFI calls to `/Library/Application Support/MTS-ESP/libMTS.dylib` live in a small compiled Rust CLI (`media-dsp`) alongside SuperCollider and FFmpeg.
+The Mac Pro media worker and **Pre-Ear QC** acoustic analyzer will contain no Python runtime or virtual environments (`pedalboard`, `dissonant`, `scipy`, `pyloudnorm` are explicitly excluded). Orchestration stays in TypeScript (`media/`), while deterministic DSP quality checks, Sethares pairwise spectral roughness, pitch verification, harmonicity/centroid analysis, and FFI calls to `/Library/Application Support/MTS-ESP/libMTS.dylib` live in a small compiled Rust CLI (`media-dsp`) alongside the Mac Pro baseline of SuperCollider 3.14.1 and FFmpeg 9.1.
 
 ## Considered Options
 
