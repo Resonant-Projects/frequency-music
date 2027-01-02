@@ -39,8 +39,8 @@ Keith approved the [plan](https://44o9mnsw3vok.postplan.dev/v/1) on 2027-01-01, 
 
 | Plan | Title | Priority | Effort | Risk | Depends on | Status |
 |------|-------|----------|--------|------|------------|--------|
-| [058](./058-fail-runs-on-model-outage.md) | Mark an agent run as failed when all its model judgments failed | P1 | S | LOW | none | DONE 2027-01-01 in `06c9bcd5`, [#459](https://github.com/Resonant-Projects/frequency-music/pull/459), merged; needs a new worker image |
-| [059](./059-alert-when-source-reading-fails.md) | Send an alert when a batch of sources cannot be read | P1 | S | LOW | none | Code DONE 2027-01-01. It does nothing until the operator steps in the plan are done |
+| [058](./058-fail-runs-on-model-outage.md) | Mark an agent run as failed when all its model judgments failed | P1 | S | LOW | none | DONE 2027-01-01 in `06c9bcd5`, [#459](https://github.com/Resonant-Projects/frequency-music/pull/459), merged and live: the worker runs its image since 2027-01-01 |
+| [059](./059-alert-when-source-reading-fails.md) | Send an alert when a batch of sources cannot be read | P1 | S | LOW | none | DONE 2027-01-01 in `edeb1a14`, [#460](https://github.com/Resonant-Projects/frequency-music/pull/460), merged and deployed. The operator steps are done, and Keith confirmed that the test alert arrived |
 
 ## Wave 6 (2026-12-26): the Weekend Pick
 
@@ -51,9 +51,9 @@ The `weekly-brief` agent wrote a second Weekly Turn that nothing stored. Keith c
 | [054](./054-store-weekend-picks.md) | Store one Weekend Pick for each Friday's Weekly Turn | P1 | M | LOW | none | DONE 2026-12-26 in `8601622d`, [#414](https://github.com/Resonant-Projects/frequency-music/pull/414), merged and deployed. Review also made a pick count as heard only after a person's session |
 | [055](./055-choose-weekend-pick.md) | Let the `weekly-brief` agent choose the Weekend Pick | P1 | M | MED | 054 | DONE 2026-12-26 in `84bb9403`, [#415](https://github.com/Resonant-Projects/frequency-music/pull/415), merged; the worker runs its image. Review added that the agent may decline when no claim says enough. The first production run saved a pick in 19 seconds |
 | [056](./056-show-weekend-pick.md) | Show the Weekend Pick on the Weekly Turn page | P1 | S | LOW | 054 | DONE 2026-12-26 in `8c26cffd`, [#416](https://github.com/Resonant-Projects/frequency-music/pull/416), merged and live. Review made a blank source title keep its link. `WEEKEND_PICK_ENABLED` is `true` since 2026-12-26 |
-| [057](./057-remove-deepagents.md) | Remove the unused `deepagents` package and the `braces` patch | P2 | S | LOW | 055 | DONE 2026-12-27 in `b8c488b6`. The worker still needs the new image |
+| [057](./057-remove-deepagents.md) | Remove the unused `deepagents` package and the `braces` patch | P2 | S | LOW | 055 | DONE 2026-12-27 in `b8c488b6`. The worker runs without it since 2026-12-27 |
 
-Release order: 054 and a backend deploy, 055 and its worker image, 056, then the setting. 057 needs one more worker image.
+Release order: 054 and a backend deploy, 055 and its worker image, 056, then the setting, then 057 and its worker image. All are live.
 
 ## Wave 5 (2026-12-25): execution order and status
 
